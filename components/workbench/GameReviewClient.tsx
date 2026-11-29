@@ -48,6 +48,7 @@ import { clockHeat } from '@/lib/review/clock-heat'
 import { incidentReport, momentBrush } from '@/lib/review/incident'
 import { recorderMarks } from '@/lib/review/recorder/marks'
 import { reviewStanding } from '@/lib/review/words'
+import { reviewKeyAction, REVIEW_KEY_HINT } from '@/lib/review/review-keys'
 import type { MarkKind } from '@/lib/review/recorder/types'
 import { replyExerciseStop, stopBoard, walkIndex, walkSentence, walkStops, type WalkAction, type WalkInput } from '@/lib/review/walk'
 import type { ReplyExerciseProps } from '@/lib/review/their-reply'
@@ -419,20 +420,20 @@ export default function GameReviewClient({
 
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return
-      if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        goForward()
-      }
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        goBackward()
-      }
+      const action = reviewKeyAction({
+        key: e.key, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey,
+        defaultPrevented: e.defaultPrevented, tag: (e.target as HTMLElement | null)?.tagName,
+      })
+      if (!action) return
+      e.preventDefault()
+      if (action === 'forward') goForward()
+      else if (action === 'back') goBackward()
+      else if (action === 'start') goToStart()
+      else goToEnd()
     }
     window.addEventListener('keydown', handle)
     return () => window.removeEventListener('keydown', handle)
-  }, [goForward, goBackward])
+  }, [goForward, goBackward, goToStart, goToEnd])
 
   const moveListRef = useRef<HTMLDivElement>(null)
   const selectedPly = previewPly ?? currentPly
@@ -1041,10 +1042,10 @@ export default function GameReviewClient({
               <div className="review-transport-keys">
                 {(
                   [
-                    { label: '⏮', fn: goToStart, title: 'Start', name: 'First position' },
-                    { label: '←', fn: goBackward, title: 'Prev (←)', name: 'Previous move' },
-                    { label: '→', fn: goForward, title: 'Next (→)', name: 'Next move' },
-                    { label: '⏭', fn: goToEnd, title: 'End', name: 'Last position' },
+                    { label: '⏮', fn: goToStart, title: REVIEW_KEY_HINT.start, name: 'First position' },
+                    { label: '←', fn: goBackward, title: REVIEW_KEY_HINT.back, name: 'Previous move' },
+                    { label: '→', fn: goForward, title: REVIEW_KEY_HINT.forward, name: 'Next move' },
+                    { label: '⏭', fn: goToEnd, title: REVIEW_KEY_HINT.end, name: 'Last position' },
                   ] as const
                 ).map(({ label, fn, title, name }) => (
                   <button key={label} type="button" onClick={fn} title={title} aria-label={name} className="review-nav-btn review-redesign-nav">

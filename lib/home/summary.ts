@@ -47,11 +47,20 @@ export interface Pool {
   speed: Speed
 }
 
+export function isBulletGame(g: HomeGame): boolean {
+  const platform = platformOf(g)
+  return !!platform && !!g.time_control && speedOf(platform, g.time_control) === 'bullet'
+}
+
+export function withoutBullet<T extends HomeGame>(games: readonly T[]): T[] {
+  return games.filter((g) => !isBulletGame(g))
+}
+
 export function poolOf(g: HomeGame): Pool | null {
   const platform = platformOf(g)
   if (!platform || !g.time_control) return null
   const speed = speedOf(platform, g.time_control)
-  return speed ? { platform, speed } : null
+  return speed && speed !== 'bullet' ? { platform, speed } : null
 }
 
 const poolKey = (p: Pool) => `${p.platform}:${p.speed}`

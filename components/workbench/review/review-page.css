@@ -1,0 +1,113 @@
+.review-redesign { max-width: 1180px; }
+
+.review-board-block:not([hidden]) { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.review-trays { margin-left: 22px; }
+.review-redesign-controls {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px 12px; padding-left: 22px;
+}
+.review-redesign-nav {
+  width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text-muted);
+  cursor: pointer; font-size: 13px; transition-property: border-color, color; transition-duration: 150ms;
+}
+@media (hover: hover) { .review-redesign-nav:hover { border-color: var(--gold); color: var(--gold); } }
+.review-redesign-take-over {
+  font-size: 13px; color: var(--brass); text-decoration: none;
+  border-bottom: 1px solid var(--border-strong); padding-bottom: 1px;
+}
+
+.review-redesign .review-mistake-steps button[aria-disabled='true'] { color: var(--text-dim); border-color: var(--border); cursor: default; }
+@media (hover: hover) {
+  .review-redesign .review-mistake-steps button[aria-disabled='true']:hover { background: transparent; }
+}
+
+.review-incident { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.review-incident-main {
+  border-left: 3px solid var(--border-strong);
+  padding: 12px 4px 14px 14px;
+  background: rgb(var(--accent-rgb) / 0.05);
+}
+.review-incident[data-tone='blunder'] .review-incident-main,
+.review-incident[data-tone='mistake'] .review-incident-main { border-left-color: var(--blunder); }
+.review-incident[data-tone='opponent'] .review-incident-main { border-left-color: var(--text-muted); }
+.review-redesign .review-chances li { border-left: 1px dashed rgb(var(--text-rgb) / 0.45); }
+.review-redesign .review-note[data-tone='chance'] { border-left: 3px dashed rgb(var(--text-rgb) / 0.45); }
+.review-redesign .review-note[data-tone='opponent'] { border-left-color: var(--text-muted); }
+.review-incident-title { margin: 0; font-size: 12px; font-weight: 600; color: var(--brass); letter-spacing: 0.04em; }
+.review-incident-move {
+  margin: 6px 0 6px; font-family: 'JetBrains Mono', monospace;
+  font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight: 600; color: var(--text);
+}
+.review-incident-sentence { margin: 0 0 4px; font-size: 14px; line-height: 1.6; color: var(--text); }
+.review-incident-slide { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.review-incident-slide-moves { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; color: var(--text-dim); }
+.review-incident-slide-moves button {
+  min-height: 32px; padding: 0 10px; background: transparent; color: var(--text);
+  border: 1px solid rgb(var(--accent-rgb) / 0.45); font: 600 13px 'JetBrains Mono', monospace; cursor: pointer;
+}
+.review-incident-slide-moves button[data-slide='blunder'] { border-color: rgb(var(--blunder-rgb) / 0.55); }
+.review-incident-quiet {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 7px 14px;
+  font-size: 13px; color: var(--text); background: transparent;
+  border: 1px solid var(--border-strong); cursor: pointer;
+}
+@media (hover: hover) {
+  .review-incident-quiet:hover, .review-incident-slide-moves button:hover { background: rgb(var(--accent-rgb) / 0.1); }
+}
+.review-incident-maia[hidden] { display: none; }
+
+@keyframes review-incident-show { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .review-incident {
+    transition-property: opacity, transform;
+    transition-duration: 320ms;
+    transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .review-redesign:has(.rec[data-anim='pending']) .review-incident,
+  .review-redesign:has(.rec[data-phase='pending']) .review-incident,
+  .review-redesign:has(.rec[data-phase='sweep']) .review-incident {
+    opacity: 0; transform: translateY(8px); transition: none;
+  }
+  .review-redesign:has(.rec[data-anim='pending']) .review-incident { animation: review-incident-show 0s 3.2s forwards; }
+
+  @keyframes review-walk-in { from { opacity: 0; transform: translateY(6px); } }
+  .review-walk { animation: review-walk-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes review-page-fade { from { opacity: 0; } }
+  .review-redesign:has(.rec[data-anim='fade']) .review-incident,
+  .review-redesign:has(.rec.rec-fade) .review-incident { animation: review-page-fade 300ms ease-out both !important; }
+  .review-walk { animation: review-page-fade 200ms ease-out both !important; }
+}
+
+.review-walk {
+  margin-left: 22px; padding: 12px 14px;
+  border-left: 3px solid var(--text);
+  background: rgb(var(--accent-rgb) / 0.06);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.review-walk-kicker { margin: 0; font-size: 11px; letter-spacing: 0.06em; color: var(--text-muted); }
+.review-walk-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
+.review-walk-stops { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.review-walk-stops li { width: 8px; height: 8px; border: 1px solid var(--text-muted); }
+.review-walk-stops li[data-current] { background: var(--text); border-color: var(--text); }
+.review-walk-sentence { margin: 0; font-size: 14px; line-height: 1.6; color: var(--text); }
+.review-walk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.review-walk-actions button {
+  min-height: 34px; padding: 0 12px; font-size: 13px; color: var(--text);
+  background: transparent; border: 1px solid var(--border-strong); cursor: pointer;
+}
+.review-walk-actions button[data-primary] { background: var(--brass); color: var(--bg); border-color: var(--brass); font-weight: 600; }
+.review-walk-actions button[aria-disabled='true'] { color: var(--text-dim); border-color: var(--border); cursor: default; }
+.review-walk-actions .review-walk-leave { margin-left: auto; border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) {
+  .review-walk-actions button:hover:not([aria-disabled='true']):not([data-primary]) { background: rgb(var(--accent-rgb) / 0.1); }
+}
+.review-walk-exercise { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.review-walk-exercise .training-root { padding: 0; max-width: none; }
+
+@media (pointer: coarse) {
+  .review-redesign-nav { width: 44px; height: 44px; }
+  .review-walk-actions button, .review-incident-slide-moves button, .review-incident-quiet { min-height: 44px; }
+}

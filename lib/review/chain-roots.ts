@@ -1,4 +1,5 @@
 import { blunderStandsAlone, toUserEval } from '@/lib/chains/stands-alone'
+import { chainVerdict, type ChainVerdict } from '@/lib/chains/real-chain'
 import type { Color } from '@/lib/supabase/types'
 
 export interface ChainTerminal {
@@ -19,6 +20,30 @@ export function chainStandsAlone(
   const before = moves.find(m => m.ply_number === chain.terminal_blunder_ply)?.eval_before
   if (typeof before !== 'number' || !Number.isFinite(before)) return false
   return blunderStandsAlone(toUserEval(before, userColor))
+}
+
+export interface ChainEnds {
+  root_move_ply: number
+  terminal_blunder_ply: number
+}
+
+export interface MoveEvals {
+  ply_number: number
+  eval_before: number | null
+  eval_after: number | null
+}
+
+export function reviewChainVerdict(chain: ChainEnds, moves: readonly MoveEvals[], userColor: Color | null): ChainVerdict {
+  if (userColor !== 'white' && userColor !== 'black') return 'real'
+  const at = (ply: number) => moves.find(m => m.ply_number === ply)
+  const user = (cp: number | null | undefined) =>
+    typeof cp === 'number' && Number.isFinite(cp) ? toUserEval(cp, userColor) : null
+  const root = at(chain.root_move_ply)
+  return chainVerdict({
+    rootBeforeCp: user(root?.eval_before),
+    rootAfterCp: user(root?.eval_after),
+    terminalBeforeCp: user(at(chain.terminal_blunder_ply)?.eval_before),
+  })
 }
 
 export function standAloneExplanation(san: string, ply: number): string {

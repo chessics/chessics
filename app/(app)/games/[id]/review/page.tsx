@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { reviewTheirReplyEnabled, reviewTryFirstEnabled } from '@/lib/flags'
+import { reviewRecorderEnabled, reviewTheirReplyEnabled, reviewTryFirstEnabled } from '@/lib/flags'
 import { loadRelatedBoards } from '@/lib/review/load-related-games'
 import { loadGameReview } from '@/lib/review/load-game-review'
-import { reviewExerciseMove } from '@/lib/review/try-first'
+import { offerableReviewRow, reviewExerciseMove } from '@/lib/review/try-first'
 import { POSITION_PUBLIC_SELECT, toPublicPosition, type PublicPositionRow } from '@/lib/training/position-payload'
 import GameReviewClient from '@/components/workbench/GameReviewClient'
 import ReviewExercise from '@/components/workbench/ReviewExercise'
@@ -35,7 +35,8 @@ export default async function GameReviewPage({ params, searchParams }: Props) {
   const chain = searchParams.chain ? parseInt(searchParams.chain, 10) : null
   const initialChainRootPly = Number.isFinite(chain) ? chain : null
 
-  if (reviewTryFirstEnabled()) {
+  const recorder = reviewRecorderEnabled()
+  if (!recorder && reviewTryFirstEnabled()) {
     const move = reviewExerciseMove(review)
     if (move) {
       const { data, error } = await supabase.from('training_positions')
@@ -45,15 +46,25 @@ export default async function GameReviewPage({ params, searchParams }: Props) {
         .eq('root_move_san', move.san).not('best_move', 'is', null).not('eval_cp', 'is', null)
         .returns<PublicPositionRow[]>().maybeSingle()
       if (error) throw new Error('Could not load the review position')
+      let offerable = false
       if (data) {
+        const best = await supabase.from('training_positions').select('best_move')
+          .eq('id', data.id).returns<{ best_move: string | null }[]>().maybeSingle()
+        if (best.error) throw new Error('Could not load the review position')
+        offerable = offerableReviewRow({ fen: data.fen, root_move_san: move.san, best_move: best.data?.best_move ?? null })
+      }
+      if (data && offerable) {
         return <ReviewExercise key={data.id + data.fen} position={toPublicPosition(data)}
           commitAction={commitReviewMove.bind(null, params.id, data.id, data.fen, initialChainRootPly)} />
       }
     }
   }
   const reply = reviewTheirReplyEnabled() && theirReply(review)
-  if (reply) return <ReplyExercise key={params.id + reply.prompt.fen} prompt={reply.prompt}
+  if (reply && !recorder) return <ReplyExercise key={params.id + reply.prompt.fen} prompt={reply.prompt}
     commitAction={commitReviewReply.bind(null, params.id, reply.prompt.fen, initialChainRootPly, null)} />
   const relatedBoards = await loadRelatedBoards(supabase, review)
-  return <GameReviewClient {...review} relatedBoards={relatedBoards} initialChainRootPly={initialChainRootPly} />
+  return <GameReviewClient {...review} relatedBoards={relatedBoards} initialChainRootPly={initialChainRootPly}
+    replyExercise={recorder && reply
+      ? { prompt: reply.prompt, commitAction: commitReviewReply.bind(null, params.id, reply.prompt.fen, initialChainRootPly, null) }
+      : null} />
 }

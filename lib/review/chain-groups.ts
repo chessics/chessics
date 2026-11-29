@@ -33,48 +33,67 @@ export type ChainGroup =
 
 const at = (ply: number, san: string): GroupMove => ({ ply, san, moveNumber: moveNumberOfPly(ply) })
 
-export function groupChains(chains: readonly GroupableChain[], standAloneIds: ReadonlySet<string>): ChainGroup[] {
+export interface NotRealChains {
+  rootBlunder?: ReadonlySet<string>
+  alreadyLost?: ReadonlySet<string>
+}
+
+export function groupChains(
+  chains: readonly GroupableChain[],
+  standAloneIds: ReadonlySet<string>,
+  notReal: NotRealChains = {},
+): ChainGroup[] {
+  const rootBlunder = notReal.rootBlunder ?? new Set<string>()
+  const alreadyLost = notReal.alreadyLost ?? new Set<string>()
   const byRoot = new Map<number, GroupableChain[]>()
-  const alone = new Map<number, GroupableChain[]>()
+  const alone = new Map<number, { ply: number; san: string; list: GroupableChain[] }>()
   for (const c of chains) {
-    const into = standAloneIds.has(c.id) ? alone : byRoot
-    const key = standAloneIds.has(c.id) ? c.terminal_blunder_ply : c.root_move_ply
-    into.set(key, [...(into.get(key) ?? []), c])
+    if (alreadyLost.has(c.id)) continue
+    if (standAloneIds.has(c.id) || rootBlunder.has(c.id)) {
+      const atRoot = !standAloneIds.has(c.id)
+      const ply = atRoot ? c.root_move_ply : c.terminal_blunder_ply
+      const san = atRoot ? c.root_move_san : c.terminal_blunder_san
+      const entry = alone.get(ply) ?? { ply, san, list: [] }
+      entry.list.push(c)
+      alone.set(ply, entry)
+      continue
+    }
+    byRoot.set(c.root_move_ply, [...(byRoot.get(c.root_move_ply) ?? []), c])
   }
 
   const groups: (ChainGroup & { firstPly: number })[] = []
 
+  const firstAt = new Map<number, GroupableChain>()
   for (const [rootPly, list] of Array.from(byRoot.entries())) {
-    const blunderPlies = new Set(list.map(c => c.terminal_blunder_ply))
+    firstAt.set(rootPly, [...list].sort((a, b) => a.terminal_blunder_ply - b.terminal_blunder_ply)[0])
+  }
+
+  for (const [rootPly, list] of Array.from(byRoot.entries())) {
+    const first = firstAt.get(rootPly)!
     const middle = new Map<number, GroupMove>()
     for (const c of list) {
       for (const n of c.nodes) {
-        if (n.move_ply > rootPly && !blunderPlies.has(n.move_ply)) middle.set(n.move_ply, at(n.move_ply, n.move_san))
+        if (n.move_ply > rootPly && n.move_ply < first.terminal_blunder_ply) middle.set(n.move_ply, at(n.move_ply, n.move_san))
       }
     }
-    const blunders = new Map<number, GroupMove & { chainId: string }>()
-    for (const c of [...list].sort((a, b) => a.terminal_blunder_ply - b.terminal_blunder_ply)) {
-      if (!blunders.has(c.terminal_blunder_ply)) {
-        blunders.set(c.terminal_blunder_ply, { ...at(c.terminal_blunder_ply, c.terminal_blunder_san), chainId: c.id })
-      }
-    }
+    const blunders = [{ ...at(first.terminal_blunder_ply, first.terminal_blunder_san), chainId: first.id }]
     groups.push({
       kind: 'chain',
       key: `root-${rootPly}`,
       root: at(rootPly, list[0].root_move_san),
       middle: Array.from(middle.values()).sort((a, b) => a.ply - b.ply),
-      blunders: Array.from(blunders.values()),
+      blunders,
       chainIds: list.map(c => c.id),
       firstPly: rootPly,
     })
   }
 
-  for (const [ply, list] of Array.from(alone.entries())) {
-    if (Array.from(byRoot.values()).some(l => l.some(c => c.terminal_blunder_ply === ply))) continue
+  for (const { ply, san, list } of Array.from(alone.values())) {
+    if (byRoot.has(ply) || Array.from(firstAt.values()).some(c => c.terminal_blunder_ply === ply)) continue
     groups.push({
       kind: 'alone',
       key: `alone-${ply}`,
-      blunder: { ...at(ply, list[0].terminal_blunder_san), chainId: list[0].id },
+      blunder: { ...at(ply, san), chainId: list[0].id },
       chainIds: list.map(c => c.id),
       firstPly: ply,
     })
@@ -89,18 +108,10 @@ export function groupChains(chains: readonly GroupableChain[], standAloneIds: Re
     })
 }
 
-function list(words: string[]): string {
-  if (words.length <= 1) return words.join('')
-  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
-}
-
 export function groupSentence(g: ChainGroup): string {
   if (g.kind === 'alone') return `${g.blunder.san} at move ${g.blunder.moveNumber} was a blunder on its own.`
-  const root = `${g.root.san} at move ${g.root.moveNumber}`
-  if (g.blunders.length === 1) {
-    return `${root} led to the blunder ${g.blunders[0].san} at move ${g.blunders[0].moveNumber}.`
-  }
-  return `${root} led to the blunders ${list(g.blunders.map(b => `${b.san} (move ${b.moveNumber})`))}.`
+  const b = g.blunders[0]
+  return `${g.root.san} at move ${g.root.moveNumber} led to the blunder ${b.san} at move ${b.moveNumber}.`
 }
 
 export function middleLabel(count: number): string {

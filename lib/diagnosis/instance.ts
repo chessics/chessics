@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { userCp, type GameResult, type InstanceFacts } from './finding'
-import { blunderStandsAlone } from '@/lib/chains/stands-alone'
+import { chainVerdict, type ChainVerdict } from '@/lib/chains/real-chain'
 import { boardConfirmsTag } from '@/lib/board/board-tags'
 
 export interface MoveFacts {
@@ -28,14 +28,27 @@ export function rootSquares(fen: string, san: string): { from: string; to: strin
   }
 }
 
-export function terminalStoodAlone(
+export function chainVerdictFor(
   game: Pick<GameFacts, 'user_color'>,
   movesByPly: Map<number, MoveFacts>,
+  rootPly: number,
+  terminalPly: number | null
+): ChainVerdict {
+  const root = movesByPly.get(rootPly)
+  return chainVerdict({
+    rootBeforeCp: userCp(root?.eval_before, game.user_color),
+    rootAfterCp: userCp(root?.eval_after, game.user_color),
+    terminalBeforeCp: terminalPly === null ? null : userCp(movesByPly.get(terminalPly)?.eval_before, game.user_color),
+  })
+}
+
+export function notARealChain(
+  game: Pick<GameFacts, 'user_color'>,
+  movesByPly: Map<number, MoveFacts>,
+  rootPly: number,
   terminalPly: number | null
 ): boolean {
-  if (terminalPly === null) return false
-  const before = userCp(movesByPly.get(terminalPly)?.eval_before, game.user_color)
-  return before !== null && blunderStandsAlone(before)
+  return chainVerdictFor(game, movesByPly, rootPly, terminalPly) !== 'real'
 }
 
 export type StandAloneByTag = Map<string, Set<string>>
@@ -66,7 +79,7 @@ export function makeInstance(
 ): InstanceFacts | null {
   const root = movesByPly.get(rootPly)
   if (!root) return null
-  if (terminalStoodAlone(game, movesByPly, terminalPly)) return null
+  if (notARealChain(game, movesByPly, rootPly, terminalPly)) return null
   const terminal = terminalPly === null ? undefined : movesByPly.get(terminalPly)
   const squares = rootSquares(root.fen_before, root.san)
   return {

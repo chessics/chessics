@@ -50,7 +50,7 @@ const SECTIONS: ReadonlyArray<{ heading: string; paragraphs: readonly string[] }
 ]
 
 export default function AboutPage() {
-  const board = example.findings[0].boards[0] as EvidenceBoard
+  const board = (example.findings[0]?.boards[0] ?? null) as EvidenceBoard | null
   return (
     <main className="min-h-screen px-6 pt-20 pb-16 sm:px-16 sm:pt-28" style={{ background: 'var(--bg)' }}>
       <div className="w-full max-w-xl flex flex-col gap-8">
@@ -74,7 +74,7 @@ export default function AboutPage() {
                 {p}
               </p>
             ))}
-            {section.heading === 'How a review works' && (
+            {section.heading === 'How a review works' && board && (
               <figure>
                 <div className="aspect-square w-full max-w-64" role="img" aria-label={board.label}>
                   <ChessBoard fen={board.fen} orientation={board.orientation} size="100%" coordinates={false}

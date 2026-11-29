@@ -71,9 +71,18 @@ export default function CapturedTrays({ moves, ply, userColor }: CapturedTraysPr
 
   const opponentColor: Color = userColor === 'white' ? 'black' : 'white'
   const diffForUser = snap.material[userColor] - snap.material[opponentColor]
+  const nothingTaken =
+    capturedList(snap.capturedBy[userColor]).length === 0 &&
+    capturedList(snap.capturedBy[opponentColor]).length === 0
 
   return (
-    <section className="captured-trays" data-testid="captured-trays" aria-label="Captured pieces">
+    <section
+      className="captured-trays"
+      data-testid="captured-trays"
+      data-empty={nothingTaken ? '' : undefined}
+      aria-label="Captured pieces"
+    >
+      {nothingTaken && <p className="captured-trays-empty" aria-hidden="true">Nothing captured yet.</p>}
       <div className="captured-trays-rows">
         <TrayRow
           side="user"

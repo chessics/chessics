@@ -10,3 +10,10 @@ export function bringBoardIntoView(el: HTMLElement | null): void {
   if (!boardOutOfView(el.getBoundingClientRect(), window.innerHeight, topInset)) return
   el.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'auto' })
 }
+
+export function bringPanelIntoView(el: HTMLElement | null): void {
+  if (!el || typeof window === 'undefined') return
+  const r = el.getBoundingClientRect()
+  if (r.top >= 0 && r.bottom <= window.innerHeight) return
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' })
+}

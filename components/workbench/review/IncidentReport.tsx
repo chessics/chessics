@@ -17,13 +17,15 @@ export interface IncidentReportProps {
   lit: LitSquares
   showPositionBefore: (ply: number, brush: string) => void
   replayHref?: string | null
+  atIncident?: boolean
+  sanAt?: (ply: number) => string | null
   scanStop?: number | null
   walk?: { open: boolean; onOpen: () => void; openerRef: RefObject<HTMLButtonElement> } | null
   maiaSlot?: ReactNode
 }
 
 export default function IncidentReport({
-  incident, chances, hasPly, lit, showPositionBefore, replayHref, scanStop, walk, maiaSlot,
+  incident, chances, hasPly, lit, showPositionBefore, replayHref, atIncident = false, sanAt, scanStop, walk, maiaSlot,
 }: IncidentReportProps) {
   if (!incident && chances.length === 0 && !maiaSlot) return null
   return (
@@ -64,11 +66,13 @@ export default function IncidentReport({
                 Show me what happened
               </button>
             )}
-            <button type="button" className={walk ? 'review-incident-quiet' : 'editorial-action'}
-              onClick={() => showPositionBefore(incident.ply, incident.brush)}>
-              Show the position
-            </button>
-            {replayHref && <a href={replayHref}>Play it again from move {incident.moveNumber}</a>}
+            {!atIncident && (
+              <button type="button" className={walk ? 'review-incident-link' : 'editorial-action'}
+                onClick={() => showPositionBefore(incident.ply, incident.brush)}>
+                Show the position before {incident.san}
+              </button>
+            )}
+            {replayHref && <a href={replayHref}>Play on from move {incident.moveNumber}</a>}
           </div>
         </div>
       )}
@@ -83,7 +87,7 @@ export default function IncidentReport({
                 {hasPly(chance.replyPly) && (
                   <button type="button" className="min-h-11 text-gold underline"
                     onClick={() => showPositionBefore(chance.replyPly, 'chain_blunder')}>
-                    Show move {chance.moveNumber}
+                    {sanAt?.(chance.replyPly) ? `Show ${sanAt(chance.replyPly)}, move ${chance.moveNumber}` : `Show move ${chance.moveNumber}`}
                   </button>
                 )}
               </li>

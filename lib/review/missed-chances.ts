@@ -1,4 +1,4 @@
-import type { Color } from '@/lib/supabase/types'
+import type { Color, Result } from '@/lib/supabase/types'
 import { toUserEval } from '@/lib/chains/stands-alone'
 import { atLeastAboutEqual, standing } from '@/lib/training/reveal'
 import { moveNumberOfPly } from './decided-at'
@@ -12,7 +12,11 @@ interface MissedChance {
   sentence: string
 }
 
-export function missedChances(moves: readonly KeyMomentMove[], color: Color | null): MissedChance[] {
+export function missedChances(
+  moves: readonly KeyMomentMove[],
+  color: Color | null,
+  review?: { result: Result | null }
+): MissedChance[] {
   if (!color) return []
   const ordered = [...moves].sort((a, b) => a.ply_number - b.ply_number)
   const chances: MissedChance[] = []
@@ -34,7 +38,9 @@ export function missedChances(moves: readonly KeyMomentMove[], color: Color | nu
     chances.push({
       replyPly: reply.ply_number,
       moveNumber: moveNumberOfPly(reply.ply_number),
-      sentence: `You were ${standing(recovered)} after they played ${opponent.san} and ${standing(after)} after you replied ${reply.san}.`,
+      sentence: review
+        ? `After they played ${opponent.san} you were ${standing(recovered)}; your reply ${reply.san} left you ${standing(after)}${review.result === 'win' ? ', though you still won' : ''}.`
+        : `You were ${standing(recovered)} after they played ${opponent.san} and ${standing(after)} after you replied ${reply.san}.`,
     })
     if (chances.length === 2) break
   }

@@ -12,6 +12,7 @@ import {
   ratingSeries,
   recentSummary,
   windowStart,
+  withoutBullet,
   type HomeGame,
   type OpeningRow,
   type OpponentsRecord,
@@ -88,7 +89,7 @@ export async function loadHome(args: {
     console.error('[home] games:', gamesRead.error.message)
     return null
   }
-  const games = gamesRead.data
+  const games = withoutBullet(gamesRead.data)
   const habitIds = new Set(headline?.gameIds ?? [])
   const changes = ratingChanges(games)
   const inWindow = games.filter((g) => g.played_at && Date.parse(g.played_at) >= from)

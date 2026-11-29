@@ -1,11 +1,12 @@
 .rec {
   --rec-lane: 24px;
   --rec-pos: 72px;
-  --rec-small: 32px;
-  --rec-mat: 46px;
+  --rec-small: 36px;
+  --rec-mat: 52px;
   --rec-names: 96px;
   container-type: inline-size;
   background: var(--surface);
+  border: 1px solid var(--border);
   color: var(--text);
   padding: 14px 0 12px;
   min-width: 0;
@@ -14,6 +15,7 @@
 .rec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 16px 10px; }
 .rec-title { margin: 0; font-size: 13px; font-weight: 500; color: var(--text-muted); letter-spacing: 0.02em; }
 .rec-replay {
+  display: inline-flex; align-items: center; min-height: 24px;
   border: 0; padding: 0; background: none; cursor: pointer;
   font: 12px 'JetBrains Mono', monospace; color: var(--text-muted);
   text-decoration: underline; text-underline-offset: 3px;
@@ -25,13 +27,14 @@
 .rec-name {
   grid-column: 1; height: var(--rec-small);
   display: flex; flex-direction: column; justify-content: space-between;
-  padding: 2px 10px 2px 16px; font-size: 12px; color: var(--text-muted);
+  padding: 2px 10px 2px 16px; font-size: 12px; font-weight: 600; line-height: 1.15; color: var(--text);
+  white-space: nowrap; overflow: hidden;
 }
-.rec-name small { font-size: 10px; opacity: 0.85; }
+.rec-name small { font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.rec-name:not(.rec-name-lane):not(.rec-name-position) { border-top: 1px solid var(--border); padding-top: 4px; }
 .rec-name-position { height: var(--rec-pos); }
 .rec-name-material { height: var(--rec-mat); }
-.rec-name-lane { height: var(--rec-lane); justify-content: center; font-size: 10px; opacity: 0.85; }
-.rec-name-opp { opacity: 0.7; }
+.rec-name-lane { height: var(--rec-lane); justify-content: center; font-size: 12px; font-weight: 400; color: var(--text-muted); }
 
 .rec-body { grid-column: 2; position: relative; display: flex; flex-direction: column; margin-inline-end: 14px; min-width: 0; }
 .rec-lane { height: var(--rec-lane); }
@@ -71,7 +74,7 @@
 .rec-playhead { position: absolute; top: var(--rec-lane); bottom: var(--rec-lane); width: 0; border-left: 1px solid var(--text); pointer-events: none; z-index: 3; }
 
 .rec-mark {
-  position: absolute; top: 0; width: 24px; height: var(--rec-lane); margin-left: -12px;
+  position: absolute; top: 0; width: var(--hit, 24px); height: var(--rec-lane); margin-left: calc(var(--hit, 24px) / -2);
   border: 0; padding: 0; background: none; cursor: pointer; z-index: 4;
   display: grid; place-items: center;
   opacity: 0; transform: translateY(-6px);
@@ -81,20 +84,20 @@
 .rec-mark-opp { top: auto; bottom: 0; transform: translateY(6px); }
 .rec-mark > span { display: block; }
 .rec-mark-blunder > span { width: 9px; height: 9px; background: var(--blunder); }
-.rec-mark-mistake > span { width: 6px; height: 6px; background: var(--blunder); opacity: 0.75; }
+.rec-mark-mistake > span { width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--blunder); background: linear-gradient(90deg, var(--blunder) 50%, transparent 50%); }
 .rec-mark-missed_chance > span { width: 9px; height: 9px; border: 1.5px solid var(--text); background: transparent; }
 .rec-mark-opp > span { width: 5px; height: 5px; background: var(--text-muted); }
 @media (hover: hover) { .rec-mark:hover > span { transform: scale(1.3); } }
 .rec-mark > span { transition: transform 150ms ease-out; }
 
 .rec-bracket {
-  position: absolute; top: calc(var(--rec-lane) + var(--rec-pos) - 14px); height: 14px; min-width: 12px;
+  position: absolute; top: calc(var(--rec-lane) + var(--rec-pos) - 24px); height: 24px; min-width: 24px;
   border: 0; padding: 0; background: none; cursor: pointer; z-index: 4;
   opacity: 0; transition-property: opacity; transition-duration: 260ms;
 }
 .rec-bracket.rec-in { opacity: 1; }
 .rec-bracket > span {
-  position: absolute; left: 0; right: 0; bottom: 3px; height: 6px;
+  position: absolute; left: 0; right: 0; bottom: 8px; height: 6px;
   border: 1px solid var(--text); border-top: 0;
 }
 @media (hover: hover) { .rec-bracket:hover > span { border-bottom-width: 2px; } }
@@ -107,18 +110,22 @@
 .rec-key-swatch { display: inline-grid; place-items: center; width: 12px; height: 12px; }
 .rec-key-swatch > span { display: block; }
 .rec-key-blunder > span { width: 9px; height: 9px; background: var(--blunder); }
-.rec-key-mistake > span { width: 6px; height: 6px; background: var(--blunder); opacity: 0.75; }
+.rec-key-mistake > span { width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid var(--blunder); background: linear-gradient(90deg, var(--blunder) 50%, transparent 50%); }
 .rec-key-missed_chance > span { width: 9px; height: 9px; border: 1.5px solid var(--text); }
 .rec-key-opponent_blunder > span { width: 5px; height: 5px; background: var(--text-muted); }
 .rec-key-bracket { height: 6px; border: 1px solid var(--text); border-top: 0; }
 .rec-source { font-size: 12px; color: var(--text-muted); max-width: 64ch; }
-.rec-source summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.rec-source summary { display: inline-flex; align-items: center; min-height: 24px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.rec-caption { flex: 1 0 100%; margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); max-width: 62ch; }
 .rec-source ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.rec-source:not([open]) > ul { display: none; }
 
 @container (max-width: 520px) {
-  .rec-grid { --rec-names: 64px; --rec-pos: 64px; }
+  .rec-grid { --rec-names: 88px; --rec-pos: 64px; }
   .rec-name { padding-left: 10px; padding-right: 6px; }
   .rec-head, .rec-foot { padding-left: 10px; padding-right: 10px; }
+  .rec-mark-blunder > span, .rec-mark-mistake > span, .rec-mark-missed_chance > span { width: 11px; height: 11px; }
+  .rec-mark-opp > span { width: 7px; height: 7px; }
 }
 
 .rec[data-phase='pending'] .rec-cover { opacity: 1; transition: none; }

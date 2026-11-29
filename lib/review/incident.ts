@@ -1,6 +1,6 @@
 import type { Color } from '@/lib/supabase/types'
 import type { HeatBand } from './recorder/types'
-import { keyMomentSentences, keyMomentTitle, type KeyMoment } from './key-moment'
+import { keyMomentSentences, type KeyMoment } from './key-moment'
 import { moveNote, type NoteMove, type NoteTone } from './move-note'
 import { judgeMove } from './judgement'
 import { moveNumberOfPly } from './decided-at'
@@ -31,6 +31,12 @@ export function heatSentence(band: HeatBand | null): string | null {
     case 'very_long': return 'You took much longer than usual on it.'
     default: return null
   }
+}
+
+export function incidentTitle(k: KeyMoment, tone: NoteTone | null = null): string {
+  const costly = tone === 'blunder' ? 'A blunder' : tone === 'mistake' ? 'A mistake' : 'A costly move'
+  const lead = k.kind === 'won' ? 'Where you took the lead' : k.kind === 'decided' ? 'Game decided at' : costly
+  return `${lead}: move ${k.moveNumber}`
 }
 
 export function momentBrush(kind: KeyMoment['kind']): Incident['brush'] {
@@ -72,7 +78,7 @@ export function incidentReport({ moment, why, moves, userColor, heat }: Incident
     moveNumber: moment.moveNumber,
     san: moment.san,
     kind: moment.kind,
-    title: keyMomentTitle(moment),
+    title: incidentTitle(moment, note?.tone ?? null),
     sentences,
     tone: note?.tone ?? null,
     brush: momentBrush(moment.kind),

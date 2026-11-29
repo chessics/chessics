@@ -59,7 +59,7 @@ export function moveNote(input: {
     return {
       tone: 'chance',
       title,
-      text: `Your opponent had just given you a way back, and this move let it go.${swing}${time}`,
+      text: `Your opponent had just given you a chance, and this move let it go.${swing}${time}`,
     }
   }
   if (mine && fault) {

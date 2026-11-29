@@ -39,6 +39,13 @@ export function beforeTurnSentence(moment: KeyMoment): string {
   return `You were ${moment.before} before ${moment.san}.`
 }
 
+export function turnSentence(moment: KeyMoment): string | null {
+  if ((moment.kind === 'alone' || moment.kind === 'drop') && moment.before !== moment.after) {
+    return `With ${moment.san} you went from ${moment.before} to ${moment.after}.`
+  }
+  return keyMomentSentences(moment)[0] ?? null
+}
+
 export function replySentence(move: WalkMove, userColor: Color): string {
   const who = isUserPly(move.ply_number, userColor) ? 'You' : 'They'
   if (move.eval_after === null || !Number.isFinite(move.eval_after)) return `${who} replied ${move.san}.`
@@ -81,7 +88,7 @@ export function walkSentence(stop: Stop, input: WalkInput): string | null {
   if (!moment || !userColor) return null
   switch (stop.sentenceKey as SentenceKey) {
     case 'standing_before': return beforeTurnSentence(moment)
-    case 'key_moment': return keyMomentSentences(moment)[0] ?? null
+    case 'key_moment': return turnSentence(moment)
     case 'reply': {
       const move = moves.find(m => m.ply_number === stop.ply)
       return move ? replySentence(move, userColor) : null

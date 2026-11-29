@@ -189,16 +189,16 @@ export default function Recorder({
         <h2 className="rec-title">The whole game</h2>
         {canReplay && (
           <button type="button" className="rec-replay" aria-disabled={playing || undefined}
-            onClick={() => { if (!playing) play() }}>Replay</button>
+            onClick={() => { if (!playing) play() }}>Replay the scan</button>
         )}
       </div>
 
       <div className="rec-grid">
-        <div className="rec-name rec-name-lane" aria-hidden="true">Your marks</div>
+        <div className="rec-name rec-name-lane" aria-hidden="true">Your slips</div>
         <div className="rec-name rec-name-position" aria-hidden="true">Position<small>you ahead</small><small>you behind</small></div>
         {time && <div className="rec-name" aria-hidden="true">Time<small>your moves</small></div>}
         {mat && <div className="rec-name rec-name-material" aria-hidden="true">Material<small>ahead</small><small>behind</small></div>}
-        <div className="rec-name rec-name-lane rec-name-opp" aria-hidden="true">Opponent</div>
+        <div className="rec-name rec-name-lane rec-name-opp" aria-hidden="true">Their slips</div>
 
         <div
           className="rec-body"
@@ -304,10 +304,12 @@ export default function Recorder({
             }
             const m = item.mark
             const user = isUserMark(m)
+            const x = moveX(m.ply, plies)
+            const gap = marks.reduce((least, o) => (o.ply === m.ply || isUserMark(o) !== user ? least : Math.min(least, Math.abs(moveX(o.ply, plies) - x))), 100)
             return (
               <button key={`m${m.ply}`} {...common}
                 className={`rec-mark rec-mark-${m.kind}${user ? '' : ' rec-mark-opp'}${shown ? ' rec-in' : ''}`}
-                style={{ left: `${moveX(m.ply, plies)}%`, ...dropStyle(m.ply) }}>
+                style={{ left: `${x}%`, '--hit': `min(24px, max(12px, ${gap}%))`, ...dropStyle(m.ply) } as React.CSSProperties}>
                 <span aria-hidden="true" />
               </button>
             )
@@ -316,6 +318,7 @@ export default function Recorder({
       </div>
 
       <div className="rec-foot">
+        <p className="rec-caption">Higher means you were ahead. Red marks are your blunders and mistakes. Taller bars mean longer on a move.</p>
         <ul className="rec-key" aria-label="What the marks mean">
           {MARK_KEY.filter(k => marks.some(m => m.kind === k.kind)).map(k => (
             <li key={k.kind}><span className={`rec-key-swatch rec-key-${k.kind}`} aria-hidden="true"><span /></span>{k.label}</li>

@@ -34,13 +34,19 @@ export function validReviewChoice(choice: unknown): choice is string | null {
   return choice === null || (typeof choice === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(choice))
 }
 
+export function offerableReviewRow(row: { fen: string; root_move_san: string; best_move: string | null }): boolean {
+  const gameMove = sanToUci(row.fen, row.root_move_san)
+  const best = row.best_move ? legalUci(row.fen, row.best_move) : null
+  return gameMove !== null && best !== null && best !== gameMove
+}
+
 export async function answerReviewMove(
   row: AnswerRow & { id: string; fen: string }, chosen: string | null, engine: GradingEngine,
 ): Promise<ReviewAnswer | null> {
   const legal = chosen === null ? null : legalUci(row.fen, chosen)
   if (chosen !== null && (!legal || (chosen.length === 5 && chosen !== legal))) return null
   const gameMove = sanToUci(row.fen, row.root_move_san)
-  if (row.eval_cp === null || !gameMove || !row.best_move || !legalUci(row.fen, row.best_move)) return null
+  if (row.eval_cp === null || !gameMove || !row.best_move || !offerableReviewRow(row)) return null
   const { correct, ...grading } = await gradeCommit({
     fen: row.fen, chosenMove: legal, bestMove: row.best_move, gameMoveUci: gameMove,
   }, engine)

@@ -95,11 +95,18 @@ const MAX_LOOKBACK_PLIES = 60
 
 export interface ChainOptions {
   skipStandAlone?: boolean
+  realChainsOnly?: boolean
 }
 
 export function standAloneRuleEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.SKIP_STANDALONE_CHAINS === 'on'
 }
+
+export function realChainRuleEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.REAL_CHAINS_ONLY === 'on'
+}
+
+const LOST_CP = -300
 
 export function standAloneBlunderPlies(moves: EvaluatedMove[], userColor: 'white' | 'black'): number[] {
   const userEval = (cp: number) => (userColor === 'white' ? cp : -cp)
@@ -131,7 +138,9 @@ export function detectCausalChains(
   )
 
   for (const blunder of userBlunders) {
-    if (options.skipStandAlone && userEval(blunder.eval_before) >= STABLE_CP) continue
+    const skipStandAlone = options.skipStandAlone || options.realChainsOnly
+    if (skipStandAlone && userEval(blunder.eval_before) >= STABLE_CP) continue
+    if (options.realChainsOnly && userEval(blunder.eval_before) <= LOST_CP) continue
 
     let rootMove: EvaluatedMove | null = null
     const declineMoves: EvaluatedMove[] = []
@@ -156,6 +165,8 @@ export function detectCausalChains(
     }
 
     if (!rootMove || rootMove.ply <= 2 || rootMove.ply === blunder.ply) continue
+    if (options.realChainsOnly && (userEval(rootMove.eval_before) <= LOST_CP || rootMove.classification === 'blunder')) continue
+    if (options.realChainsOnly && userBlunders.some(b => b.ply > rootMove!.ply && b.ply < blunder.ply)) continue
 
     const intermediates = declineMoves
       .filter(m => m.ply > rootMove!.ply)
@@ -217,7 +228,7 @@ export async function buildGameAnalysis(
     is_key_moment: m.classification === 'blunder' || m.classification === 'mistake',
   }))
 
-  const causalChains = detectCausalChains(evaluatedMoves, game.user_color, { skipStandAlone: standAloneRuleEnabled() })
+  const causalChains = detectCausalChains(evaluatedMoves, game.user_color, { skipStandAlone: standAloneRuleEnabled(), realChainsOnly: realChainRuleEnabled() })
 
   const openingMoves = evaluatedMoves.filter(m => m.ply <= 30)
   const midMoves = evaluatedMoves.filter(m => m.ply > 30 && m.ply <= 60)

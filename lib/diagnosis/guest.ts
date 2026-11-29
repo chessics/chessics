@@ -1,6 +1,6 @@
 import type { GuestSessionResult } from '@/types/guest'
 import type { InstanceFacts } from './finding'
-import { boardRejects, makeInstance, noteStandAlone, terminalStoodAlone, type MoveFacts, type StandAloneByTag } from './instance'
+import { boardRejects, makeInstance, noteStandAlone, notARealChain, type MoveFacts, type StandAloneByTag } from './instance'
 import { suddenBlunderInstances } from './out-of-nowhere'
 import { hasEngineEvals, sittingReport, type BlunderMove, type HistoryGame, type ScopeGame, type SittingReport } from './sittings'
 
@@ -25,7 +25,7 @@ export function guestInstances(result: GuestSessionResult, standAlone?: StandAlo
     }
     for (const [rootPly, { tag, terminal }] of Array.from(byRoot)) {
       if (!tag || !groupGames.get(tag)?.has(gameId)) continue
-      if (terminalStoodAlone(facts, movesByPly, terminal)) noteStandAlone(standAlone, tag, gameId)
+      if (notARealChain(facts, movesByPly, rootPly, terminal)) noteStandAlone(standAlone, tag, gameId)
       const instance = makeInstance(facts, movesByPly, rootPly, terminal)
       if (!instance) continue
       if (boardRejects(tag, instance)) {

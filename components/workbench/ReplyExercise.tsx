@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import type { CommittedReply, ReplyExerciseProps } from '@/lib/review/their-reply'
+import { REPLY_HINT, REPLY_INSTRUCTIONS, REPLY_TITLE, replyContext, type CommittedReply, type ReplyExerciseProps } from '@/lib/review/their-reply'
 import { useBoardSize } from '@/components/training/useBoardSize'
 import { useFocusWhenLost } from '@/components/training/focus'
 import LosingBranch from '@/components/training/LosingBranch'
@@ -17,9 +17,10 @@ interface RevealProps {
   size: number
   onContinue: () => void
   onReplay: () => void
+  continueLabel?: string
 }
 
-export function ReplyReveal({ result, orientation, skipped, size, onContinue, onReplay }: RevealProps) {
+export function ReplyReveal({ result, orientation, skipped, size, onContinue, onReplay, continueLabel = 'Continue to game review' }: RevealProps) {
   const verdict = useFocusWhenLost<HTMLParagraphElement>(result)
   let message = 'The engine couldn’t check that reply.'
   if (skipped) message = 'Here’s the reply.'
@@ -34,7 +35,7 @@ export function ReplyReveal({ result, orientation, skipped, size, onContinue, on
         <p ref={verdict} tabIndex={-1} className="training-verdict focus-landing">{message}</p>
         <p className="training-sentence">In your game they played {result.played.san}.</p>
         <div className="training-actions">
-          <button className="training-btn training-btn-primary" onClick={onContinue}>Continue to game review</button>
+          <button className="training-btn training-btn-primary" onClick={onContinue}>{continueLabel}</button>
           {result.replay && <button className="training-btn training-btn-quiet" onClick={onReplay}>
             See what happened in your game
           </button>}
@@ -45,7 +46,12 @@ export function ReplyReveal({ result, orientation, skipped, size, onContinue, on
   )
 }
 
-export default function ReplyExercise({ prompt, commitAction }: ReplyExerciseProps) {
+interface ExerciseProps extends ReplyExerciseProps {
+  embedded?: boolean
+  onContinue?: () => void
+}
+
+export default function ReplyExercise({ prompt, commitAction, embedded = false, onContinue }: ExerciseProps) {
   const container = useRef<HTMLDivElement>(null)
   const size = useBoardSize(container)
   const [result, setResult] = useState<(CommittedReply & { skipped: boolean }) | null>(null)
@@ -57,7 +63,7 @@ export default function ReplyExercise({ prompt, commitAction }: ReplyExercisePro
     if ('error' in response) return response
     setResult({ ...response, skipped: chosen === null })
   }
-  if (result && step === 'review') return (
+  if (result && step === 'review' && !embedded) return (
     <div ref={reviewFocus} tabIndex={-1} className="focus-landing" aria-label="Game review" role="region">
       <GameReviewClient {...result.review} />
     </div>
@@ -66,13 +72,15 @@ export default function ReplyExercise({ prompt, commitAction }: ReplyExercisePro
   let board
   if (!result) {
     board = <ReviewQuestion fen={prompt.fen} orientation={prompt.orientation} size={size}
-      instructions="They answered. Find their best reply." context={`You played ${prompt.turningSan}.`} onCommit={commit} />
+      title={REPLY_TITLE} hint={REPLY_HINT} heading={embedded ? 'h2' : 'h1'}
+      instructions={REPLY_INSTRUCTIONS} context={replyContext(prompt.turningSan)} onCommit={commit} />
   } else if (result.replay && step === 'replay') {
     board = <LosingBranch {...result.replay} orientation={prompt.orientation} size={size} context="watch"
       onDone={() => setStep('answer')} />
   } else {
     board = <ReplyReveal result={result} skipped={result.skipped} orientation={prompt.orientation} size={size}
-      onContinue={() => setStep('review')} onReplay={() => setStep('replay')} />
+      onContinue={embedded ? () => onContinue?.() : () => setStep('review')} onReplay={() => setStep('replay')}
+      continueLabel={embedded ? 'Back to the walk' : undefined} />
   }
   return <div className="training-root" ref={container}>{board}</div>
 }

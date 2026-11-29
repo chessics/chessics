@@ -11,10 +11,16 @@ interface Props {
   size: number
   instructions: string
   context?: string
+  title?: string
+  hint?: string
+  heading?: 'h1' | 'h2'
   onCommit: (chosen: string | null) => Promise<void | { error: string }>
 }
 
-export default function ReviewQuestion({ fen, orientation, size, instructions, context, onCommit }: Props) {
+export default function ReviewQuestion({
+  fen, orientation, size, instructions, context, onCommit,
+  title = 'Your move.', hint = 'Draw your move on the board, then press Commit.', heading: Heading = 'h1',
+}: Props) {
   const [arrow, setArrow] = useState<DrawnArrow | null>(null)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
@@ -35,7 +41,7 @@ export default function ReviewQuestion({ fen, orientation, size, instructions, c
   }
   return <>
     <header className="training-header">
-      <h1 ref={heading} tabIndex={-1} className="training-title focus-landing">Your move.</h1>
+      <Heading ref={heading} tabIndex={-1} className="training-title focus-landing">{title}</Heading>
     </header>
     <div className="training-grid">
       <TrainingBoard fen={fen} orientation={orientation} movingSide={fen.split(' ')[1] === 'w' ? 'white' : 'black'} size={size}
@@ -44,7 +50,7 @@ export default function ReviewQuestion({ fen, orientation, size, instructions, c
       <div className="training-panel">
         {context && <p className="training-sentence">{context}</p>}
         <p className="training-instructions-main">{instructions}</p>
-        <p className="training-hint">Draw your move on the board, then press Commit.</p>
+        <p className="training-hint">{hint}</p>
         <p className="sr-only" aria-live="polite">{message}</p>
         <div className="training-actions">
           <button className="training-btn training-btn-primary" disabled={!arrow || pending}

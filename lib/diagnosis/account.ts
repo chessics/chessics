@@ -1,5 +1,5 @@
 import type { GroupFacts, InstanceFacts } from './finding'
-import { boardRejects, makeInstance, noteStandAlone, terminalStoodAlone, type GameFacts, type MoveFacts, type StandAloneByTag } from './instance'
+import { boardRejects, makeInstance, noteStandAlone, notARealChain, type GameFacts, type MoveFacts, type StandAloneByTag } from './instance'
 
 export interface AccountRows {
   groups: GroupFacts[]
@@ -73,7 +73,7 @@ export function accountInstances(rows: AccountRows, standAlone?: StandAloneByTag
       const terminal =
         terminals.get(key) ?? (r.gameId === g.exhibit.gameId && r.rootPly === g.exhibit.rootPly ? g.exhibit.blunderPly : null)
       const byPly = movesByGame.get(r.gameId) ?? new Map<number, MoveFacts>()
-      if (terminalStoodAlone(game, byPly, terminal)) noteStandAlone(standAlone, g.tag, r.gameId)
+      if (notARealChain(game, byPly, r.rootPly, terminal)) noteStandAlone(standAlone, g.tag, r.gameId)
       const instance = makeInstance(game, byPly, r.rootPly, terminal)
       if (instance && boardRejects(g.tag, instance)) {
         noteStandAlone(notOnBoard ?? standAlone, g.tag, r.gameId)

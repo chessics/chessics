@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   forwardRef,
+  type ReactNode,
 } from 'react'
 import dynamic from 'next/dynamic'
 import { Chess } from 'chess.js'
@@ -18,7 +19,7 @@ import { turningMoveWhy } from '@/lib/review/turning-move-why'
 import { bringBoardIntoView } from '@/lib/review/board-into-view'
 import { groupChains, groupSentence, middleLabel } from '@/lib/review/chain-groups'
 import { withJudgement } from '@/lib/review/judgement'
-import { chainAtRoot, chainStandsAlone } from '@/lib/review/chain-roots'
+import { chainAtRoot, reviewChainVerdict } from '@/lib/review/chain-roots'
 import { evalWords, evalReceipt, evalToWhitePercent } from '@/lib/review/eval-words'
 import { useLitSquares, LitProse, type LitSquares } from '@/components/board/lit-squares'
 import { formatTimeControl } from '@/lib/review/time-control'
@@ -35,6 +36,16 @@ import type { RelatedBoard } from '@/lib/review/related-games'
 import SlideBoards from './SlideBoards'
 import { takeOverHref, takeOverPlies } from '@/lib/review/take-over'
 import type { PlayMode } from '@/lib/play/setup'
+import Recorder from './review/Recorder'
+import CapturedTrays from './review/CapturedTrays'
+import IncidentReport from './review/IncidentReport'
+import WalkPanel from './review/WalkPanel'
+import './review/review-page.css'
+import { materialByPly } from '@/lib/review/material'
+import { clockHeat } from '@/lib/review/clock-heat'
+import { incidentReport } from '@/lib/review/incident'
+import { replyExerciseStop, stopBoard, walkIndex, walkSentence, walkStops, type WalkAction, type WalkInput } from '@/lib/review/walk'
+import type { ReplyExerciseProps } from '@/lib/review/their-reply'
 import type {
   Game,
   Move,
@@ -45,6 +56,7 @@ import type {
 } from '@/lib/supabase/types'
 
 const ChessBoard = dynamic(() => import('./ChessBoard'), { ssr: false })
+const ReplyExercise = dynamic(() => import('./ReplyExercise'), { ssr: false })
 
 const STARTING_FEN =
   'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -91,16 +103,17 @@ function formatDate(iso: string | null): string {
 
 export type ChainWithNodes = CausalChain & { nodes: CausalChainNode[] }
 
-function MomentCard({ moment, why, children, replayHref, id, lit, showPositionBefore }: {
+function MomentCard({ moment, why, children, replayHref, id, lit, showPositionBefore, words }: {
   moment: KeyMoment
   why?: string | null
+  words?: readonly string[]
   children?: React.ReactNode
   replayHref?: string | null
   id: string
   lit: LitSquares
   showPositionBefore: (ply: number, brush: string) => void
 }) {
-  const sentences = keyMomentSentences(moment)
+  const sentences = words ? [...words] : keyMomentSentences(moment)
   if (why) sentences.push(why)
   const brush = moment.kind === 'won' ? 'brass' : moment.kind === 'decided' ? 'chain_root' : 'chain_blunder'
   return (
@@ -307,6 +320,9 @@ export interface GameReviewProps {
   trainingReturn?: TrainingReturn
   initialChainRootPly?: number | null
   takeOver?: PlayMode | null
+  showRecorder?: boolean
+  replyExercise?: ReplyExerciseProps | null
+  maiaSlot?: ReactNode
 }
 
 export default function GameReviewClient({
@@ -321,6 +337,9 @@ export default function GameReviewClient({
   trainingReturn = null,
   initialChainRootPly = null,
   takeOver = null,
+  showRecorder = false,
+  replyExercise = null,
+  maiaSlot = null,
 }: GameReviewProps) {
   const [currentPly, setCurrentPly] = useState(0)
   const [previewPly, setPreviewPly] = useState<number | null>(null)
@@ -418,12 +437,23 @@ export default function GameReviewClient({
     [selectedPly]
   )
 
-  const standAloneIds = useMemo(
-    () => new Set(causalChains.filter((c) => chainStandsAlone(c, moves, game.user_color)).map((c) => c.id)),
-    [causalChains, moves, game.user_color]
+  const { standAloneIds, rootBlunderIds, alreadyLostIds, notRealIds } = useMemo(() => {
+    const ids = { standAloneIds: new Set<string>(), rootBlunderIds: new Set<string>(), alreadyLostIds: new Set<string>(), notRealIds: new Set<string>() }
+    for (const c of causalChains) {
+      const v = reviewChainVerdict(c, moves, game.user_color)
+      if (v === 'real') continue
+      ids.notRealIds.add(c.id)
+      if (v === 'stands_alone') ids.standAloneIds.add(c.id)
+      else if (v === 'root_blunder') ids.rootBlunderIds.add(c.id)
+      else ids.alreadyLostIds.add(c.id)
+    }
+    return ids
+  }, [causalChains, moves, game.user_color])
+  const chainGroups = useMemo(
+    () => groupChains(causalChains, standAloneIds, { rootBlunder: rootBlunderIds, alreadyLost: alreadyLostIds }),
+    [causalChains, standAloneIds, rootBlunderIds, alreadyLostIds]
   )
-  const realChainCount = causalChains.length - standAloneIds.size
-  const chainGroups = useMemo(() => groupChains(causalChains, standAloneIds), [causalChains, standAloneIds])
+  const realChainCount = chainGroups.filter((g) => g.kind === 'chain').length
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set())
   const [activeNodePly, setActiveNodePly] = useState<number | null>(null)
 
@@ -440,9 +470,9 @@ export default function GameReviewClient({
   const timeBars = useMemo(
     () =>
       clock
-        ? timeStripBars({ moves, clock, userColor: game.user_color, marks: stripMarks(causalChains, judgedMoves, standAloneIds) })
+        ? timeStripBars({ moves, clock, userColor: game.user_color, marks: stripMarks(causalChains, judgedMoves, notRealIds) })
         : null,
-    [clock, moves, judgedMoves, game.user_color, causalChains, standAloneIds]
+    [clock, moves, judgedMoves, game.user_color, causalChains, notRealIds]
   )
 
   const boardRowRef = useRef<HTMLDivElement>(null)
@@ -462,18 +492,18 @@ export default function GameReviewClient({
 
   const openChainAt = useCallback(
     (rootPly: number) => {
-      const chain = chainAtRoot(causalChains, rootPly, standAloneIds)
+      const chain = chainAtRoot(causalChains.filter((c) => !alreadyLostIds.has(c.id)), rootPly, notRealIds)
       if (!chain) {
         if (moves.some((m) => m.ply_number === rootPly)) showPositionBefore(rootPly, 'chain_blunder')
         return
       }
-      const alone = standAloneIds.has(chain.id)
-      const ply = alone ? chain.terminal_blunder_ply : chain.root_move_ply
+      const alone = notRealIds.has(chain.id)
+      const ply = standAloneIds.has(chain.id) ? chain.terminal_blunder_ply : chain.root_move_ply
       showPositionBefore(ply, alone ? 'chain_blunder' : 'chain_root')
       setActiveChainId(chain.id)
       setActiveNodePly(ply)
     },
-    [causalChains, standAloneIds, showPositionBefore, moves]
+    [causalChains, standAloneIds, notRealIds, alreadyLostIds, showPositionBefore, moves]
   )
 
   useEffect(() => {
@@ -572,10 +602,201 @@ export default function GameReviewClient({
     showPositionBefore(ply, 'chain_blunder')
   }
 
-  return (
-    <div
-      className="review-layout"
-    >
+  const material = useMemo(
+    () => (showRecorder ? materialByPly(moves.map(m => ({ ply_number: m.ply_number, san: m.san, fen_before: m.fen_before, fen_after: m.fen_after }))) : null),
+    [showRecorder, moves]
+  )
+  const heat = useMemo(
+    () => (showRecorder ? clockHeat({ pgn: game.pgn, moves, userColor: game.user_color }) : null),
+    [showRecorder, game.pgn, moves, game.user_color]
+  )
+  const incident = useMemo(
+    () => (showRecorder ? incidentReport({ moment, why, moves: judgedMoves, userColor: game.user_color, heat }) : null),
+    [showRecorder, moment, why, judgedMoves, game.user_color, heat]
+  )
+  const walkInput = useMemo<WalkInput>(
+    () => ({ moment, moves, userColor: game.user_color, result: game.result, pgn: game.pgn, slide: incident?.slide ?? null }),
+    [moment, moves, game.user_color, game.result, game.pgn, incident]
+  )
+  const stops = useMemo(() => (showRecorder ? walkStops(walkInput) : []), [showRecorder, walkInput])
+  const exerciseTurnPly = replyExercise
+    ? moves.find(m => m.fen_after === replyExercise.prompt.fen && m.san === replyExercise.prompt.turningSan)?.ply_number ?? null
+    : null
+  const exerciseAt = replyExerciseStop(stops, exerciseTurnPly)
+  const [scanStop, setScanStop] = useState<number | null | undefined>(undefined)
+  const [walkAt, setWalkAt] = useState<number | null>(null)
+  const [exerciseOpen, setExerciseOpen] = useState(false)
+  const walkOpener = useRef<HTMLButtonElement>(null)
+  const walkHeading = useRef<HTMLHeadingElement>(null)
+  const walkStop = walkAt === null ? null : stops[walkAt] ?? null
+
+  const showStop = useCallback(
+    (i: number) => {
+      const stop = stops[i]
+      if (!stop || !moment) return
+      setWalkAt(i)
+      const view = stopBoard(stop, moment)
+      if (view.mode === 'before') showPositionBefore(view.ply, view.brush)
+      else {
+        goTo(view.ply)
+        bringBoardIntoView(boardRowRef.current)
+      }
+    },
+    [stops, moment, showPositionBefore, goTo]
+  )
+  const leaveWalk = useCallback(() => {
+    setWalkAt(null)
+    setExerciseOpen(false)
+    walkOpener.current?.focus()
+  }, [])
+  const onWalkAction = useCallback(
+    (action: WalkAction) => {
+      if (walkAt === null) return
+      const next = walkIndex(action, walkAt, stops.length)
+      if (next === null) leaveWalk()
+      else if (next !== walkAt) showStop(next)
+    },
+    [walkAt, stops.length, leaveWalk, showStop]
+  )
+  const openWalk = useCallback(() => {
+    setExerciseOpen(false)
+    showStop(0)
+  }, [showStop])
+  const walkOpen = walkAt !== null
+  useEffect(() => {
+    if (walkOpen) walkHeading.current?.focus({ preventScroll: true })
+  }, [walkOpen])
+  useEffect(() => {
+    if (walkAt === null || exerciseOpen) return
+    const active = document.activeElement
+    if (!active || active === document.body) walkHeading.current?.focus({ preventScroll: true })
+  }, [walkAt, exerciseOpen])
+  useEffect(() => {
+    if (!walkStop || !moment || exerciseOpen) return
+    const view = stopBoard(walkStop, moment)
+    const showing = view.mode === 'before'
+      ? previewPly === view.ply
+      : previewPly === null && currentPly === view.ply
+    if (!showing) setWalkAt(null)
+  }, [walkStop, moment, exerciseOpen, previewPly, currentPly])
+  const closeExercise = useCallback(() => {
+    setExerciseOpen(false)
+    const reply = stops.findIndex(s => s.role === 'reply')
+    if (reply >= 0) showStop(reply)
+    requestAnimationFrame(() => walkHeading.current?.focus({ preventScroll: true }))
+  }, [stops, showStop])
+
+  const phases = (
+    analysis &&
+          (analysis.opening_accuracy !== null ||
+            analysis.middlegame_accuracy !== null ||
+            analysis.endgame_accuracy !== null) && (
+            <section className="review-phases" aria-labelledby="review-phases-title">
+              <h2 id="review-phases-title">Accuracy by phase</h2>
+              <div className="review-phase-values"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr 1fr',
+                gap: 8,
+              }}
+            >
+              {(
+                [
+                  { label: 'Opening', val: analysis.opening_accuracy },
+                  { label: 'Middlegame', val: analysis.middlegame_accuracy },
+                  { label: 'Endgame', val: analysis.endgame_accuracy },
+                ] as const
+              ).map(({ label, val }) => (
+                <div
+                  key={label}
+                  style={{
+                    padding: '14px 8px 12px',
+                    background: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                    textAlign: 'center',
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: 20,
+                      fontWeight: 700,
+                      fontFamily: 'JetBrains Mono, monospace',
+                      color:
+                        val === null
+                          ? 'var(--text-dim)'
+                          : val >= 85
+                            ? 'var(--good)'
+                            : val >= 65
+                              ? 'var(--gold)'
+                              : 'var(--mistake)',
+                      lineHeight: 1,
+                    }}
+                  >
+                    {val !== null ? `${val.toFixed(0)}%` : '—'}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 10,
+                      color: 'var(--text-dim)',
+                      marginTop: 4,
+                      letterSpacing: '0.06em',
+
+                    }}
+                  >
+                    {label}
+                  </div>
+                </div>
+              ))}
+              </div>
+            </section>
+          )
+  )
+
+  const unanalysed = (
+    !analysis && (
+          <div
+            className="review-unanalysed"
+            style={{
+              padding: '24px',
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              textAlign: 'center',
+            }}
+          >
+            <p
+              style={{ color: 'var(--text-muted)', fontSize: 14, margin: 0 }}
+            >
+              This game hasn&apos;t been analyzed yet.
+            </p>
+            <p
+              style={{
+                color: 'var(--text-dim)',
+                fontSize: 12,
+                margin: '6px 0 16px',
+              }}
+            >
+              Move through the game with the board controls above.
+            </p>
+            <a
+              href="/games"
+              data-testid="analyze-from-games"
+              style={{
+                display: 'inline-block',
+                padding: '8px 20px',
+                background: 'var(--gold)',
+                color: 'var(--on-accent)',
+                textDecoration: 'none',
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              Analyze it from your games
+            </a>
+          </div>
+        )
+  )
+
+  const header = (
         <div
           className="review-header"
         >
@@ -710,6 +931,190 @@ export default function GameReviewClient({
             </div>
           )}
         </div>
+  )
+
+  if (showRecorder) {
+    const walkSaid = walkStop ? walkSentence(walkStop, walkInput) : null
+    const redesignNote =
+      judgedSelected && analysis && !walkStop
+        ? moveNote({ move: judgedSelected, userColor: game.user_color, missedChance: chancePlies.has(judgedSelected.ply_number) })
+        : null
+    return (
+      <div className="review-layout review-redesign" data-review="recorder">
+        {header}
+
+        <div className="review-left">
+          {exerciseOpen && replyExercise && (
+            <div className="review-walk-exercise" data-testid="walk-exercise">
+              <ReplyExercise prompt={replyExercise.prompt} commitAction={replyExercise.commitAction} embedded onContinue={closeExercise} />
+              <button type="button" className="review-incident-quiet" onClick={closeExercise}>Back to the walk</button>
+            </div>
+          )}
+          <div className="review-board-block" hidden={exerciseOpen}>
+            <div ref={boardRowRef} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', overflow: 'hidden', scrollMarginTop: 'var(--review-scroll-inset, 0px)' }}>
+              <EvalBar cp={currentEval} height={boardSize} flipped={isFlipped} words={currentWords} />
+              <div className="board-placeholder" style={{ width: boardSize, height: boardSize, flexShrink: 0 }}>
+                <ChessBoard
+                  fen={currentFen}
+                  orientation={orientation}
+                  lastMove={lastMoveSquares}
+                  shapes={shownShapes}
+                  size={boardSize}
+                />
+              </div>
+            </div>
+            <div className="review-trays">
+              <CapturedTrays moves={moves} ply={currentPly} userColor={game.user_color} />
+            </div>
+            <p className="review-position" aria-live="polite">{positionLabel}</p>
+
+            {walkStop && walkAt !== null ? (
+              <WalkPanel ref={walkHeading} stops={stops} index={walkAt} sentence={walkSaid} lit={lit}
+                onAction={onWalkAction}
+                onExercise={walkAt === exerciseAt ? () => setExerciseOpen(true) : null} />
+            ) : (
+              <>
+                {redesignNote && (
+                  <div className="review-note" data-tone={redesignNote.tone} aria-live="polite">
+                    <p className="review-note-title">{redesignNote.title}</p>
+                    <p className="review-note-text">{redesignNote.text}</p>
+                  </div>
+                )}
+                {mistakes.length > 0 && (
+                  <div className="review-mistake-steps" role="group" aria-label="Step through your mistakes">
+                    <button type="button" onClick={() => goToMistake(prevMistake)} aria-disabled={prevMistake === null || undefined}>
+                      ← Previous mistake
+                    </button>
+                    <button type="button" onClick={() => goToMistake(nextMistake)} aria-disabled={nextMistake === null || undefined}>
+                      Next mistake →
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+
+            <div className="review-redesign-controls">
+              {currentWords && currentReceipt ? (
+                <details className="review-eval" style={{ fontSize: 12, minWidth: 48 }}>
+                  <summary style={{ cursor: 'pointer', color: 'var(--text)' }}>{currentWords}</summary>
+                  <span style={{ display: 'block', marginTop: 4, fontFamily: 'JetBrains Mono, monospace', fontSize: 11, color: 'var(--text-muted)' }}>
+                    {currentReceipt}
+                  </span>
+                </details>
+              ) : (
+                <span style={{ fontSize: 12, color: 'var(--text-dim)', minWidth: 48 }}>—</span>
+              )}
+              <div style={{ display: 'flex', gap: 6 }}>
+                {(
+                  [
+                    { label: '⏮', fn: goToStart, title: 'Start', name: 'First position' },
+                    { label: '←', fn: goBackward, title: 'Prev (←)', name: 'Previous move' },
+                    { label: '→', fn: goForward, title: 'Next (→)', name: 'Next move' },
+                    { label: '⏭', fn: goToEnd, title: 'End', name: 'Last position' },
+                  ] as const
+                ).map(({ label, fn, title, name }) => (
+                  <button key={label} type="button" onClick={fn} title={title} aria-label={name} className="review-nav-btn review-redesign-nav">
+                    <span aria-hidden>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {takeOverLink && (
+            <div className="review-take-over" style={{ paddingLeft: 22 }}>
+              <a href={takeOverLink} data-testid="take-over" className="review-redesign-take-over">Take over from here</a>
+            </div>
+          )}
+        </div>
+
+        <div className="review-right">
+          <Recorder
+            gameId={game.id}
+            moves={moves}
+            pgn={game.pgn}
+            userColor={game.user_color}
+            result={game.result}
+            chains={causalChains}
+            material={material}
+            heat={heat}
+            currentPly={currentPly}
+            onSeek={(ply) => goTo(ply)}
+            onScanEnd={setScanStop}
+          />
+
+          <IncidentReport
+            incident={incident}
+            chances={chances}
+            hasPly={(ply) => moves[ply - 1]?.ply_number === ply}
+            lit={lit}
+            showPositionBefore={showPositionBefore}
+            replayHref={moment ? takeOverHref(takeOver, game.id, moment.ply - 1, playable) : null}
+            scanStop={scanStop}
+            walk={incident && stops.length > 0 ? { open: walkOpen, onOpen: openWalk, openerRef: walkOpener } : null}
+            maiaSlot={maiaSlot}
+          />
+
+          <section className="review-scoresheet" aria-labelledby="review-moves-title">
+            <h2 id="review-moves-title">Moves</h2>
+            <div
+              ref={moveListRef}
+              className="review-moves"
+              role="group"
+              aria-label="Moves. Use the arrow keys to step through them, Home and End for the start and the end."
+              onKeyDown={onMoveListKey}
+              style={{ padding: '3px 0', maxHeight: 300, overflowY: 'auto' }}
+            >
+              {movePairs.length === 0 && (
+                <p style={{ padding: '12px 16px', fontSize: 13, color: 'var(--text-dim)' }}>No moves loaded.</p>
+              )}
+              {movePairs.map(({ num, white, black }) => (
+                <div key={num} style={{ display: 'grid', gridTemplateColumns: '28px 1fr 1fr', alignItems: 'center' }}>
+                  <span style={{ padding: '0 6px', fontSize: 11, color: 'var(--text-dim)', fontFamily: 'JetBrains Mono, monospace', textAlign: 'right', lineHeight: '26px' }}>
+                    {num}.
+                  </span>
+                  <MoveCell
+                    move={white}
+                    isActive={selectedPly === white.ply_number}
+                    onClick={() => goTo(white.ply_number)}
+                    tabIndex={listStop === white.ply_number ? 0 : -1}
+                    ref={selectedPly === white.ply_number ? setActiveMoveRef : undefined}
+                  />
+                  {black ? (
+                    <MoveCell
+                      move={black}
+                      isActive={selectedPly === black.ply_number}
+                      onClick={() => goTo(black.ply_number)}
+                      tabIndex={listStop === black.ply_number ? 0 : -1}
+                      ref={selectedPly === black.ply_number ? setActiveMoveRef : undefined}
+                    />
+                  ) : (
+                    <div />
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {phases}
+
+          {slip && (
+            <MomentCard moment={slip} id="costly-move" lit={lit} showPositionBefore={showPositionBefore}
+              words={incidentReport({ moment: slip, why: null, moves: judgedMoves, userColor: game.user_color, heat })?.sentences} />
+          )}
+
+          {unanalysed}
+          <TrainingReturnLine when={trainingReturn} />
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className="review-layout"
+    >
+        {header}
 
       <div
         className="review-left"
@@ -873,69 +1278,7 @@ export default function GameReviewClient({
       <div
         className="review-right"
       >
-        {analysis &&
-          (analysis.opening_accuracy !== null ||
-            analysis.middlegame_accuracy !== null ||
-            analysis.endgame_accuracy !== null) && (
-            <section className="review-phases" aria-labelledby="review-phases-title">
-              <h2 id="review-phases-title">Accuracy by phase</h2>
-              <div className="review-phase-values"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr 1fr',
-                gap: 8,
-              }}
-            >
-              {(
-                [
-                  { label: 'Opening', val: analysis.opening_accuracy },
-                  { label: 'Middlegame', val: analysis.middlegame_accuracy },
-                  { label: 'Endgame', val: analysis.endgame_accuracy },
-                ] as const
-              ).map(({ label, val }) => (
-                <div
-                  key={label}
-                  style={{
-                    padding: '14px 8px 12px',
-                    background: 'var(--surface)',
-                    border: '1px solid var(--border)',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: 20,
-                      fontWeight: 700,
-                      fontFamily: 'JetBrains Mono, monospace',
-                      color:
-                        val === null
-                          ? 'var(--text-dim)'
-                          : val >= 85
-                            ? 'var(--good)'
-                            : val >= 65
-                              ? 'var(--gold)'
-                              : 'var(--mistake)',
-                      lineHeight: 1,
-                    }}
-                  >
-                    {val !== null ? `${val.toFixed(0)}%` : '—'}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 10,
-                      color: 'var(--text-dim)',
-                      marginTop: 4,
-                      letterSpacing: '0.06em',
-
-                    }}
-                  >
-                    {label}
-                  </div>
-                </div>
-              ))}
-              </div>
-            </section>
-          )}
+        {phases}
 
         {moment && (
           <MomentCard
@@ -1053,7 +1396,7 @@ export default function GameReviewClient({
           <MomentCard moment={slip} id="costly-move" lit={lit} showPositionBefore={showPositionBefore} />
         )}
 
-        {causalChains.length > 0 && (
+        {chainGroups.length > 0 && (
           <div
             className="review-chains"
             style={{
@@ -1216,47 +1559,7 @@ export default function GameReviewClient({
           </div>
         )}
 
-        {!analysis && (
-          <div
-            className="review-unanalysed"
-            style={{
-              padding: '24px',
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              textAlign: 'center',
-            }}
-          >
-            <p
-              style={{ color: 'var(--text-muted)', fontSize: 14, margin: 0 }}
-            >
-              This game hasn&apos;t been analyzed yet.
-            </p>
-            <p
-              style={{
-                color: 'var(--text-dim)',
-                fontSize: 12,
-                margin: '6px 0 16px',
-              }}
-            >
-              Move through the game with the board controls above.
-            </p>
-            <a
-              href="/games"
-              data-testid="analyze-from-games"
-              style={{
-                display: 'inline-block',
-                padding: '8px 20px',
-                background: 'var(--gold)',
-                color: 'var(--on-accent)',
-                textDecoration: 'none',
-                fontSize: 13,
-                fontWeight: 600,
-              }}
-            >
-              Analyze it from your games
-            </a>
-          </div>
-        )}
+        {unanalysed}
         <TrainingReturnLine when={trainingReturn} />
       </div>
     </div>

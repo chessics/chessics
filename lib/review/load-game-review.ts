@@ -2,7 +2,7 @@ import type { createClient } from '@/lib/supabase/server'
 import type { GameReviewProps, ChainWithNodes } from '@/components/workbench/GameReviewClient'
 import type { Game, Move, GameAnalysis, CausalChain, CausalChainNode } from '@/lib/supabase/types'
 import { livePlayEnabled } from '@/lib/play/engine'
-import { reviewEvalGraphEnabled, reviewMoveWhyEnabled, reviewSlideBoardsEnabled, reviewTryFirstEnabled, reviewTheirReplyEnabled } from '@/lib/flags'
+import { reviewRecorderEnabled, reviewEvalGraphEnabled, reviewMoveWhyEnabled, reviewSlideBoardsEnabled, reviewTryFirstEnabled, reviewTheirReplyEnabled } from '@/lib/flags'
 
 export async function loadGameReview(
   supabase: Awaited<ReturnType<typeof createClient>>, gameId: string, userId: string,
@@ -68,6 +68,7 @@ export async function loadGameReview(
     showMoveWhy: reviewMoveWhyEnabled(),
     showEvalGraph: reviewEvalGraphEnabled(),
     showSlideBoards: reviewSlideBoardsEnabled(),
+    showRecorder: reviewRecorderEnabled(),
     takeOver: game.user_id === userId && livePlayEnabled() ? 'live' : null,
   }
 }

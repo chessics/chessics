@@ -4,6 +4,11 @@ import { decidedByRules, holdsAgainstBest, legalUci, verdictAtDepth, type Gradin
 import { previousMove } from '@/lib/training/previous-move'
 import { reviewExerciseMove, validReviewChoice } from './try-first'
 
+export const REPLY_TITLE = 'Find their reply.'
+export const REPLY_INSTRUCTIONS = 'They answered. Find their best reply.'
+export const REPLY_HINT = 'Draw their move on the board, then press Commit.'
+export const replyContext = (turningSan: string) => `You played ${turningSan}.`
+
 export interface ReplyPrompt {
   fen: string
   orientation: 'white' | 'black'

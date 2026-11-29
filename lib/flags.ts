@@ -6,6 +6,7 @@ export const FLAGS = {
   reviewSlideBoards: false,
   reviewRelatedGames: false,
   reviewEvalGraph: false,
+  reviewRecorder: false,
   trainingMoveReplay: false,
   reasonGate: false,
   standaloneBlunderPositions: false,
@@ -80,4 +81,8 @@ export function reviewEvalGraphEnabled(env: Record<string, string | undefined> =
 
 export function reviewRelatedGamesEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env.REVIEW_RELATED_GAMES === 'on' || FLAGS.reviewRelatedGames
+}
+
+export function reviewRecorderEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.REVIEW_RECORDER === 'on' || FLAGS.reviewRecorder
 }

@@ -1,5 +1,5 @@
 import type { Color, Result } from '@/lib/supabase/types'
-import { blunderStandsAlone } from '@/lib/chains/stands-alone'
+import { isRealChain } from '@/lib/chains/real-chain'
 
 export interface DecidedAtChain {
   root_move_ply: number
@@ -40,9 +40,11 @@ export function decidingChain(input: DecidedAtInput): DecidedAtChain | null {
   for (const c of chains) {
     const before = byPly.get(c.root_move_ply)?.eval_before
     const after = byPly.get(c.terminal_blunder_ply)?.eval_after
+    const rootAfter = byPly.get(c.root_move_ply)?.eval_after
     const beforeTerminal = byPly.get(c.terminal_blunder_ply)?.eval_before
     if (typeof before !== 'number' || typeof after !== 'number' || typeof beforeTerminal !== 'number') continue
-    if (blunderStandsAlone(forUser(beforeTerminal))) continue
+    if (typeof rootAfter !== 'number') continue
+    if (!isRealChain({ rootBeforeCp: forUser(before), rootAfterCp: forUser(rootAfter), terminalBeforeCp: forUser(beforeTerminal) })) continue
     if (!(forUser(before) > 0 && forUser(after) < 0)) continue
     if (!earliest || c.root_move_ply < earliest.root_move_ply ||
         (c.root_move_ply === earliest.root_move_ply && c.terminal_blunder_ply < earliest.terminal_blunder_ply)) earliest = c

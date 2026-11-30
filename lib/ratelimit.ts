@@ -15,7 +15,7 @@ export const RATE_LIMITS = {
   guestAnalysis: { name: 'analysis-guest', requests: 10, window: '1 h' },
   userAnalysis: { name: 'analysis-user', requests: 20, window: '1 h' },
   gameAnalysis: { name: 'analysis-game', requests: 30, window: '1 h' },
-  allAnalyses: { name: 'analysis-all', requests: 100, window: '1 d' },
+  allAnalyses: { name: 'analysis-all', requests: 500, window: '1 d' },
   commit: { name: 'commit', requests: 60, window: '1 m' },
   gameImport: { name: 'import', requests: 6, window: '1 h' },
   playerLookup: { name: 'player-lookup', requests: 30, window: '1 h' },

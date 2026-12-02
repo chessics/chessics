@@ -13,6 +13,7 @@ export interface BatchDiagnosis<G extends GroupFacts> {
   chainGameIds: string[]
   outOfNowhere: string[] | null
   suddenBlunders: InstanceFacts[]
+  complete: boolean
 }
 
 interface BlunderRow {
@@ -76,6 +77,11 @@ export async function loadBatchDiagnosis<G extends GroupFacts>(
     )
   )
   const moves = moveReads.flatMap((r) => r.data ?? []) as AccountRows['moves']
+  const complete =
+    !('error' in positionsResult && positionsResult.error) &&
+    !('error' in chainsResult && chainsResult.error) &&
+    !blunderResult.error &&
+    moveReads.every((r) => !r.error)
   const standAlone: StandAloneByTag = new Map()
   const notOnBoard: StandAloneByTag = new Map()
   const instances = accountInstances({ ...rows, moves }, standAlone, notOnBoard)
@@ -101,5 +107,6 @@ export async function loadBatchDiagnosis<G extends GroupFacts>(
     chainGameIds: Array.from(chains),
     outOfNowhere,
     suddenBlunders,
+    complete,
   }
 }

@@ -66,6 +66,18 @@ export interface HeadlineGroup {
 const GAME_COLUMNS =
   'id, platform, played_at, time_control, opening_name, user_color, opponent_username, result, user_rating_at_time, opponent_rating_at_time, is_analyzed'
 
+export interface HomeRows {
+  games: HomeGame[]
+  moves: Map<string, RecentMove[] | null>
+  lossPgns: Map<string, string> | null
+  trainingDays: string[] | null
+  named: string | null
+}
+
+const recentOf = (games: HomeGame[]) => games.filter((g) => g.played_at).slice(0, RECENT_GAMES)
+const lossesOf = (games: HomeGame[], from: number) =>
+  games.filter((g) => g.played_at && Date.parse(g.played_at) >= from && g.result === 'loss' && g.user_color).slice(0, CLOCK_PGN_READS)
+
 export async function loadHome(args: {
   supabase: SupabaseClient
   userId: string
@@ -76,7 +88,18 @@ export async function loadHome(args: {
   lastSeen: number | null
   now: number
 }): Promise<HomeData | null> {
-  const { supabase, userId, accountId, headline, batchId, now } = args
+  const rows = await readHome(args)
+  return rows && buildHome(rows, args)
+}
+
+export async function readHome(args: {
+  supabase: SupabaseClient
+  userId: string
+  accountId: string | null | undefined
+  accountName: string | null
+  now: number
+}): Promise<HomeRows | null> {
+  const { supabase, userId, accountId, now } = args
   const from = windowStart(now)
 
   const gamesRead = await allRows<HomeGame>((a, b) =>
@@ -90,12 +113,8 @@ export async function loadHome(args: {
     return null
   }
   const games = withoutBullet(gamesRead.data)
-  const habitIds = new Set(headline?.gameIds ?? [])
-  const changes = ratingChanges(games)
-  const inWindow = games.filter((g) => g.played_at && Date.parse(g.played_at) >= from)
-
-  const recentGames = games.filter((g) => g.played_at).slice(0, RECENT_GAMES)
-  const losses = inWindow.filter((g) => g.result === 'loss' && g.user_color).slice(0, CLOCK_PGN_READS)
+  const recentGames = recentOf(games)
+  const losses = lossesOf(games, from)
 
   const [movesByGame, lossPgns, training, nameRow] = await Promise.all([
     Promise.all(
@@ -132,7 +151,39 @@ export async function loadHome(args: {
       : supabase.from('games').select('pgn, platform, user_color').eq('id', recentGames[0].id).maybeSingle(),
   ])
 
-  const moves = new Map(movesByGame)
+  const named =
+    nameRow && 'data' in nameRow && nameRow.data
+      ? userNameFromGames([nameRow.data as { pgn: string; platform: string; user_color: 'white' | 'black' | null }])?.username ?? null
+      : null
+
+  return {
+    games,
+    moves: new Map(movesByGame),
+    lossPgns,
+    trainingDays: training.error ? null : training.data.map((r) => r.created_at),
+    named,
+  }
+}
+
+export function buildHome(
+  rows: HomeRows,
+  args: {
+    accountName: string | null
+    headline: HeadlineGroup | null
+    batchId: string | null
+    lastSeen: number | null
+    now: number
+  }
+): HomeData {
+  const { headline, batchId, now } = args
+  const { games, moves, lossPgns } = rows
+  const from = windowStart(now)
+  const habitIds = new Set(headline?.gameIds ?? [])
+  const changes = ratingChanges(games)
+  const inWindow = games.filter((g) => g.played_at && Date.parse(g.played_at) >= from)
+  const recentGames = recentOf(games)
+  const losses = lossesOf(games, from)
+
   const recent: RecentCard[] = recentGames.flatMap((g) => {
     const m = moves.get(g.id)
     if (m === null) return []
@@ -173,17 +224,12 @@ export async function loadHome(args: {
     )
   }
 
-  const named =
-    nameRow && 'data' in nameRow && nameRow.data
-      ? userNameFromGames([nameRow.data as { pgn: string; platform: string; user_color: 'white' | 'black' | null }])?.username ?? null
-      : null
-
   return {
-    name: args.accountName ?? named,
+    name: args.accountName ?? rows.named,
     series: ratingSeries(games, habitIds, from),
     habit,
     gameDays: inWindow.map((g) => ({ at: g.played_at as string, marked: habitIds.has(g.id) })),
-    trainingDays: training.error ? null : training.data.map((r) => r.created_at),
+    trainingDays: rows.trainingDays,
     recent,
     openings: openingsRecord(games, from),
     opponents: opponentsRecord(games, from),

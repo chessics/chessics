@@ -6,9 +6,9 @@ import AutoImport from '@/components/workbench/AutoImport'
 import { autoImportEnabled } from '@/lib/flags'
 import SignedOut from '@/components/layout/SignedOut'
 import LoadFailed from '@/components/layout/LoadFailed'
-import { scopeAccountId } from '@/lib/accounts/active'
+import { accountScope, scopeAccountId } from '@/lib/accounts/active'
 import { cookies } from 'next/headers'
-import { loadHome, HOME_SEEN_COOKIE, type HomeData } from '@/lib/home/load'
+import { buildHome, readHome, HOME_SEEN_COOKIE, type HomeData } from '@/lib/home/load'
 import { loadWorkbenchReport } from '@/lib/workbench/load'
 import HomeView from '@/components/home/HomeView'
 
@@ -36,26 +36,44 @@ export default async function WorkbenchPage() {
 
   if (session) {
     const userId = session.user.id
-    const report = await loadWorkbenchReport(supabase, userId)
+    const now = Date.now()
+    const scope = await accountScope(supabase, userId).catch((err) => {
+      console.error('[workbench] linked accounts:', err)
+      return null
+    })
+    const reportRead = loadWorkbenchReport(supabase, userId, { scope })
+    const homeRead =
+      scope === null
+        ? Promise.resolve(null)
+        : readHome({
+            supabase,
+            userId,
+            accountId: scopeAccountId(scope),
+            accountName: scope.scoped ? scope.active?.username ?? null : null,
+            now,
+          }).catch((err) => {
+            console.error('[workbench] home:', err)
+            return null
+          })
+    const report = await reportRead
     loadFailed = report.loadFailed
     hasReport = !!report.latestBatch
 
-    if (!loadFailed && report.scope !== null) {
+    const homeRows = !loadFailed && report.scope !== null ? await homeRead : null
+    if (!loadFailed && report.scope !== null && homeRows) {
       const groups = [...(report.recounted ?? report.latestBatch?.pattern_groups ?? [])].sort((a, b) => b.score - a.score)
       const top = groups.find((g) => g.recurring) ?? null
-      home = await loadHome({
-        supabase,
-        userId,
-        accountId: scopeAccountId(report.scope),
-        accountName: report.scope.scoped ? report.scope.active?.username ?? null : null,
-        headline: top ? { tag: top.tag, label: top.label, gameIds: top.gameIds ?? [] } : null,
-        batchId: report.latestBatch?.id ?? null,
-        lastSeen: lastSeen(),
-        now: Date.now(),
-      }).catch((err) => {
+      try {
+        home = buildHome(homeRows, {
+          accountName: report.scope.scoped ? report.scope.active?.username ?? null : null,
+          headline: top ? { tag: top.tag, label: top.label, gameIds: top.gameIds ?? [] } : null,
+          batchId: report.latestBatch?.id ?? null,
+          lastSeen: lastSeen(),
+          now,
+        })
+      } catch (err) {
         console.error('[workbench] home:', err)
-        return null
-      })
+      }
     }
   }
 

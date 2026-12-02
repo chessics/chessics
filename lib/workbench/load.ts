@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { BatchPatternGroup, BatchReport, Game, Trajectory, UserPattern } from '@/lib/supabase/types'
 import { loadBatchDiagnosis } from '@/lib/diagnosis/load'
+import { one, type OneOrMany } from '@/lib/supabase/embed'
+import { parseCachedRecount, readRecount, recountFingerprint, recountStore, saveRecount, type RecountStore } from '@/lib/diagnosis/recount-cache'
 import { trajectoriesWithHistory } from '@/lib/workbench/trajectory'
 import { accountScope, type AccountScope } from '@/lib/accounts/active'
 import { batchReportsForAccount } from '@/lib/accounts/batches'
@@ -20,7 +22,14 @@ export interface WorkbenchReport {
   loadFailed: boolean
 }
 
-export async function loadWorkbenchReport(supabase: SupabaseClient, userId: string): Promise<WorkbenchReport> {
+export async function loadWorkbenchReport(
+  supabase: SupabaseClient,
+  userId: string,
+  options: {
+    scope?: AccountScope | null
+    store?: RecountStore | null
+  } = {}
+): Promise<WorkbenchReport> {
   let latestBatch: BatchReport | null = null
   let trajectories: Record<string, Trajectory> = {}
   let allBatches: Array<{ overall_accuracy: number | null; generated_at: string }> = []
@@ -32,10 +41,13 @@ export async function loadWorkbenchReport(supabase: SupabaseClient, userId: stri
   let suddenGameIds: string[] | null = null
   let loadFailed = false
 
-  const scope = await accountScope(supabase, userId).catch((err) => {
-    console.error('[workbench] linked accounts:', err)
-    return null
-  })
+  const scope =
+    options.scope !== undefined
+      ? options.scope
+      : await accountScope(supabase, userId).catch((err) => {
+          console.error('[workbench] linked accounts:', err)
+          return null
+        })
 
   if (scope === null) {
     loadFailed = true
@@ -82,23 +94,45 @@ export async function loadWorkbenchReport(supabase: SupabaseClient, userId: stri
 
   const ids = latestBatch?.game_ids ?? []
   if (latestBatch && ids.length > 0) {
-    const [gamesRead, analysesRead] = await Promise.all([
-      supabase.from('games').select('id, result, played_at, opponent_username, user_color').in('id', ids),
+    const store = options.store !== undefined ? options.store : recountStore()
+    const [gamesRead, analysesRead, saved] = await Promise.all([
+      supabase.from('games').select('id, result, played_at, opponent_username, user_color, is_analyzed, game_analyses(id)').in('id', ids),
       supabase.from('game_analyses').select('id, game_id').in('game_id', ids),
+      readRecount(store, latestBatch.id),
     ])
-    const games = (gamesRead.data ?? []) as Array<Pick<Game, 'id' | 'result' | 'played_at' | 'opponent_username' | 'user_color'>>
+    const games = (gamesRead.data ?? []) as Array<
+      Pick<Game, 'id' | 'result' | 'played_at' | 'opponent_username' | 'user_color' | 'is_analyzed'> & { game_analyses?: OneOrMany<{ id: string }> }
+    >
     if (!gamesRead.error && gamesRead.data) results = Object.fromEntries(games.map((g) => [g.id, g.result]))
-    const diagnosis = await loadBatchDiagnosis(
-        supabase,
-        latestBatch.pattern_groups ?? [],
-        ids,
-        games.flatMap((g) => (g.user_color ? [{ ...g, user_color: g.user_color }] : [])),
-        (analysesRead.data ?? []) as Array<{ id: string; game_id: string }>
-      )
-    recounted = diagnosis.groups
-    outOfNowhere = diagnosis.outOfNowhere?.length ?? null
-    chainGames = diagnosis.chainGames
-    suddenGameIds = diagnosis.outOfNowhere
+    const diagnosisGames = games.flatMap((g) => (g.user_color ? [{ ...g, user_color: g.user_color }] : []))
+    const analyses = (analysesRead.data ?? []) as Array<{ id: string; game_id: string }>
+    const pairs = (rows: Array<{ id: string | null | undefined; game_id: string }>) => rows.map((a) => `${a.game_id}:${a.id}`).sort().join(',')
+    const rowsRead =
+      !gamesRead.error && !!gamesRead.data && !analysesRead.error && !!analysesRead.data &&
+      games.length === new Set(ids).size &&
+      games.every((g) => g.is_analyzed === true && !!one(g.game_analyses)?.id) &&
+      pairs(games.map((g) => ({ id: one(g.game_analyses)?.id, game_id: g.id }))) === pairs(analyses)
+    const fingerprint = recountFingerprint({ groups: latestBatch.pattern_groups ?? [], gameIds: ids, games: diagnosisGames, analyses })
+    const cached = rowsRead ? parseCachedRecount(saved.value, fingerprint) : null
+    if (cached) {
+      recounted = cached.groups
+      outOfNowhere = cached.outOfNowhere.length
+      chainGames = cached.chainGames
+      suddenGameIds = cached.outOfNowhere
+    } else {
+      const diagnosis = await loadBatchDiagnosis(supabase, latestBatch.pattern_groups ?? [], ids, diagnosisGames, analyses)
+      recounted = diagnosis.groups
+      outOfNowhere = diagnosis.outOfNowhere?.length ?? null
+      chainGames = diagnosis.chainGames
+      suddenGameIds = diagnosis.outOfNowhere
+      if (rowsRead && !saved.failed && diagnosis.complete && diagnosis.outOfNowhere) {
+        await saveRecount(store, latestBatch.id, fingerprint, {
+          groups: diagnosis.groups,
+          chainGames: diagnosis.chainGames,
+          outOfNowhere: diagnosis.outOfNowhere,
+        })
+      }
+    }
   }
 
   return { scope, latestBatch, trajectories, allBatches, earlier, results, recounted, outOfNowhere, chainGames, suddenGameIds, loadFailed }

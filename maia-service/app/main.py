@@ -13,8 +13,16 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from .policy import MoveScorer, policy
-from .request import INVALID_FEN, MAX_BODY_BYTES, parse_policy_request
+from .policy import MoveScorer, policy, policy_batch
+from .request import (
+    BAD_BATCH,
+    INVALID_FEN,
+    MAX_BATCH_BODY_BYTES,
+    MAX_BODY_BYTES,
+    PolicyRequest,
+    parse_batch_request,
+    parse_policy_request,
+)
 
 log = logging.getLogger("maia-service")
 
@@ -75,19 +83,20 @@ def create_app(
             return False
         return hmac.compare_digest(got.encode(), expected_bytes)
 
-    async def read_capped(request: Request) -> bytes | None:
+    async def read_capped(request: Request, cap: int = MAX_BODY_BYTES) -> bytes | None:
         chunks: list[bytes] = []
         size = 0
         async for chunk in request.stream():
             size += len(chunk)
-            if size > MAX_BODY_BYTES:
+            if size > cap:
                 return None
             chunks.append(chunk)
         return b"".join(chunks)
 
     @app.get("/health")
     async def health():
-        return {"ok": True, "model": app.state.scorer.model_name}
+        scorer = app.state.scorer
+        return {"ok": True, "model": scorer.model_name, "weights_sha": scorer.weights_sha}
 
     @app.post("/v1/policy")
     async def policy_route(request: Request):
@@ -106,6 +115,44 @@ def create_app(
         )
         return {
             "moves": [{"uci": m.uci, "p": m.p} for m in moves],
+            "model": scorer.model_name,
+            "ms": round((time.perf_counter() - started) * 1000),
+        }
+
+    @app.post("/v1/policy/batch")
+    async def policy_batch_route(request: Request):
+        started = time.perf_counter()
+        if not authorized(request):
+            return _error("unauthorized", 401, {"WWW-Authenticate": "Bearer"})
+        raw = await read_capped(request, MAX_BATCH_BODY_BYTES)
+        if raw is None:
+            return _error(BAD_BATCH, 400)
+        parsed = parse_batch_request(raw)
+        if isinstance(parsed, str):
+            return _error(parsed, 400)
+        scorer: MoveScorer = app.state.scorer
+        valid = [p for p in parsed if isinstance(p, PolicyRequest)]
+        answers = iter([])
+        if valid:
+            # One forward pass for every valid item; invalid items cost nothing.
+            answers = iter(
+                await run_in_threadpool(
+                    policy_batch,
+                    scorer,
+                    [p.board for p in valid],
+                    [p.elo_self for p in valid],
+                    [p.elo_oppo for p in valid],
+                )
+            )
+        results = []
+        for p in parsed:
+            if isinstance(p, str):
+                results.append({"error": p})
+            else:
+                results.append({"moves": [{"uci": m.uci, "p": m.p} for m in next(answers)]})
+        return {
+            "weights_sha": scorer.weights_sha,
+            "results": results,
             "model": scorer.model_name,
             "ms": round((time.perf_counter() - started) * 1000),
         }

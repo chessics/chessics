@@ -25,6 +25,8 @@ export function atLeastAboutEqual(cp: number): boolean {
 }
 
 export function standing(cp: number): string {
+  if (cp >= MATE_SCORE_CP) return YOU_HAVE_MATE
+  if (cp <= -MATE_SCORE_CP) return THEY_HAVE_MATE
   if (cp >= 300) return 'winning'
   if (cp >= 150) return 'clearly better'
   if (cp >= 50) return 'a bit better'
@@ -32,6 +34,34 @@ export function standing(cp: number): string {
   if (cp > -150) return 'a bit worse'
   if (cp > -300) return 'clearly worse'
   return 'losing'
+}
+
+export const YOU_HAVE_MATE = 'you have mate'
+export const THEY_HAVE_MATE = 'they have mate'
+
+export function isMateStanding(word: string): boolean {
+  return word === YOU_HAVE_MATE || word === THEY_HAVE_MATE
+}
+
+export type StandingTense = 'present' | 'past' | 'would'
+
+export function standingClause(word: string, tense: StandingTense): string {
+  if (isMateStanding(word)) {
+    const who = word === YOU_HAVE_MATE ? 'you' : 'they'
+    return tense === 'present' ? `${who} have mate` : tense === 'past' ? `${who} had mate` : `${who}'d have mate`
+  }
+  return tense === 'present' ? `you're ${word}` : tense === 'past' ? `you were ${word}` : `you'd be ${word}`
+}
+
+export function afterItWords(before: string, after: string): string {
+  return isMateStanding(before) || isMateStanding(after) ? standingClause(after, 'past') : after
+}
+
+export function standingDirection(word: string | null): 'up' | 'level' | 'down' {
+  if (!word) return 'level'
+  if (word === YOU_HAVE_MATE || word.includes('better') || word === 'winning') return 'up'
+  if (word === THEY_HAVE_MATE || word.includes('worse') || word === 'losing') return 'down'
+  return 'level'
 }
 
 export function planReveal(chosenMove: string | null, r: CommitResult): RevealKind {
@@ -94,10 +124,11 @@ export function immediateGameConsequence(fen: string, rootUci: string | null, li
 }
 
 function keepsWords(cp: number): string {
+  if (cp >= MATE_SCORE_CP) return 'forces mate'
   return cp >= 50 ? `keeps you ${standing(cp)}` : 'keeps the game about equal'
 }
 
-const BANDS = ['losing', 'clearly worse', 'a bit worse', 'about equal', 'a bit better', 'clearly better', 'winning']
+const BANDS = [THEY_HAVE_MATE, 'losing', 'clearly worse', 'a bit worse', 'about equal', 'a bit better', 'clearly better', 'winning', YOU_HAVE_MATE]
 
 export function yourMoveLine(kind: RevealKind, r: CommitResult, chosenSan: string | null): string | null {
   const g = r.grading
@@ -122,13 +153,17 @@ export function yourMoveLine(kind: RevealKind, r: CommitResult, chosenSan: strin
     const a = standing(mine)
     const b = standing(top)
     if (BANDS.indexOf(a) < BANDS.indexOf(b)) {
-      const after = a === 'about equal' ? 'the game would be about equal' : `you'd be ${a}`
-      const then = b === 'about equal' ? 'about equal' : b
+      const after = wouldClause(a)
+      const then = isMateStanding(a) || isMateStanding(b) ? wouldClause(b) : b
       return `After ${chosenSan} ${after}; after ${best}, ${then}.`
     }
     return `${chosenSan} also ${keepsWords(mine)}, but ${best} keeps ${top - mine >= 300 ? 'much more' : 'more'} of your edge.`
   }
   return null
+}
+
+function wouldClause(word: string): string {
+  return word === 'about equal' ? 'the game would be about equal' : standingClause(word, 'would')
 }
 
 function gameLine(r: CommitResult): string {
@@ -140,6 +175,9 @@ function gameLine(r: CommitResult): string {
   const moves = Math.ceil((r.refutation_evals.length + 1) / 2)
   const within = moves <= 1 ? 'right after' : `within ${moves} moves`
   if (from === to) return `${prefix}, and the position slipped from there.`
+  if (isMateStanding(from) || isMateStanding(to)) {
+    return `${prefix}: ${standingClause(from, 'past')}, and ${within}, ${standingClause(to, 'past')}.`
+  }
   return `${prefix}, and ${within} you went from ${from} to ${to}.`
 }
 

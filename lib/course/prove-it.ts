@@ -46,6 +46,11 @@ function mostAllowed(expected: number): number {
   return count - 1
 }
 
+export function needsGames(have: number | null): string {
+  const need = 'Prove it needs 60 analysed games played before the end of practice'
+  return have === null ? `${need}.` : `${need}, and you have ${have}.`
+}
+
 function gamesText(n: number): string {
   return n === 1 ? '1 game' : `${n} games`
 }
@@ -69,7 +74,7 @@ export function proveIt({ habit, games, triggerGameId, practiceFinishedAt }: Pro
   const trigger = ordered.findIndex(game => game.id === triggerGameId)
   const end = trigger + 1 - 20
   if (end < 40) {
-    return { status: 'unavailable', message: 'Not enough earlier games to compare with.', checks: [] }
+    return { status: 'unavailable', message: needsGames(trigger < 0 ? null : trigger + 1), checks: [] }
   }
 
   const baseline = ordered.slice(Math.max(0, end - 100), end)

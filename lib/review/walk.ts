@@ -2,7 +2,7 @@ import type { Color, Result } from '@/lib/supabase/types'
 import type { Stop, StopRole } from './recorder/types'
 import { keyMomentSentences, type KeyMoment } from './key-moment'
 import { toUserEval } from '@/lib/chains/stands-alone'
-import { standing } from '@/lib/training/reveal'
+import { afterItWords, isMateStanding, standing, standingClause } from '@/lib/training/reveal'
 import { pgnHeader } from '@/lib/clock'
 import { momentBrush, type IncidentSlide } from './incident'
 
@@ -36,11 +36,14 @@ export interface WalkInput {
 const isUserPly = (ply: number, color: Color) => (color === 'white' ? ply % 2 === 1 : ply % 2 === 0)
 
 export function beforeTurnSentence(moment: KeyMoment): string {
-  return `You were ${moment.before} before ${moment.san}.`
+  return `${cap(standingClause(moment.before, 'past'))} before ${moment.san}.`
 }
 
 export function turnSentence(moment: KeyMoment): string | null {
   if ((moment.kind === 'alone' || moment.kind === 'drop') && moment.before !== moment.after) {
+    if (isMateStanding(moment.before) || isMateStanding(moment.after)) {
+      return `Before ${moment.san} ${standingClause(moment.before, 'past')}; after it, ${afterItWords(moment.before, moment.after)}.`
+    }
     return `With ${moment.san} you went from ${moment.before} to ${moment.after}.`
   }
   return keyMomentSentences(moment)[0] ?? null
@@ -49,7 +52,8 @@ export function turnSentence(moment: KeyMoment): string | null {
 export function replySentence(move: WalkMove, userColor: Color): string {
   const who = isUserPly(move.ply_number, userColor) ? 'You' : 'They'
   if (move.eval_after === null || !Number.isFinite(move.eval_after)) return `${who} replied ${move.san}.`
-  return `${who} replied ${move.san}, and you were ${standing(toUserEval(move.eval_after, userColor))}.`
+  if (move.san.endsWith('#')) return `${who} replied ${move.san}, which is checkmate.`
+  return `${who} replied ${move.san}, and ${standingClause(standing(toUserEval(move.eval_after, userColor)), 'past')}.`
 }
 
 export function gameEndSentence(result: Result | null, pgn: string | null): string | null {
@@ -134,3 +138,5 @@ export function replyExerciseStop(stops: readonly Stop[], exerciseTurnPly: numbe
   if (turn < 0 || stops[turn].ply !== exerciseTurnPly) return -1
   return stops[turn + 1]?.role === 'reply' && stops[turn + 1].ply === exerciseTurnPly + 1 ? turn : -1
 }
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

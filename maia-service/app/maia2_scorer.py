@@ -13,10 +13,12 @@ which then compete for the same cores: on 4 cores a request took a median
 
 from __future__ import annotations
 
+import hashlib
 import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from importlib.resources import as_file, files
 from pathlib import Path
 from typing import Sequence
 
@@ -30,12 +32,24 @@ from maia2.utils import (
     get_all_possible_moves,
     map_to_category,
     mirror_move,
+    download_google_drive_file,
 )
 
 MODEL_NAME = "maia2-rapid"
 MODEL_TYPE = "rapid"
-WEIGHTS_FILENAME = "rapid_model.pt"
 DEFAULT_MODEL_DIR = "./maia2_models"
+# maia2 ships two weight sets, trained on Lichess rapid and on Lichess blitz
+# games. The name says which weights answer; it does not say which kind of
+# game the position came from. MAIA_MODEL_TYPE picks one; rapid by default.
+MODEL_TYPES = ("rapid", "blitz")
+
+
+def model_type_from_env(value: str | None) -> str:
+    if value is None or value == "":
+        return MODEL_TYPE
+    if value not in MODEL_TYPES:
+        raise ValueError(f"MAIA_MODEL_TYPE must be one of {MODEL_TYPES}, got {value!r}")
+    return value
 
 
 class WeightsMissing(RuntimeError):
@@ -45,36 +59,64 @@ class WeightsMissing(RuntimeError):
 class Maia2Scorer:
     model_name = MODEL_NAME
 
-    def __init__(self, model_dir: str | None = None, allow_download: bool = False):
+    def __init__(
+        self,
+        model_dir: str | None = None,
+        allow_download: bool = False,
+        model_type: str | None = None,
+    ):
         model_dir = model_dir or os.environ.get("MAIA_MODEL_DIR", DEFAULT_MODEL_DIR)
-        weights = Path(model_dir) / WEIGHTS_FILENAME
-        if not weights.is_file() and not allow_download:
-            raise WeightsMissing(
-                f"{weights} not found. Fetch it with `python scripts/fetch_weights.py`"
-                " (the Docker build does this), or set MAIA_ALLOW_DOWNLOAD=1."
-            )
+        self.model_type = model_type_from_env(
+            model_type if model_type is not None else os.environ.get("MAIA_MODEL_TYPE")
+        )
+        self.model_name = f"maia2-{self.model_type}"
+        asset = maia2_model._MODEL_ASSETS[self.model_type]
+        weights = Path(model_dir) / asset["filename"]
+        if not weights.is_file():
+            if not allow_download:
+                raise WeightsMissing(
+                    f"{weights} not found. Fetch it with `python scripts/fetch_weights.py`"
+                    " (the Docker build does this), or set MAIA_ALLOW_DOWNLOAD=1."
+                )
+            download_google_drive_file(asset["url"], weights, sha256=asset["sha256"])
         self.forward_count = 0
         self.forward_thread_ids: set[int] = set()  # bounded: distinct threads only
         self.warmup_ms: float | None = None
         # One thread for all torch work; it also serialises forward passes.
         self._torch = ThreadPoolExecutor(max_workers=1, thread_name_prefix="maia-torch")
-        self._torch.submit(self._load, model_dir).result()
+        self._torch.submit(self._load, weights, asset["sha256"]).result()
 
-    def _load(self, model_dir: str) -> None:
+    def _load(self, weights: Path, expected_sha: str) -> None:
         self.load_thread = threading.get_ident()
         threads = os.environ.get("MAIA_THREADS")
         if threads:
             torch.set_num_threads(int(threads))
-        # from_pretrained checks the file's sha256 against maia2's pinned value
-        # and downloads it only when it is missing or wrong.
-        self._model = maia2_model.from_pretrained(
-            type=MODEL_TYPE, device="cpu", save_root=model_dir
-        )
+        # Use the same open file for verification and torch.load. A staged
+        # replacement at the pathname cannot change which checkpoint is read.
+        with weights.open("rb") as source:
+            initial = os.fstat(source.fileno())
+            digest = hashlib.sha256()
+            for block in iter(lambda: source.read(1 << 20), b""):
+                digest.update(block)
+            self.weights_sha = digest.hexdigest()
+            if self.weights_sha != expected_sha:
+                raise RuntimeError(f"SHA-256 mismatch for {weights}")
+            source.seek(0)
+            checkpoint = torch.load(source, map_location="cpu", weights_only=True)
+            if os.fstat(source.fileno()).st_mtime_ns != initial.st_mtime_ns:
+                raise RuntimeError("Weights changed during startup")
+        # Same package config and state loader as maia2 0.11's from_pretrained.
+        config = files("maia2.configs").joinpath("maia2-training.yaml")
+        with as_file(config) as path:
+            cfg = maia2_model.parse_args(path)
+        all_moves = get_all_possible_moves()
+        self._elo_dict = create_elo_dict()
+        self._model = maia2_model.MAIA2Model(len(all_moves), self._elo_dict, cfg)
+        maia2_model.load_model_state_dict(self._model, checkpoint["model_state_dict"])
+        del checkpoint
         # Dropout is active until eval(); without this the policy is random.
         self._model.eval()
-        all_moves = get_all_possible_moves()
         self._move_index = {m: i for i, m in enumerate(all_moves)}
-        self._elo_dict = create_elo_dict()
         x, es, eo, _ = self._batch([chess.Board()], [1500], [1500])
         started = time.perf_counter()
         self._forward(x, es, eo)

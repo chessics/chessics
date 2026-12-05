@@ -60,7 +60,9 @@ export function pathProps(course: Course, games: readonly CourseGame[], analysed
 }
 
 function doorRows(instances: ChapterSummary['instances'], tryGames: ReadonlySet<string>): PathCurrent['door'] {
-  const rows = instances.map(x => {
+  const seen = new Set<string>()
+  const firsts = instances.filter(x => (seen.has(x.gameId) ? false : (seen.add(x.gameId), true)))
+  const rows = firsts.map(x => {
     const link = !tryGames.has(x.gameId)
     return {
       gameId: link ? x.gameId : null,

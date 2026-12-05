@@ -4,7 +4,7 @@ import { NOTHING_TO_TRAIN, NOTHING_TO_TRAIN_TITLE } from './empty'
 export type AnnouncePhase =
   | { name: 'loading' | 'intro' | 'signin' | 'committing' }
   | { name: 'board' }
-  | { name: 'punish' | 'reveal' | 'threat' | 'alternative'; kind: RevealKind; watched: boolean }
+  | { name: 'punish' | 'reveal' | 'threat' | 'alternative' | 'counterfactual'; kind: RevealKind; watched: boolean }
   | { name: 'done'; openLoop?: string }
   | { name: 'error'; message: string }
 
@@ -26,6 +26,8 @@ export function announcement(p: AnnouncePhase): string {
       return 'The engine’s reply to your move is playing.'
     case 'threat':
       return 'The threat is playing.'
+    case 'counterfactual':
+      return 'A play-out from the move that held is on the board.'
     case 'done':
       return p.openLoop === NOTHING_TO_TRAIN ? NOTHING_TO_TRAIN_TITLE : 'Session finished.'
     case 'error':

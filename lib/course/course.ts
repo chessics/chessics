@@ -99,10 +99,13 @@ function replay(fen: string, san: string): Played | null {
   }
 }
 
+export const WINNING_CP = 300
+
 export function chapterOf(row: CourseMove, previous: CourseMove | undefined, color: Color): ChapterKey | null {
   if (!isFiniteCp(row.eval_before) || !isFiniteCp(row.eval_after)) return null
   const before = toUserEval(row.eval_before, color)
-  if (before < STABLE_CP || before - toUserEval(row.eval_after, color) <= 200) return null
+  const after = toUserEval(row.eval_after, color)
+  if (before < STABLE_CP || before - after <= 200 || after >= WINNING_CP) return null
   const played = replay(row.fen_before, row.san)
   if (!played || played.move.after !== row.fen_after) return null
   if (mateThreat(row.fen_after)) return 'mate'

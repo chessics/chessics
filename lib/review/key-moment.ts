@@ -2,7 +2,7 @@ import type { Color, Result } from '@/lib/supabase/types'
 import { Chess } from 'chess.js'
 import { pgnHeader, pgnSanMoves } from '@/lib/clock'
 import { STABLE_CP, toUserEval } from '@/lib/chains/stands-alone'
-import { standing } from '@/lib/training/reveal'
+import { afterItWords, standing, standingClause, isMateStanding, THEY_HAVE_MATE } from '@/lib/training/reveal'
 import { decidingChain, moveNumberOfPly, type DecidedAtChain } from './decided-at'
 import { winChance } from './win-chance'
 
@@ -184,8 +184,8 @@ export function spentWords(ms: number): string {
 export function isTurningMove(k: KeyMoment): boolean {
   if (k.kind === 'won') return false
   if (k.kind === 'decided') return true
-  return k.before !== 'a bit worse' && k.before !== 'clearly worse' && k.before !== 'losing'
-    && (k.after === 'a bit worse' || k.after === 'clearly worse' || k.after === 'losing')
+  const behind = (w: string) => w === 'a bit worse' || w === 'clearly worse' || w === 'losing' || w === THEY_HAVE_MATE
+  return !behind(k.before) && behind(k.after)
 }
 
 function momentLead(k: KeyMoment) {
@@ -214,12 +214,14 @@ export function keyMomentSentences(k: KeyMoment): string[] {
   const out: string[] = []
   if (k.kind === 'decided' && k.terminal) {
     out.push(
-      `Before ${k.san} you were ${k.before}; by ${k.terminal.san} on move ${k.terminal.moveNumber}, the end of the slide it started, you were ${k.after}.`
+      `Before ${k.san} ${standingClause(k.before, 'past')}; by ${k.terminal.san} on move ${k.terminal.moveNumber}, the end of the slide it started, ${standingClause(k.after, 'past')}.`
     )
+  } else if (k.before === k.after && isMateStanding(k.before)) {
+    out.push(`${k.before === THEY_HAVE_MATE ? 'They' : 'You'} had mate before ${k.san} and still had mate after it, but your position got worse.`)
   } else if (k.before === k.after) {
     out.push(`You were ${k.before} before ${k.san} and still ${k.after} after it, but your position got worse.`)
   } else {
-    out.push(`Before ${k.san} you were ${k.before}; after it, ${k.after}.`)
+    out.push(`Before ${k.san} ${standingClause(k.before, 'past')}; after it, ${afterItWords(k.before, k.after)}.`)
   }
   if (k.spentMs !== null) {
     const comparison = k.usualMs === null ? '' : `, compared with your usual ${spentWords(k.usualMs)}`

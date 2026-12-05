@@ -7,6 +7,7 @@ import { showTrainingAnswer } from './showTrainingAnswer'
 import { X } from 'lucide-react'
 import TrainingBoard, { type DrawnArrow } from './TrainingBoard'
 import LosingBranch from './LosingBranch'
+import CounterfactualReplay from './CounterfactualReplay'
 import Reveal from './Reveal'
 import TrainingIntro, { IntroSteps } from './TrainingIntro'
 import SignedOutTraining from './SignedOutTraining'
@@ -47,7 +48,7 @@ type Phase =
   | { name: 'intro' }
   | { name: 'punish'; position: PublicPosition; commit: CommitResponse; chosen: string | null; kind: RevealKind; watched: boolean }
   | { name: 'reveal'; position: PublicPosition; commit: CommitResponse; chosen: string | null; kind: RevealKind; watched: boolean }
-  | { name: 'threat' | 'alternative'; position: PublicPosition; commit: CommitResponse; chosen: string | null; kind: RevealKind; watched: boolean }
+  | { name: 'threat' | 'alternative' | 'counterfactual'; position: PublicPosition; commit: CommitResponse; chosen: string | null; kind: RevealKind; watched: boolean }
   | { name: 'done'; openLoop: string; summary?: SessionSummary }
   | { name: 'signin' }
   | { name: 'error'; message: string }
@@ -254,7 +255,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
   const alternative = phase.name === 'reveal' || phase.name === 'alternative'
     ? alternativeReplay(phase.commit, phase.chosen)
     : null
-  const onPosition = answering || phase.name === 'punish' || phase.name === 'reveal' || phase.name === 'threat' || phase.name === 'alternative'
+  const onPosition = answering || phase.name === 'punish' || phase.name === 'reveal' || phase.name === 'threat' || phase.name === 'alternative' || phase.name === 'counterfactual'
   const titleRef = useFocusWhenLost<HTMLHeadingElement>(phase.name === 'board' ? phase.position.position_id : null)
 
   return (
@@ -389,6 +390,16 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
           onThreat={() => setPhase({ ...phase, name: 'threat' })}
           playHref={revealPlayHref(mode, phase.commit)}
           share={phase.commit.shareable ? { mode, positionId: phase.position.position_id } : null}
+          onCounterfactual={phase.commit.counterfactual ? () => setPhase({ ...phase, name: 'counterfactual' }) : undefined}
+        />
+      )}
+
+      {phase.name === 'counterfactual' && phase.commit.counterfactual && (
+        <CounterfactualReplay
+          cf={phase.commit.counterfactual}
+          orientation={orientation(phase.position)}
+          size={size}
+          onDone={() => setPhase({ ...phase, name: 'reveal' })}
         />
       )}
 

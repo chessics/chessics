@@ -2,6 +2,7 @@ import type { PublicPosition } from './position-payload'
 import type { PositionReturn, SessionSummary } from './summary'
 import type { Grading } from './grading'
 import type { ReasonResult } from './reason'
+import type { CounterfactualReveal } from './counterfactual'
 
 export type NextResponse =
   | { position: PublicPosition }
@@ -33,6 +34,7 @@ export interface CommitResponse {
   play_from: { game_id: string; ply: number } | null
   shareable?: boolean
   reason?: ReasonResult | null
+  counterfactual?: CounterfactualReveal | null
   receipt: {
     engine: string | null
     depth: number | null

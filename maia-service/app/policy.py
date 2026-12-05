@@ -31,6 +31,7 @@ class MoveScorer(Protocol):
     """
 
     model_name: str
+    weights_sha: str
 
     def logits(
         self,

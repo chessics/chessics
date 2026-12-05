@@ -192,7 +192,7 @@ def test_auth_is_checked_before_the_body(stub):
 
 def test_health_is_open_when_auth_is_on(stub):
     with make_client(stub, token=TOKEN) as c:
-        assert c.get("/health").json() == {"ok": True, "model": "stub"}
+        assert c.get("/health").json() == {"ok": True, "model": "stub", "weights_sha": StubScorer.weights_sha}
 
 
 def test_token_from_env(monkeypatch, stub):

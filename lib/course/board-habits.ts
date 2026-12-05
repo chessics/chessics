@@ -2,36 +2,122 @@ import { Chess, type Move, type Square } from 'chess.js'
 import { CAPTURE_PIECES } from '../board/played-capture'
 import { STABLE_CP, toUserEval } from '../chains/stands-alone'
 import type { Move as StoredMove } from '../supabase/types'
+import { mateThreat } from './mate-threat'
 
 type PlayedRow = Pick<StoredMove, 'ply_number' | 'san' | 'fen_before' | 'fen_after'>
 type EvaluatedRow = PlayedRow & Pick<StoredMove, 'eval_before' | 'eval_after'>
 
 export type BoardHabit = 'a piece you just moved' | 'what their last move attacks'
 
-function gainFromCapture(move: Move): number {
+function gainFromCapture(move: Move, top: boolean): number {
   const captured = CAPTURE_PIECES[move.captured!][1]
   const promotion = move.promotion ? CAPTURE_PIECES[move.promotion][1] - 1 : 0
   const gain = captured + promotion
   if (move.piece === 'k') return gain
-  return gain - staticExchange(move.after, move.to)
+  const reply = exchange(move.after, move.to, false)
+  if (!top || gain <= reply) return gain - reply
+  return gain - uncovered(move, reply)
 }
 
-export function staticExchange(fen: string, square: Square): number {
+const FILES = 'abcdefgh'
+
+function capturesOn(board: Chess, square: Square): Move[] {
+  const tf = FILES.indexOf(square[0])
+  const tr = Number(square[1])
+  const out: Move[] = []
+  for (const row of board.board()) {
+    for (const p of row) {
+      if (!p || p.color !== board.turn()) continue
+      const f = FILES.indexOf(p.square[0])
+      const r = Number(p.square[1])
+      const df = Math.abs(tf - f)
+      const dr = Math.abs(tr - r)
+      const reach = p.type === 'n' ? df * dr === 2
+        : p.type === 'k' ? Math.max(df, dr) === 1
+        : p.type === 'p' ? df === 1 && tr - r === (p.color === 'w' ? 1 : -1)
+        : p.type === 'r' ? (df === 0) !== (dr === 0)
+        : p.type === 'b' ? df === dr && df > 0
+        : (df === 0) !== (dr === 0) || (df === dr && df > 0)
+      if (!reach) continue
+      for (const move of board.moves({ square: p.square, verbose: true })) {
+        if (move.to === square && move.captured) out.push(move)
+      }
+    }
+  }
+  return out
+}
+
+function attackedPieces(board: Chess, color: 'w' | 'b'): Square[] {
+  const out: Square[] = []
+  const enemy = color === 'w' ? 'b' : 'w'
+  for (const row of board.board()) {
+    for (const p of row) {
+      if (p && p.color === color && p.type !== 'k' && board.isAttacked(p.square, enemy)) out.push(p.square)
+    }
+  }
+  return out
+}
+
+function uncovered(move: Move, floor: number): number {
+  const squares = attackedPieces(new Chess(move.after), move.color).filter(square => square !== move.to)
+  const board = new Chess(move.after)
+  let others: Move[] | null = null
+  let worst = floor
+  squares.forEach(square => {
+    if (exchange(move.after, square, false) <= worst) return
+    let now = 0
+    for (const reply of capturesOn(board, square)) {
+      if (!mateThreat(reply.after)) now = Math.max(now, gainFromCapture(reply, false))
+    }
+    if (now <= worst) return
+    others ??= new Chess(move.before).moves({ verbose: true }).filter(m => m.lan !== move.lan)
+    worst = Math.max(worst, now - lostAnyway(square, others))
+  })
+  return worst
+}
+
+function lostAnyway(square: Square, others: Move[]): number {
+  let least = Infinity
+  for (const m of others) {
+    least = Math.min(least, exchange(m.after, m.from === square ? m.to : square, false))
+    if (least === 0) break
+  }
+  return least === Infinity ? 0 : least
+}
+
+const memo = new Map<string, number>()
+const MEMO_MAX = 20_000
+
+function exchange(fen: string, square: Square, top: boolean): number {
+  const key = `${top ? 1 : 0}${square}${fen}`
+  const known = memo.get(key)
+  if (known !== undefined) return known
+  const value = computeExchange(fen, square, top)
+  if (memo.size >= MEMO_MAX) memo.clear()
+  memo.set(key, value)
+  return value
+}
+
+function computeExchange(fen: string, square: Square, top: boolean): number {
   const board = new Chess(fen)
   const target = board.get(square)
   if (target?.type === 'k' || target?.color === board.turn() || !board.isAttacked(square, board.turn())) return 0
   let best = 0
-  for (const move of board.moves({ verbose: true })) {
-    if (move.to === square && move.captured) best = Math.max(best, gainFromCapture(move))
-  }
+  for (const move of capturesOn(board, square)) best = Math.max(best, gainFromCapture(move, top))
   return best
 }
 
+export function staticExchange(fen: string, square: Square): number {
+  return exchange(fen, square, true)
+}
+
 export function losablePieces(fen: string): Set<Square> {
+  const board = new Chess(fen)
   const loose = new Set<Square>()
-  for (const move of new Chess(fen).moves({ verbose: true })) {
-    if (!move.captured || move.captured === 'p' || move.captured === 'k' || loose.has(move.to)) continue
-    if (gainFromCapture(move) >= 2) loose.add(move.to)
+  const theirs = board.turn() === 'w' ? 'b' : 'w'
+  for (const square of attackedPieces(board, theirs)) {
+    if (board.get(square)?.type === 'p') continue
+    if (capturesOn(board, square).some(move => gainFromCapture(move, true) >= 2)) loose.add(square)
   }
   return loose
 }

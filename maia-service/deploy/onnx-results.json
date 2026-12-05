@@ -1,0 +1,58 @@
+{
+  "machine": {
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "python": "3.11.16",
+    "torch": "2.8.0",
+    "onnx": "1.23.2",
+    "onnxruntime": "1.32.0"
+  },
+  "weights_sha256": "65aae8465eed5e65df66a24ea7370715579f9e5435098d06fe18bdb1e267e997",
+  "params": 23297486,
+  "export_seconds": 0.38,
+  "opset": 17,
+  "files": {
+    "fp32": {
+      "bytes": 93238689
+    },
+    "int8": {
+      "bytes": 23524988
+    }
+  },
+  "positions": 204,
+  "parity": {
+    "fp32": {
+      "scored": 612,
+      "top1_agree": 612,
+      "max_abs_logit_diff": 7.534027099609375e-05,
+      "max_abs_prob_diff": 1.3786003966620441e-05,
+      "median_kl": 2.1971826936915204e-11,
+      "max_kl": 3.8127326281247893e-10
+    },
+    "int8": {
+      "scored": 612,
+      "top1_agree": 513,
+      "max_abs_logit_diff": 5.267755031585693,
+      "max_abs_prob_diff": 0.7787284430910639,
+      "median_kl": 0.061326827387652744,
+      "max_kl": 1.5322939342871884
+    }
+  },
+  "latency_ms_batch1": {
+    "torch": {
+      "p50": 5.46,
+      "p95": 6.36,
+      "n": 408
+    },
+    "ort_fp32": {
+      "p50": 3.85,
+      "p95": 4.31,
+      "n": 408
+    },
+    "ort_int8": {
+      "p50": 4.37,
+      "p95": 4.97,
+      "n": 408
+    }
+  }
+}

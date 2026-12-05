@@ -1,13 +1,16 @@
-import { standing } from '@/lib/training/reveal'
+import { isMateStanding, standing, standingClause, YOU_HAVE_MATE } from '@/lib/training/reveal'
 
 export const MATE_CP = 9000
 
 export function evalWords(cpWhite: number | null, userColor: 'white' | 'black' | null): string | null {
   if (cpWhite === null || !Number.isFinite(cpWhite)) return null
   if (userColor === 'white' || userColor === 'black') {
-    return `You're ${standing(userColor === 'white' ? cpWhite : -cpWhite)}`
+    const clause = standingClause(standing(userColor === 'white' ? cpWhite : -cpWhite), 'present')
+    return clause.charAt(0).toUpperCase() + clause.slice(1)
   }
-  return `White is ${standing(cpWhite)}`
+  const word = standing(cpWhite)
+  if (isMateStanding(word)) return word === YOU_HAVE_MATE ? 'White has mate' : 'Black has mate'
+  return `White is ${word}`
 }
 
 export function evalReceipt(cpWhite: number | null): string | null {

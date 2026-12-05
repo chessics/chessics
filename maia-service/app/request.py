@@ -1,4 +1,4 @@
-"""Reading a POST /v1/policy body. Every rejection maps to one contract error."""
+"""Reading POST /v1/policy and /v1/policy/batch bodies. Every rejection maps to one contract error."""
 
 from __future__ import annotations
 
@@ -11,8 +11,14 @@ import chess
 INVALID_FEN = "invalid_fen"
 GAME_OVER = "game_over"
 BAD_ELO = "bad_elo"
+BAD_BATCH = "bad_batch"
 
 MAX_BODY_BYTES = 4096
+# POST /v1/policy/batch: at most this many positions, in a body of at most
+# this many bytes. 64 of the longest valid items (a 120-character FEN and two
+# four-digit ratings) take about 7 KB, so the cap refuses only padding.
+MAX_BATCH = 64
+MAX_BATCH_BODY_BYTES = 32768
 MAX_FEN_CHARS = 120
 
 # Ratings outside this range are not ratings: rejected as bad_elo.
@@ -67,18 +73,13 @@ def parse_elo(value: object) -> int | None:
     return clamp_elo(value)
 
 
-def parse_policy_request(raw: bytes) -> PolicyRequest | str:
-    """The request, or the error code to answer with.
+def parse_policy_body(body: object) -> PolicyRequest | str:
+    """One decoded request object, or the error code to answer with.
 
-    Order: the body and FEN (invalid_fen), then the ratings (bad_elo), then
-    whether the position still has a game in it (game_over).
+    Order: the FEN (invalid_fen), then the ratings (bad_elo), then whether the
+    position still has a game in it (game_over). Shared by /v1/policy and
+    every item of /v1/policy/batch.
     """
-    if len(raw) > MAX_BODY_BYTES:
-        return INVALID_FEN
-    try:
-        body = json.loads(raw)
-    except (ValueError, UnicodeDecodeError):
-        return INVALID_FEN
     if not isinstance(body, dict):
         return INVALID_FEN
 
@@ -97,3 +98,35 @@ def parse_policy_request(raw: bytes) -> PolicyRequest | str:
         return GAME_OVER
 
     return PolicyRequest(board=board, elo_self=elo_self, elo_oppo=elo_oppo)
+
+
+def parse_policy_request(raw: bytes) -> PolicyRequest | str:
+    """The request, or the error code to answer with."""
+    if len(raw) > MAX_BODY_BYTES:
+        return INVALID_FEN
+    try:
+        body = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        return INVALID_FEN
+    return parse_policy_body(body)
+
+
+def parse_batch_request(raw: bytes) -> list[PolicyRequest | str] | str:
+    """Each item parsed as /v1/policy would parse it, or BAD_BATCH for the whole.
+
+    The whole request is refused only when it is not a batch: not a JSON
+    object, `positions` not a non-empty list of at most MAX_BATCH, or a body
+    over MAX_BATCH_BODY_BYTES. A bad item is that item's error, in its place.
+    """
+    if len(raw) > MAX_BATCH_BODY_BYTES:
+        return BAD_BATCH
+    try:
+        body = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        return BAD_BATCH
+    if not isinstance(body, dict):
+        return BAD_BATCH
+    items = body.get("positions")
+    if not isinstance(items, list) or not items or len(items) > MAX_BATCH:
+        return BAD_BATCH
+    return [parse_policy_body(item) for item in items]

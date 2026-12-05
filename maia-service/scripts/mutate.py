@@ -28,9 +28,12 @@ BREAKS: list[tuple[str, str, str, str]] = [
     ("app/main.py", '        if scheme.lower() != "bearer":', "        if False:", "any auth scheme accepted"),
     ("app/main.py", "return hmac.compare_digest(got.encode(), expected_bytes)", "return got.encode().startswith(expected_bytes)", "token prefix match"),
     ("app/main.py", "if not isinstance(token, str) or not token.strip():", "if not isinstance(token, str):", "blank token silently turns auth off"),
-    ("app/main.py", "scorer: MoveScorer = app.state.scorer", "scorer: MoveScorer = factory()", "load the model per request"),
-    ("app/main.py", '"model": scorer.model_name,', '"model": "maia2",', "wrong model name"),
-    ("app/main.py", '"ms": round((time.perf_counter() - started) * 1000),', '"ms": (time.perf_counter() - started) * 1000,', "ms not an integer"),
+    ("app/main.py", "scorer: MoveScorer = app.state.scorer\n        moves =", "scorer: MoveScorer = factory()\n        moves =", "load the model per request"),
+    ("app/main.py", "scorer: MoveScorer = app.state.scorer\n        valid =", "scorer: MoveScorer = factory()\n        valid =", "batch loads the model per request"),
+    ("app/main.py", 'for m in moves],\n            "model": scorer.model_name,', 'for m in moves],\n            "model": "maia2",', "wrong model name"),
+    ("app/main.py", '"results": results,\n            "model": scorer.model_name,', '"results": results,\n            "model": "maia2",', "batch: wrong model name"),
+    ("app/main.py", 'for m in moves],\n            "model": scorer.model_name,\n            "ms": round((time.perf_counter() - started) * 1000),', 'for m in moves],\n            "model": scorer.model_name,\n            "ms": (time.perf_counter() - started) * 1000,', "ms not an integer"),
+    ("app/main.py", '"results": results,\n            "model": scorer.model_name,\n            "ms": round((time.perf_counter() - started) * 1000),', '"results": results,\n            "model": scorer.model_name,\n            "ms": (time.perf_counter() - started) * 1000,', "batch: ms not an integer"),
     ("app/request.py", "MAX_BODY_BYTES = 4096", "MAX_BODY_BYTES = 1_000_000", "no body size cap"),
     ("app/request.py", "    if len(fen.split()) != 6:", "    if False:", "accept a partial FEN"),
     ("app/request.py", "    if not board.is_valid():", "    if False:", "accept an impossible position"),
@@ -53,9 +56,29 @@ BREAKS: list[tuple[str, str, str, str]] = [
     ("app/maia2_scorer.py", "[map_to_category(e, self._elo_dict) for e in elos_self]", "[map_to_category(e + 100, self._elo_dict) for e in elos_self]", "rating mapped to the wrong band"),
     ("app/maia2_scorer.py", "out.append({u: row[i] for u, i in zip(ucis, indices)})", "out.append({u: row[i + 1] for u, i in zip(ucis, indices)})", "logits read from the wrong vocabulary slot"),
     ("app/maia2_scorer.py", "rows = self._torch.submit(self._forward, x, es, eo).result()", "rows = self._forward(x, es, eo)", "forward pass on the caller's thread"),
-    ("app/maia2_scorer.py", "self._torch.submit(self._load, model_dir).result()", "self._load(model_dir)", "model loaded on the caller's thread"),
+    ("app/maia2_scorer.py", "self._torch.submit(self._load, weights, asset[\"sha256\"]).result()", "self._load(weights, asset[\"sha256\"])", "model loaded on the caller's thread"),
     ("app/maia2_scorer.py", "max_workers=1, thread_name_prefix", "max_workers=4, thread_name_prefix", "torch work spread over several threads"),
     ("app/maia2_scorer.py", "        started = time.perf_counter()\n        self._forward(x, es, eo)\n", "        started = time.perf_counter()\n", "no warm-up pass at load"),
+    # POST /v1/policy/batch and MAIA_MODEL_TYPE (24 Nov)
+    ("app/request.py", "MAX_BATCH = 64", "MAX_BATCH = 1000", "no batch size limit"),
+    ("app/request.py", "MAX_BATCH_BODY_BYTES = 32768", "MAX_BATCH_BODY_BYTES = 10_000_000", "no batch body cap"),
+    ("app/request.py", "    if not isinstance(items, list) or not items or len(items) > MAX_BATCH:", "    if not isinstance(items, list) or len(items) > MAX_BATCH:", "empty batch accepted"),
+    ("app/request.py", "    if not isinstance(body, dict):\n        return BAD_BATCH", "    if not isinstance(body, dict):\n        return INVALID_FEN", "a non-object batch answers invalid_fen"),
+    ("app/request.py", "    return [parse_policy_body(item) for item in items]", "    return [parse_policy_body(item) for item in items if isinstance(item, dict)]", "a non-object item dropped instead of answered"),
+    ("app/request.py", "    if len(raw) > MAX_BATCH_BODY_BYTES:\n        return BAD_BATCH", "", "batch parser skips its own size check"),
+    # Not listed: reading the batch body without read_capped's streaming cap.
+    # parse_batch_request holds the same 32768-byte cap (break "batch parser
+    # skips its own size check" pins it), so the answer is identical; the
+    # streaming cap only stops a large body being read into memory first.
+    ("app/main.py", "    async def policy_batch_route(request: Request):\n        started = time.perf_counter()\n        if not authorized(request):", "    async def policy_batch_route(request: Request):\n        started = time.perf_counter()\n        if False:", "batch route skips auth"),
+    ("app/main.py", "                results.append({\"error\": p})", "                continue", "item errors dropped, results shift"),
+    ("app/main.py", "        if valid:\n", "        if valid and len(valid) == len(parsed):\n", "one bad item empties the batch"),
+    ("app/main.py", "                    [p.elo_self for p in valid],\n                    [p.elo_oppo for p in valid],", "                    [p.elo_oppo for p in valid],\n                    [p.elo_self for p in valid],", "batch ratings swapped"),
+    ("app/main.py", "                results.append({\"moves\": [{\"uci\": m.uci, \"p\": m.p} for m in next(answers)]})", "                results.append({\"moves\": [{\"uci\": m.uci, \"p\": m.p} for m in next(answers)][:5]})", "batch answers cut to five moves"),
+    ("app/main.py", "            # One forward pass for every valid item; invalid items cost nothing.\n            answers = iter(\n                await run_in_threadpool(\n                    policy_batch,\n                    scorer,\n                    [p.board for p in valid],\n                    [p.elo_self for p in valid],\n                    [p.elo_oppo for p in valid],\n                )\n            )", "            answers = iter([policy(scorer, p.board, p.elo_self, p.elo_oppo) for p in valid])", "one forward pass per item"),
+    ("app/maia2_scorer.py", "        self.model_name = f\"maia2-{self.model_type}\"", "        self.model_name = MODEL_NAME", "blitz weights answer as maia2-rapid"),
+    ("app/maia2_scorer.py", "asset = maia2_model._MODEL_ASSETS[self.model_type]", "asset = maia2_model._MODEL_ASSETS[MODEL_TYPE]", "blitz requested, rapid loaded"),
+    ("app/maia2_scorer.py", "    if value not in MODEL_TYPES:", "    if False:", "unknown model type accepted"),
 ]
 
 

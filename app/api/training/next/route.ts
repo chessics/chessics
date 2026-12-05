@@ -1,16 +1,20 @@
 import { ownedPositions } from '@/lib/training/positions-db'
 import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/service'
 import { allRows } from '@/lib/supabase/row-cap'
 import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
 import { previousMove } from '@/lib/training/previous-move'
 import { sessionSummary, type SummaryGame } from '@/lib/training/summary'
-import { reasonGateEnabled, standaloneBlunderPositionsEnabled } from '@/lib/flags'
+import { reasonGateEnabled, standaloneBlunderPositionsEnabled, trainingHumanOrderEnabled, trainingPoolsEnabled } from '@/lib/flags'
+import { ROOT_SCORE_MOVE_SELECT, readPositions, rootScoreLookups, rootScores, type RootMoveScoreRow } from '@/lib/training/human-order'
+import { gamesByPliesQueries } from '@/lib/supabase/row-cap'
 import { accountScope, scopeAccountId } from '@/lib/accounts/active'
 import { accountGameIds } from '@/lib/accounts/store'
 import { onAccount } from '@/lib/accounts/rules'
 import {
   clampStartedAt,
+  newItemPools,
   fromQueueSelectRow,
   nextStepBody,
   preTerminalLookups,
@@ -124,9 +128,51 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     at: Date.parse(i.created_at),
   }))
 
+  const humanOrder = trainingHumanOrderEnabled()
+  const pools = trainingPoolsEnabled()
+  let humanScores: ReturnType<typeof rootScores> | undefined
+  let scoresRead: Set<string> | undefined
+  if (humanOrder || pools) {
+    const lookups = rootScoreLookups(rows)
+    const queries = gamesByPliesQueries(lookups.gameIds, lookups.plies)
+    try {
+      const reader = queries.length ? createServiceClient() : supabase
+      const results = await Promise.all(
+        queries.map(q =>
+          reader
+            .from('moves')
+            .select(ROOT_SCORE_MOVE_SELECT)
+            .eq('games.user_id', user.id)
+            .in('game_id', q.gameIds)
+            .in('ply_number', q.plies)
+            .returns<RootMoveScoreRow[]>()
+        )
+      )
+      for (const r of results) {
+        if (r.error) console.error('[training/next] root score lookup failed:', r.error.message)
+      }
+      humanScores = rootScores(rows, results.flatMap(r => (r.error ? [] : r.data ?? [])))
+      const earlyOnly = pools && rows.length > 0 && queries.length === 0
+      const tableAvailable = earlyOnly
+        ? !(await supabase.from('move_human_scores').select('move_id').limit(0)).error
+        : results.some(r => !r.error)
+      scoresRead = readPositions(rows, queries.map((q, i) => ({ ...q, ok: !results[i].error })), tableAvailable)
+    } catch {
+      console.error('[training/next] root score reader unavailable')
+    }
+  }
+
   const options = {
     reasonGate: reasonGateEnabled('live'),
     standaloneBlunders: standaloneBlunderPositionsEnabled(),
+    humanScores,
+    scoresRead,
+    humanOrder,
+    pools,
+  }
+  const split = newItemPools(rows, interactions, sessionId, startedAt, options)
+  if (split) {
+    console.info(`[training/next] new roots: ${split.training.length} measured, ${split.neither.length} unscored, ${split.legacy.length} unread`)
   }
   const body = nextStepBody(rows, interactions, sessionId, startedAt, options)
   if ('position' in body) {

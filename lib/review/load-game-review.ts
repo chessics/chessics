@@ -2,7 +2,8 @@ import type { createClient } from '@/lib/supabase/server'
 import type { GameReviewProps, ChainWithNodes } from '@/components/workbench/GameReviewClient'
 import type { Game, Move, GameAnalysis, CausalChain, CausalChainNode } from '@/lib/supabase/types'
 import { livePlayEnabled } from '@/lib/play/engine'
-import { reviewRecorderEnabled, reviewEvalGraphEnabled, reviewMoveWhyEnabled, reviewSlideBoardsEnabled, reviewTryFirstEnabled, reviewTheirReplyEnabled } from '@/lib/flags'
+import { reviewEvalGraphEnabled, reviewMoveWhyEnabled, reviewSlideBoardsEnabled, reviewTryFirstEnabled, reviewTheirReplyEnabled, reviewVisibilityEnabled, reviewRecorderEnabled } from '@/lib/flags'
+import { loadVisibilityClaims, type VisibilityDb } from '@/lib/review/visibility'
 
 export async function loadGameReview(
   supabase: Awaited<ReturnType<typeof createClient>>, gameId: string, userId: string,
@@ -63,7 +64,14 @@ export async function loadGameReview(
     }
   }
 
+  const visibility = reviewVisibilityEnabled()
+    ? { visibility: await loadVisibilityClaims(supabase as unknown as VisibilityDb, {
+        gameId, userId, userColor: (game as Game).user_color, moves,
+      }) }
+    : {}
+
   return {
+    ...visibility,
     game: game as Game, moves, analysis, causalChains,
     showMoveWhy: reviewMoveWhyEnabled(),
     showEvalGraph: reviewEvalGraphEnabled(),

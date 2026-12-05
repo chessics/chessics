@@ -64,7 +64,7 @@ export default function CoursePath({ path, base = '/course' }: { path: PathProps
                       {c.title}
                     </span>
                   )}
-                  <span className="course-s">{c.open ? plural(c.games, 'game') : `${c.count} so far`}</span>
+                  {c.open && <span className="course-s">{plural(c.games, 'game')}</span>}
                 </div>
                 <div className="course-sub">
                   {c.open ? c.short : (

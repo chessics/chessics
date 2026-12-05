@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react'
 import ChessBoard from '@/components/workbench/ChessBoard'
 import EvalBar from './EvalBar'
 import { buildReplay, replayStatus } from '@/lib/training/replay'
+import { standingClause, standingDirection } from '@/lib/training/reveal'
 import { useFocusWhenLost } from './focus'
 import { keyBelongsToControl } from '@/lib/training/shortcut'
 
@@ -31,11 +32,11 @@ const REPLAY_COPY = {
 const HOLD_START_MS = 1400
 const STEP_MS = 1500
 
-function tone(word: string | null): 'up' | 'level' | 'down' {
-  if (!word) return 'level'
-  if (word.includes('better') || word === 'winning') return 'up'
-  if (word.includes('worse') || word === 'losing') return 'down'
-  return 'level'
+const tone = standingDirection
+
+function statusWords(word: string): string {
+  const clause = standingClause(word, 'present')
+  return clause.charAt(0).toUpperCase() + clause.slice(1)
 }
 
 export default function LosingBranch({
@@ -132,7 +133,7 @@ export default function LosingBranch({
 
         <div className="replay-status">
           <span className="replay-status-label">{status.label}</span>
-          <span className={`replay-status-word is-${tone(now)}`}>You&apos;re {now}</span>
+          <span className={`replay-status-word is-${tone(now)}`}>{statusWords(now)}</span>
         </div>
 
         <ol className="replay-moves" aria-live="polite">

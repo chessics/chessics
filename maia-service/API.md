@@ -11,7 +11,7 @@ body: { "fen": "<FEN>", "elo_self": 1350, "elo_oppo": 1420 }
   every legal move exactly once, sorted by p descending, p sums to 1 (±0.001)
 400: { "error": "invalid_fen" | "game_over" | "bad_elo" }
 401: { "error": "unauthorized" }
-GET /health -> 200 { "ok": true, "model": "maia2-rapid" }
+GET /health -> 200 { "ok": true, "model": "maia2-rapid", "weights_sha": "<64 lowercase hex digits>" }
 ```
 
 Example (auth on):
@@ -19,6 +19,47 @@ Example (auth on):
 ```bash
 curl -s -X POST "$MAIA_URL/v1/policy" -H "Authorization: Bearer $MAIA_TOKEN" -H "content-type: application/json" -d '{"fen":"r1bqkbnr/pppp1ppp/2n5/4p3/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq - 0 3","elo_self":1350,"elo_oppo":1420}'
 ```
+
+## POST /v1/policy/batch
+
+Added 24 Nov (decision 9 of the 4 Nov notes), for bulk scoring of stored
+positions. Same auth, same per-position validation and the same answer per
+position as `/v1/policy`; one forward pass for the whole batch.
+
+```
+POST /v1/policy/batch
+Authorization: Bearer <MAIA_TOKEN>      (required only when env MAIA_TOKEN is set)
+body: { "positions": [ { "fen": "<FEN>", "elo_self": 1350, "elo_oppo": 1420 }, ... ] }
+  1 to 64 positions, body at most 32768 bytes
+200: { "results": [ { "moves": [ { "uci": "e2e4", "p": 0.31 }, ... ] }
+                  | { "error": "invalid_fen" | "bad_elo" | "game_over" }, ... ],
+       "model": "maia2-rapid", "weights_sha": "<64 lowercase hex digits>", "ms": 41 }
+  results[i] answers positions[i]; each item has exactly one key, moves or error
+400: { "error": "bad_batch" }
+401: { "error": "unauthorized" }
+```
+
+- **A bad item does not fail the batch.** Each item is checked exactly as a
+  `/v1/policy` body is (an item that is not a JSON object is `invalid_fen`;
+  the same order: `invalid_fen`, then `bad_elo`, then `game_over`) and answers
+  in its own place. When no item is valid the model is not called.
+- **`bad_batch`** is the whole request refused: a body that is not JSON or not
+  an object, `positions` missing, not a list, empty or longer than 64, or a
+  body over 32768 bytes. 64 of the longest valid items take about 7 KB.
+- **p** may differ from the single route's in the last float places (a batched
+  forward pass; within 1e-5, pinned by a test). Order and the sum rule are the same.
+- **ms** covers the whole batch.
+
+## Which weights: MAIA_MODEL_TYPE
+
+`MAIA_MODEL_TYPE=rapid` (default) or `blitz` picks one of maia2's two weight
+sets; any other value refuses to start. `model` in every response and in
+The service hashes the checkpoint at startup and verifies it against the model pin before loading it. Health and every batch return that runtime digest in `weights_sha`.
+
+`/health` says which answered: `maia2-rapid` or `maia2-blitz`. That names the
+games the weights were trained on (Lichess rapid or blitz), not the kind of
+game a position came from. Fetch the blitz file with
+`python scripts/fetch_weights.py --type blitz`.
 
 ## Details the contract leaves open
 

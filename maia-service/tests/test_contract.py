@@ -42,13 +42,13 @@ def test_health(any_scorer):
     with make_client(any_scorer) as c:
         r = c.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"ok": True, "model": any_scorer.model_name}
+    assert r.json() == {"ok": True, "model": any_scorer.model_name, "weights_sha": any_scorer.weights_sha}
 
 
 def test_real_model_name(maia2):
     assert maia2.model_name == "maia2-rapid"
     with make_client(maia2) as c:
-        assert c.get("/health").json() == {"ok": True, "model": "maia2-rapid"}
+        assert c.get("/health").json() == {"ok": True, "model": "maia2-rapid", "weights_sha": maia2.weights_sha}
         r = c.post("/v1/policy", json=body(chess.STARTING_FEN))
     assert r.json()["model"] == "maia2-rapid"
 

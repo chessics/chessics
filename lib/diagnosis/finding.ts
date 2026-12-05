@@ -1,4 +1,4 @@
-import { standing } from '@/lib/training/reveal'
+import { afterItWords, standing, standingClause } from '@/lib/training/reveal'
 import { countNoun } from '../count-noun'
 import { tagSentences } from './tag-sentences'
 
@@ -183,7 +183,7 @@ export function buildClaim(
   const games = Array.from(new Map(counted.map((i) => [i.gameId, { result: i.result }])).values())
   const outcome = resultsSentence(games, counted.length)
   return [
-    { text: `${count}, you were ${before} before this move and ${after} after the blunder that ended its slide.`, door: count },
+    { text: `${count}, ${standingClause(before, 'past')} before this move and ${afterItWords(before, after)} after the blunder that ended its slide.`, door: count },
     ...(outcome ? [{ text: outcome }] : []),
   ]
 }

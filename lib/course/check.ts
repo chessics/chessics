@@ -81,5 +81,5 @@ export function checkMove({ key, fenBefore, prevFenBefore, move }: CheckInput): 
   }
   const pawn = losses.filter(([, v]) => v >= 1).map(([sq]) => sq).sort()[0]
   if (pawn) return { repeats: false, sentence: `After ${san} they can take your ${pieceOn(played.after, pawn)} on ${pawn}, which their last move put in danger, and you come out a pawn down.` }
-  return { repeats: false, sentence: `After ${san} they can't win material by taking anything their last move put in danger.` }
+  return { repeats: false, sentence: `After ${san} they can't win a piece their last move put in danger.` }
 }

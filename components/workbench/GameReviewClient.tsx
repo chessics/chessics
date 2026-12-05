@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   forwardRef,
-  type ReactNode,
 } from 'react'
 import dynamic from 'next/dynamic'
 import { Chess } from 'chess.js'
@@ -20,6 +19,8 @@ import { turningMoveWhy } from '@/lib/review/turning-move-why'
 import { bringBoardIntoView, bringPanelIntoView } from '@/lib/review/board-into-view'
 import { groupChains, groupSentence, middleLabel } from '@/lib/review/chain-groups'
 import { withJudgement } from '@/lib/review/judgement'
+import VisibilityList from '@/components/workbench/review/VisibilityList'
+import type { VisibilityClaim } from '@/lib/review/visibility'
 import { chainAtRoot, reviewChainVerdict } from '@/lib/review/chain-roots'
 import { evalWords, evalReceipt, evalToWhitePercent } from '@/lib/review/eval-words'
 import { useLitSquares, LitProse, type LitSquares } from '@/components/board/lit-squares'
@@ -348,9 +349,9 @@ export interface GameReviewProps {
   trainingReturn?: TrainingReturn
   initialChainRootPly?: number | null
   takeOver?: PlayMode | null
+  visibility?: VisibilityClaim[]
   showRecorder?: boolean
   replyExercise?: ReplyExerciseProps | null
-  maiaSlot?: ReactNode
 }
 
 export default function GameReviewClient({
@@ -365,9 +366,10 @@ export default function GameReviewClient({
   trainingReturn = null,
   initialChainRootPly = null,
   takeOver = null,
+  visibility = [],
+
   showRecorder = false,
   replyExercise = null,
-  maiaSlot = null,
 }: GameReviewProps) {
   const evaluated = useMemo(() => hasEngineEvals(storedMoves), [storedMoves])
   const analysis = evaluated ? storedAnalysis : null
@@ -1124,7 +1126,13 @@ export default function GameReviewClient({
             sanAt={(ply) => moves.find((m) => m.ply_number === ply)?.san ?? null}
             scanStop={scanStop}
             walk={incident && stops.length > 0 ? { open: walkOpen, onOpen: openWalk, openerRef: walkOpener } : null}
-            maiaSlot={maiaSlot}
+            maiaSlot={visibility.length > 0 ? (
+              <details className="review-maia-tray">
+                <summary>Missed moves at this rating</summary>
+                <VisibilityList claims={visibility} inTray
+                  onShow={ply => showPositionBefore(ply, 'chain_blunder')} />
+              </details>
+            ) : null}
           />
 
           <section className="review-scoresheet" aria-labelledby="review-moves-title">
@@ -1393,6 +1401,9 @@ export default function GameReviewClient({
             </ul>
           </section>
         )}
+
+        <VisibilityList claims={visibility}
+          onShow={ply => { if (moves.some(m => m.ply_number === ply)) showPositionBefore(ply, 'chain_blunder') }} />
 
         <section className="review-scoresheet" aria-labelledby="review-moves-title">
           <h2 id="review-moves-title">Moves</h2>

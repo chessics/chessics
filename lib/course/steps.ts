@@ -1,7 +1,7 @@
 import type { Color, Game } from '../supabase/types'
 import type { ChapterKey, ChapterSummary, Course, CourseGame, CourseInstance } from './course'
 import { sortGames } from './course'
-import { proveIt, type ProofHabit } from './prove-it'
+import { needsGames, proveIt, type ProofHabit } from './prove-it'
 
 export const SEE_IT_BOARDS = 6
 export const PRACTICE_POSITIONS = 5
@@ -197,14 +197,14 @@ export function proof(
   now: number,
   finishedAt: string | null = null
 ): { status: string; message: string } {
-  const unavailable = { status: 'unavailable', message: 'Not enough earlier games to compare with.' }
+  const unavailable = { status: 'unavailable', message: needsGames(null) }
   const dated = played.filter(g => g.played_at && Number.isFinite(Date.parse(g.played_at)))
   const counts = new Map<string, number>()
   for (const x of chapter.instances) counts.set(x.gameId, (counts.get(x.gameId) ?? 0) + 1)
   const finished = finishedAt !== null && Number.isFinite(Date.parse(finishedAt)) ? Date.parse(finishedAt) : null
   const known = finished === null ? dated : dated.filter(g => !(Date.parse(g.played_at!) < finished && analysedAfter(g, finished)))
   const trigger = finished === null ? known[known.length - 1] : known.filter(g => Date.parse(g.played_at!) < finished).pop()
-  if (!trigger) return unavailable
+  if (!trigger) return { status: 'unavailable', message: needsGames(0) }
   const practiceFinishedAt = finished === null ? Math.max(now, Date.parse(trigger.played_at!)) : finished
   try {
     const result = proveIt({

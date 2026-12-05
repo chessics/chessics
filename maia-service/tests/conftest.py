@@ -58,6 +58,7 @@ class StubScorer:
     """Deterministic made-up logits, varied per move and per rating."""
 
     model_name = "stub"
+    weights_sha = "0" * 64
 
     def __init__(self):
         self.calls = 0
@@ -79,6 +80,7 @@ class ConstantScorer:
     """Every legal move the same logit: all p tie."""
 
     model_name = "constant"
+    weights_sha = "0" * 64
 
     def __init__(self, value: float = 0.0):
         self.value = value
@@ -91,6 +93,7 @@ class LargeLogitScorer:
     """Logits large enough to overflow exp() unless the max is subtracted."""
 
     model_name = "large"
+    weights_sha = "0" * 64
 
     def logits(self, boards, elos_self, elos_oppo):
         out = []
@@ -104,6 +107,7 @@ class DroppingScorer:
     """Leaves one legal move out: a scorer bug the API must not pass on."""
 
     model_name = "dropping"
+    weights_sha = "0" * 64
 
     def logits(self, boards, elos_self, elos_oppo):
         return [dict(list({m.uci(): 0.0 for m in b.legal_moves}.items())[1:]) for b in boards]

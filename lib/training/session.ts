@@ -70,7 +70,8 @@ export function nextReturn(rows: HistoryRow[], now: number): { retired: true } |
 export function orderPoolForSession(
   pool: QueueCandidate[],
   history: HistoryRow[],
-  now: number
+  now: number,
+  orderNew?: (fresh: QueueCandidate[]) => QueueCandidate[]
 ): QueueCandidate[] {
   const byPosition = new Map<string, HistoryRow[]>()
   for (const h of history) {
@@ -92,7 +93,7 @@ export function orderPoolForSession(
 
   return [
     ...due.sort((a, b) => b.overdueMs - a.overdueMs).map(x => x.c),
-    ...fresh.sort((a, b) => Number(Boolean(b.clear_answer)) - Number(Boolean(a.clear_answer))),
+    ...(orderNew ? orderNew(fresh) : fresh).sort((a, b) => Number(Boolean(b.clear_answer)) - Number(Boolean(a.clear_answer))),
     ...waiting.sort((a, b) => a.dueInMs - b.dueInMs).map(x => x.c),
   ]
 }

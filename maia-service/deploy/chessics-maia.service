@@ -1,0 +1,49 @@
+# Maia-2 move service on Hack Club Nest, beside chessics-worker (Plan A).
+# Installed by scripts/deploy-maia-nest.sh as /etc/systemd/system/chessics-maia.service.
+# Localhost only: it binds 127.0.0.1 and takes no inbound traffic, as the Nest
+# application promised. Only the worker on the same container calls it.
+[Unit]
+Description=Chessics Maia-2 move service (localhost only)
+After=network.target
+
+[Service]
+Type=simple
+User=chessics
+Group=chessics
+WorkingDirectory=/opt/chessics/maia
+# MAIA_TOKEN only (root only, mode 600, never in git). The worker sends it as a Bearer token.
+EnvironmentFile=/etc/chessics/maia.env
+Environment=MAIA_MODEL_DIR=/opt/chessics/maia-weights
+Environment=MAIA_MODEL_TYPE=rapid
+Environment=MAIA_THREADS=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+# MAIA_ALLOW_DOWNLOAD is never set: without the mirrored weights the service refuses to start.
+ExecStart=/opt/chessics/maia/.venv/bin/python -m uvicorn --factory app.main:create_app --host 127.0.0.1 --port 8318 --workers 1 --no-access-log
+Restart=always
+RestartSec=10
+
+# Sizing (notes/maia-2026-11-24/hosting.md): 405 MiB measured in a container after load,
+# killed at a 512 MB limit during load, started at 768 MB. Throttling starts only above
+# the size known to start. The worker's own cap is lowered to 900M beside this one, so
+# the two caps total 1,700 MiB of the container's 2,048, with no swap.
+MemoryHigh=768M
+MemoryMax=800M
+MemorySwapMax=0
+# One core at most, and below the worker when both want the CPU.
+CPUQuota=100%
+Nice=19
+CPUWeight=50
+
+# No network beyond loopback, in or out (the weights are local).
+IPAddressDeny=any
+IPAddressAllow=localhost
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadOnlyPaths=/opt/chessics/maia /opt/chessics/maia-weights
+
+[Install]
+WantedBy=multi-user.target

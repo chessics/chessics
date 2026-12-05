@@ -7,6 +7,9 @@ import { shownTag } from './position-answer'
 import { one, type OneOrMany } from '@/lib/supabase/embed'
 import { gamesByPliesQueries } from '@/lib/supabase/row-cap'
 import { preTerminalEvalFromRow, toUserEval } from '@/lib/chains/stands-alone'
+import type { HumanScore } from '@/lib/maia/scores'
+import { heldProbabilities, orderBySeverity, severities } from './human-order'
+import { servedNew, splitPools, type PoolSplit } from './pools'
 
 const WIDE_GAP_CAPTURE_FLOOR_MS = 3000
 
@@ -118,6 +121,44 @@ import { NOTHING_TO_TRAIN } from './empty'
 export interface NextStepOptions {
   reasonGate?: boolean
   standaloneBlunders?: boolean
+  humanScores?: ReadonlyMap<string, HumanScore>
+  scoresRead?: ReadonlySet<string>
+  humanOrder?: boolean
+  pools?: boolean
+}
+
+function newPositionSelector(rows: NextStepRow[], options: NextStepOptions): ((fresh: QueueCandidate[]) => QueueCandidate[]) | undefined {
+  const scores = options.humanScores ?? new Map<string, HumanScore>()
+  const pools = options.pools === true
+  const order = options.humanOrder === true && options.humanScores !== undefined
+  if (!pools && !order) return undefined
+  const pHeld = heldProbabilities(rows, scores)
+  const read = options.scoresRead ?? new Set<string>()
+  const severity = severities(rows, scores)
+  const games = new Set<string>()
+  const repeatedGames = new Set<string>()
+  for (const row of rows) {
+    if (games.has(row.game_id)) repeatedGames.add(row.game_id)
+    games.add(row.game_id)
+  }
+  return fresh => {
+    const baseline = order ? orderBySeverity(fresh, severity) : fresh
+    return pools ? servedNew(baseline, pHeld, read, repeatedGames) : baseline
+  }
+}
+
+export function newItemPools(
+  rows: NextStepRow[],
+  interactions: NextStepInteraction[],
+  sessionId: string,
+  startedAt: number,
+  options: NextStepOptions
+): PoolSplit<QueueCandidate> | null {
+  if (!options.pools) return null
+  const answered = new Set(interactions.filter(i => i.session_id !== sessionId).map(i => i.position_id))
+  const history = interactions.filter(i => i.session_id !== sessionId).map(i => ({ position_id: i.position_id, session_id: i.session_id, correct: i.correct, at: i.at }))
+  const fresh = orderPoolForSession(trainingCandidates(rows, options), history, startedAt).filter(c => !answered.has(c.id))
+  return splitPools(fresh, heldProbabilities(rows, options.humanScores ?? new Map()), options.scoresRead ?? new Set())
 }
 
 export function isStandaloneBlunderRow(row: Pick<NextStepRow, 'span_plies'>): boolean {
@@ -169,7 +210,7 @@ export function nextStepBody(
     correct: i.correct,
   }))
 
-  const pool = orderPoolForSession(trainingCandidates(rows, options), history, startedAt)
+  const pool = orderPoolForSession(trainingCandidates(rows, options), history, startedAt, newPositionSelector(rows, options))
   const step = nextSessionStep(pool, sessionServed)
 
   if (step.kind === 'serve') {

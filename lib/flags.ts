@@ -1,4 +1,9 @@
 export const FLAGS = {
+  maiaScoring: false,
+  reviewVisibility: false,
+  trainingHumanOrder: false,
+  trainingPools: false,
+  counterfactualReplay: false,
   progressPage: false,
   chapters: false,
   courseProgress: false,
@@ -84,6 +89,26 @@ export function reviewEvalGraphEnabled(env: Record<string, string | undefined> =
 
 export function reviewRelatedGamesEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env.REVIEW_RELATED_GAMES === 'on' || FLAGS.reviewRelatedGames
+}
+
+export function maiaScoringEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.MAIA_SCORING === 'on' || FLAGS.maiaScoring
+}
+
+export function reviewVisibilityEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.REVIEW_VISIBILITY === 'on' || FLAGS.reviewVisibility
+}
+
+export function trainingHumanOrderEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.TRAINING_HUMAN_ORDER === 'on' || FLAGS.trainingHumanOrder
+}
+
+export function trainingPoolsEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.TRAINING_POOLS === 'on' || FLAGS.trainingPools
+}
+
+export function counterfactualReplayEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.COUNTERFACTUAL_REPLAY === 'on' || FLAGS.counterfactualReplay
 }
 
 export function reviewRecorderEnabled(env: Record<string, string | undefined> = process.env): boolean {

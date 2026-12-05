@@ -1,6 +1,6 @@
 import type { Color, Result } from '@/lib/supabase/types'
 import { toUserEval } from '@/lib/chains/stands-alone'
-import { atLeastAboutEqual, standing } from '@/lib/training/reveal'
+import { atLeastAboutEqual, isMateStanding, standing, standingClause } from '@/lib/training/reveal'
 import { moveNumberOfPly } from './decided-at'
 import { BLUNDER_DROP, INACCURACY_DROP } from './judgement'
 import type { KeyMomentMove } from './key-moment'
@@ -36,14 +36,24 @@ export function missedChances(
     if (winChance(recovered) - winChance(before) < INACCURACY_DROP) continue
     if (winChance(recovered) - winChance(after) < BLUNDER_DROP) continue
 
+    const had = standing(recovered)
+    const left = standing(after)
+    const mate = isMateStanding(had) || isMateStanding(left)
+    const stillWon = review?.result === 'win' ? ', though you still won' : ''
     chances.push({
       replyPly: reply.ply_number,
       moveNumber: moveNumberOfPly(reply.ply_number),
       sentence: review
-        ? `After they played ${opponent.san} you were ${standing(recovered)}; your reply ${reply.san} left you ${standing(after)}${review.result === 'win' ? ', though you still won' : ''}.`
-        : `You were ${standing(recovered)} after they played ${opponent.san} and ${standing(after)} after you replied ${reply.san}.`,
+        ? mate
+          ? `After they played ${opponent.san} ${standingClause(had, 'past')}; after your reply ${reply.san}, ${standingClause(left, 'past')}${stillWon}.`
+          : `After they played ${opponent.san} you were ${had}; your reply ${reply.san} left you ${left}${stillWon}.`
+        : mate
+          ? `${cap(standingClause(had, 'past'))} after they played ${opponent.san}, and ${standingClause(left, 'past')} after you replied ${reply.san}.`
+          : `You were ${had} after they played ${opponent.san} and ${left} after you replied ${reply.san}.`,
     })
     if (chances.length === 2) break
   }
   return chances
 }
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

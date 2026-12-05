@@ -1,6 +1,6 @@
 import type { Color, MoveClassification } from '@/lib/supabase/types'
 import { toUserEval } from '@/lib/chains/stands-alone'
-import { standing } from '@/lib/training/reveal'
+import { afterItWords, isMateStanding, standing, standingClause, YOU_HAVE_MATE } from '@/lib/training/reveal'
 import { moveNumberOfPly } from './decided-at'
 
 export type NoteTone = 'blunder' | 'mistake' | 'inaccuracy' | 'chance' | 'opponent'
@@ -52,7 +52,7 @@ export function moveNote(input: {
   const hasEvals = move.eval_before !== null && move.eval_after !== null
   const before = hasEvals ? standing(toUserEval(move.eval_before as number, userColor)) : null
   const after = hasEvals ? standing(toUserEval(move.eval_after as number, userColor)) : null
-  const swing = before && after && before !== after ? ` You went from ${before} to ${after}.` : after ? ` You stayed ${after}.` : ''
+  const swing = swingWords(before, after)
   const time = spentMs !== undefined && spentMs >= 0 ? ` You spent ${spentWords(spentMs)} on it.` : ''
 
   if (mine && missedChance) {
@@ -69,13 +69,25 @@ export function moveNote(input: {
     return {
       tone: 'opponent',
       title,
-      text: `Your opponent blundered.${after ? ` That left you ${after}.` : ''}`,
+      text: `Your opponent blundered.${after ? (isMateStanding(after) ? ` After it, ${standingClause(after, 'past')}.` : ` That left you ${after}.`) : ''}`,
     }
   }
   return null
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+function swingWords(before: string | null, after: string | null): string {
+  if (!before || !after) return ''
+  if (before === after) {
+    if (!isMateStanding(after)) return ` You stayed ${after}.`
+    return after === YOU_HAVE_MATE ? ' You still had mate.' : ' They still had mate.'
+  }
+  if (isMateStanding(before) || isMateStanding(after)) {
+    return ` Before it ${standingClause(before, 'past')}; after it, ${afterItWords(before, after)}.`
+  }
+  return ` You went from ${before} to ${after}.`
+}
 
 export function mistakePlies(
   moves: readonly NoteMove[],

@@ -30,7 +30,8 @@ Chessics is built on the open-source software below. Each keeps its own license.
 | [Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript) | MIT | Calls Claude to write the game narratives. Stockfish supplies every chess fact; the model writes language only |
 | [@upstash/redis](https://github.com/upstash/redis-js) and [@upstash/ratelimit](https://github.com/upstash/ratelimit-js) | MIT | Job queue and rate limits |
 | [@vercel/functions](https://github.com/vercel/vercel/tree/main/packages/functions) 1.6.0 | Apache-2.0 | Lets the product-event counts finish writing after the response is sent |
-| [Maia-2](https://github.com/CSSLab/maia2) 0.11.0 and its rapid weights | MIT | The human-like opponent in "play it out", run by the move service in `maia-service/`. Never sent to the browser |
+| [Maia-2](https://github.com/CSSLab/maia2) 0.11.0 (CSSLab) | MIT | The human-like move model, run by the move service in `maia-service/`. Never sent to the browser |
+| Maia-2 rapid weights (`rapid_model.pt`, sha256 `65aae846…e997`), published by CSSLab through maia2's own download link | Not stated separately: CSSLab says "Maia-2 is released under the MIT License"; no licence statement naming the weights was found (checked 27 Nov 2026) | Loaded by the move service. Never committed, never sent to the browser |
 | [python-chess](https://github.com/niklasf/python-chess) 1.11.2 | GPL-3.0-or-later | Move rules inside the move service |
 | [FastAPI](https://github.com/fastapi/fastapi) 0.162.0 and [Uvicorn](https://github.com/encode/uvicorn) 0.54.0 | MIT and BSD-3-Clause | The move service's web server |
 | [PyTorch](https://github.com/pytorch/pytorch) (CPU build, through Maia-2) | BSD-3-Clause | Runs the Maia-2 model inside the move service |

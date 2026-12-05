@@ -5,6 +5,7 @@ import { buildStandaloneBlunderPositions, buildTrainingPositions, type TrainingP
 import { withTimeFloors } from './time-floor.js'
 import { detectGamePatterns, primaryTagForChainRoot, primaryTagForRoot, isMateMissWhileWinning, withheldTagsFor } from './pattern-detector.js'
 import type { DetectedPattern, RootCauseRecord } from './pattern-detector.js'
+import { scoreAfterSave } from './human-scores.js'
 
 interface GameRecord {
   id: string
@@ -441,11 +442,14 @@ export async function saveGameAnalysis(
   if (!marked || marked.length !== 1) fail('mark is_analyzed', `${marked?.length ?? 0} rows updated, expected 1`)
 }
 
+type ScoreHook = (supabase: SupabaseClient, gameId: string) => Promise<unknown>
+
 export async function processGame(
   supabase: SupabaseClient,
   game: GameRecord,
   calibrationLevel: number,
-  _jobId: string
+  _jobId: string,
+  scoreHook: ScoreHook = (sb, id) => scoreAfterSave(sb, id)
 ): Promise<{
   patterns: DetectedPattern[]
   overallAccuracy: number | null
@@ -453,6 +457,11 @@ export async function processGame(
 }> {
   const data = await buildGameAnalysis(game, calibrationLevel)
   await saveGameAnalysis(supabase, game.user_id, data)
+  try {
+    await scoreHook(supabase, game.id)
+  } catch {
+    console.log(`[maia] ${game.id}: scoring threw, no scores`)
+  }
   return {
     patterns: data.patterns,
     overallAccuracy: data.analysis.overall_accuracy,

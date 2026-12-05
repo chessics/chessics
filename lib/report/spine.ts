@@ -15,7 +15,7 @@ import {
 } from '../diagnosis/finding'
 import { suddenBlunderFinding, withSuddenFinding } from '../diagnosis/out-of-nowhere'
 import type { Verdict } from '../diagnosis/verdict'
-import { standing } from '../training/reveal'
+import { isMateStanding, standing, standingClause } from '../training/reveal'
 import { boardSplit, type BoardHabitGroup } from './board-split'
 import type { ReportFinding } from './report-finding'
 
@@ -24,10 +24,10 @@ export const HABIT_TAG_PREFIX = 'sudden:'
 export const HABIT_RULE: Record<ChapterKey, string> = {
   moved:
     "Counted when your sudden blunder lost a lot by the engine's evals and left the piece it moved where taking it wins them material. " +
-    'Worked out from the captures on that square alone, not by an engine search. One board per game: its first sudden blunder.',
+    'Worked out from the captures on that square and what taking there would leave open elsewhere, not by an engine search. One board per game: its first sudden blunder.',
   lastmove:
     "Counted when your sudden blunder lost a lot by the engine's evals, their move just before it had put a piece of yours where taking it wins them material, and it could still be taken after your move. " +
-    'Worked out from the captures on that square alone, not by an engine search. One board per game: its first sudden blunder.',
+    'Worked out from the captures on that square and what taking there would leave open elsewhere, not by an engine search. One board per game: its first sudden blunder.',
   mate:
     "Counted when your sudden blunder lost a lot by the engine's evals and left them a mate in one, or a check after which every reply allows mate in one. " +
     'Found by trying their moves on the board, not by an engine search. One board per game: its first sudden blunder.',
@@ -121,7 +121,12 @@ export function reportChainFindings(
       ...backed,
       ...title,
       claim: [
-        { text: `${door}, the engine had you ahead before this move and ${after} after the later blunder.`, door },
+        {
+          text: isMateStanding(after)
+            ? `${door}, the engine had you ahead before this move; after the later blunder, ${standingClause(after, 'past')}.`
+            : `${door}, the engine had you ahead before this move and ${after} after the later blunder.`,
+          door,
+        },
         ...finding.claim.slice(1),
       ],
       rule: 'Counted when the engine had you ahead before this move and behind after the later blunder.',

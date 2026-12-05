@@ -343,6 +343,8 @@
   padding-top: 10px;
   color: var(--text-muted);
   font-size: 13px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .training-receipt summary {
@@ -366,19 +368,23 @@
 
 .training-receipt dl {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(14rem) minmax(0, 1fr);
   gap: 6px 16px;
   margin: 12px 0 0;
+  min-width: 0;
 }
 
 .training-receipt dt {
   color: var(--text-dim);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .training-receipt dd {
   margin: 0;
   font-family: 'JetBrains Mono', monospace;
   color: var(--text-muted);
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -405,6 +411,13 @@
   }
   .training-grid {
     gap: 20px;
+  }
+  .training-receipt dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px 0;
+  }
+  .training-receipt dd {
+    margin-bottom: 6px;
   }
 }
 
@@ -878,5 +891,16 @@
 
   .training-reveal-panel .training-key {
     gap: 2px;
+  }
+}
+
+@media (max-width: 640px) {
+  .training-grid .cg-wrap coords.files {
+    left: 0;
+    text-align: right;
+  }
+  .training-grid .cg-wrap coords.files coord {
+    flex: 1 1 0;
+    padding-right: 2px;
   }
 }

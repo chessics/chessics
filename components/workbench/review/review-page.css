@@ -228,7 +228,7 @@
   .review-redesign .review-header { order: 0; }
   .review-redesign .review-incident { display: contents; }
   .review-redesign .review-incident-main { order: 1; }
-  .review-redesign .review-chances { order: 5; }
+  .review-redesign .review-chances, .review-redesign .review-incident-maia { order: 5; }
   .review-redesign .review-walk-exercise, .review-redesign .review-board-block { order: 2; }
   .review-redesign .review-take-over { order: 3; }
   .review-redesign .rec { order: 4; }
@@ -273,3 +273,16 @@
     mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
   }
 }
+
+.review-maia-tray > summary {
+  cursor: pointer;
+  padding-block: 12px;
+  color: var(--text);
+  font-weight: 500;
+}
+.review-maia-tray li {
+  border-block-start: 1px solid var(--border);
+  padding-block: 10px;
+}
+.review-maia-tray .review-incident-link { min-height: 44px; }
+.review-maia-tray .training-receipt { max-width: 100%; overflow-wrap: anywhere; }

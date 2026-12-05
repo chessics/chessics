@@ -1,3 +1,4 @@
+import { ownedPositions, type StoredPosition } from '@/lib/training/positions-db'
 import { accountScope, scopeAccountId } from '@/lib/accounts/active'
 import { accountGameIds } from '@/lib/accounts/store'
 import { onAccount } from '@/lib/accounts/rules'
@@ -155,9 +156,7 @@ export async function POST(
     )
   }
 
-  const { data: position, error: positionError } = await supabase
-    .from('training_positions')
-    .select('*')
+  const { data: position, error: positionError } = await ownedPositions<StoredPosition>(user.id, '*')
     .eq('id', params.id)
     .maybeSingle()
 
@@ -279,10 +278,11 @@ export async function POST(
     track('training_commit', { userId: user.id })
   }
 
+  const tag = shownTag(position)
   const [history, recurrence] = await Promise.all([
     loadPositionHistory(supabase, user.id, params.id),
-    shownTag(position) && position.span_plies !== 0
-      ? buildRecurrence(supabase, user.id, position.tag, priorExposures).catch((err) => {
+    tag && position.span_plies !== 0
+      ? buildRecurrence(supabase, user.id, tag, priorExposures).catch((err) => {
           console.error('[commit] recurrence:', err)
           return null
         })
@@ -334,7 +334,7 @@ async function buildRecurrence(
   if (own?.error) throw new Error(`account games: ${own.error.message}`)
   const [positions, analysed] = await Promise.all([
     allRows<RecurrenceRow>((from, to) =>
-      supabase.from('training_positions').select(RECURRENCE_SELECT).order('id', { ascending: true }).range(from, to)
+      ownedPositions<RecurrenceRow>(userId, RECURRENCE_SELECT).order('id', { ascending: true }).range(from, to)
     ),
     allRows<{ id: string }>((from, to) =>
       onAccount(supabase.from('games').select('id').eq('user_id', userId), accountId).eq('is_analyzed', true).order('id', { ascending: true }).range(from, to)

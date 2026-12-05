@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { Redis } from '@upstash/redis'
 import { checkEngineHealth, engineLabel } from './stockfish.js'
-import { buildGameAnalysis, saveGameAnalysis, processGame } from './analysis-processor.js'
+import { buildGameAnalysis, saveGameAnalysis, processGame, withoutBestMoves } from './analysis-processor.js'
 import { aggregateRootCauses, upsertUserPatterns } from './pattern-detector.js'
 import type { PatternGroup, RootCauseRecord } from './pattern-detector.js'
 import { computeTrajectory } from './pattern-detector.js'
@@ -119,6 +119,11 @@ interface AnalysisJob {
   accountId?: string | null
 }
 
+function batchAccuracy(values: (number | null)[]): number | null {
+  const measured = values.filter((v): v is number => v !== null)
+  return measured.length ? Math.round(measured.reduce((sum, v) => sum + v, 0) / measured.length) : null
+}
+
 interface GuestGameResult {
   pgn: string
   platform: string
@@ -146,7 +151,7 @@ export interface GuestSessionResult {
     calibration_level_used: number
     claude_narrative: string
     verdict: string
-    overall_accuracy: number
+    overall_accuracy: number | null
     game_ids: string[]
   }
 }
@@ -222,7 +227,7 @@ async function processGuestJob(job: AnalysisJob): Promise<void> {
   )
   for (const { item, result } of analysed) {
     allRecords.push(...result.root_cause_records)
-    guestGameResults.push({ ...item.raw, analysis_data: result })
+    guestGameResults.push({ ...item.raw, analysis_data: withoutBestMoves(result) })
     orderedTempIds.push(item.tempId)
   }
 
@@ -239,15 +244,7 @@ async function processGuestJob(job: AnalysisJob): Promise<void> {
     null
   )
 
-  const overallAccuracy =
-    guestGameResults.length > 0
-      ? Math.round(
-          guestGameResults.reduce(
-            (sum, g) => sum + (g.analysis_data.analysis.overall_accuracy ?? 0),
-            0
-          ) / guestGameResults.length
-        )
-      : 0
+  const overallAccuracy = batchAccuracy(guestGameResults.map(g => g.analysis_data.analysis.overall_accuracy))
 
   const guestResult: GuestSessionResult = {
     sessionToken,
@@ -314,7 +311,7 @@ async function processAuthJob(job: AnalysisJob): Promise<void> {
   await updateJobStatus(job.jobId, 'processing', 1, 15, `Found ${games.length} games`)
 
   const allRecords: RootCauseRecord[] = []
-  const gameAccuracies: number[] = []
+  const gameAccuracies: (number | null)[] = []
   const analyzedGameIds: string[] = []
 
   const { analysed, failures } = await analyseEach(
@@ -338,10 +335,7 @@ async function processAuthJob(job: AnalysisJob): Promise<void> {
 
   await updateJobStatus(job.jobId, 'processing', 4, 90, 'Generating report...')
 
-  const overallAccuracy =
-    gameAccuracies.length > 0
-      ? Math.round(gameAccuracies.reduce((sum, a) => sum + a, 0) / gameAccuracies.length)
-      : null
+  const overallAccuracy = batchAccuracy(gameAccuracies)
 
   const prevBatch = await previousBatch(userId, job.accountId ?? null)
 

@@ -1,5 +1,7 @@
 export const FLAGS = {
   progressPage: false,
+  chapters: false,
+  courseProgress: false,
   reviewMoveWhy: false,
   reviewTryFirst: false,
   reviewTheirReply: false,
@@ -15,6 +17,7 @@ export const FLAGS = {
   autoImport: true,
   playerLookup: true,
   sharePositions: false,
+  reportV2: false,
 } as const
 
 export function reasonGateEnabled(
@@ -85,4 +88,16 @@ export function reviewRelatedGamesEnabled(env: Record<string, string | undefined
 
 export function reviewRecorderEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env.REVIEW_RECORDER === 'on' || FLAGS.reviewRecorder
+}
+
+export function chaptersEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CHAPTERS === 'on' || FLAGS.chapters
+}
+
+export function courseProgressEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return chaptersEnabled(env) && (env.COURSE_PROGRESS === 'on' || FLAGS.courseProgress)
+}
+
+export function reportV2Enabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.REPORT_V2 === 'on' || FLAGS.reportV2
 }

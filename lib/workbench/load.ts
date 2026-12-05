@@ -6,6 +6,8 @@ import { parseCachedRecount, readRecount, recountFingerprint, recountStore, save
 import { trajectoriesWithHistory } from '@/lib/workbench/trajectory'
 import { accountScope, type AccountScope } from '@/lib/accounts/active'
 import { batchReportsForAccount } from '@/lib/accounts/batches'
+import { accuracyForReport } from '@/lib/games/accuracy'
+import { readGameAccuracies, verifiedDelta } from '@/lib/games/read-accuracy'
 import { earlierReports, headlineReport, trendReports, type ReportRow } from '@/lib/workbench/report-choice'
 
 export interface WorkbenchReport {
@@ -33,6 +35,7 @@ export async function loadWorkbenchReport(
   let latestBatch: BatchReport | null = null
   let trajectories: Record<string, Trajectory> = {}
   let allBatches: Array<{ overall_accuracy: number | null; generated_at: string }> = []
+  let history: (ReportRow & { game_ids: string[] | null })[] = []
   let earlier: ReportRow[] = []
   let results: Record<string, 'win' | 'loss' | 'draw' | null> | undefined
   let recounted: BatchPatternGroup[] | undefined
@@ -60,7 +63,7 @@ export async function loadWorkbenchReport(
     loadFailed = !!own.error || !!batchResult.error
     latestBatch = (batchResult.data ?? null) as BatchReport | null
     earlier = earlierReports(own.data, lead?.id ?? null)
-    allBatches = trendReports(own.data).map(({ overall_accuracy, generated_at }) => ({ overall_accuracy, generated_at }))
+    history = own.data
     if (scope.accounts.length <= 1) {
       const patternsResult = await supabase.from('user_patterns').select('pattern_type, trajectory, batch_history').eq('user_id', userId)
       trajectories = trajectoriesWithHistory(
@@ -71,13 +74,13 @@ export async function loadWorkbenchReport(
     const [reportsResult, patternsResult] = await Promise.all([
       supabase
         .from('batch_reports')
-        .select('id, generated_at, overall_accuracy, game_count')
+        .select('id, generated_at, overall_accuracy, game_count, game_ids')
         .eq('user_id', userId)
         .order('generated_at', { ascending: false }),
 
       supabase.from('user_patterns').select('pattern_type, trajectory, batch_history').eq('user_id', userId),
     ])
-    const rows = (reportsResult.data ?? []) as ReportRow[]
+    const rows = (reportsResult.data ?? []) as typeof history
     const lead = headlineReport(rows)
     const batchResult = lead
       ? await supabase.from('batch_reports').select('*').eq('id', lead.id).maybeSingle()
@@ -89,7 +92,20 @@ export async function loadWorkbenchReport(
     trajectories = trajectoriesWithHistory(
       (patternsResult.data ?? []) as Pick<UserPattern, 'pattern_type' | 'trajectory' | 'batch_history'>[]
     )
-    allBatches = trendReports(rows).map(({ overall_accuracy, generated_at }) => ({ overall_accuracy, generated_at }))
+    history = rows
+  }
+
+  const trend = trendReports(history)
+  const leadIndex = history.findIndex(r => r.id === latestBatch?.id)
+  const previous = latestBatch?.accuracy_delta != null && leadIndex >= 0 ? history[leadIndex + 1] : undefined
+  const scoreIds = [...trend.flatMap(r => r.game_ids ?? []), ...(latestBatch?.game_ids ?? []), ...(previous?.game_ids ?? [])]
+  const scores = await readGameAccuracies(supabase, scoreIds)
+  allBatches = trend.map(r => ({ generated_at: r.generated_at, overall_accuracy: accuracyForReport(r, scores) }))
+  if (latestBatch) {
+    const accuracy = accuracyForReport(latestBatch, scores)
+    const delta = previous ? verifiedDelta(accuracy, accuracyForReport(previous, scores),
+      latestBatch.overall_accuracy, previous.overall_accuracy, latestBatch.accuracy_delta) : null
+    latestBatch = { ...latestBatch, overall_accuracy: accuracy, accuracy_delta: delta }
   }
 
   const ids = latestBatch?.game_ids ?? []
@@ -120,7 +136,7 @@ export async function loadWorkbenchReport(
       chainGames = cached.chainGames
       suddenGameIds = cached.outOfNowhere
     } else {
-      const diagnosis = await loadBatchDiagnosis(supabase, latestBatch.pattern_groups ?? [], ids, diagnosisGames, analyses)
+      const diagnosis = await loadBatchDiagnosis(supabase, userId, latestBatch.pattern_groups ?? [], ids, diagnosisGames, analyses)
       recounted = diagnosis.groups
       outOfNowhere = diagnosis.outOfNowhere?.length ?? null
       chainGames = diagnosis.chainGames

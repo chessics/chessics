@@ -8,25 +8,25 @@ import BatchControls from '@/components/workbench/BatchControls'
 import Diagnosis from '@/components/diagnosis/Diagnosis'
 import SittingLine from '@/components/diagnosis/SittingLine'
 import TurningMoveTimes from '@/components/report/TurningMoveTimes'
+import { batchAccuracy } from '@/lib/games/accuracy'
 import { guestGameRows, turningMoveTimes } from '@/lib/report/game-moments'
 import GuestGameMoment from '@/components/report/GuestGameMoment'
 import { PROSE_MEASURE, REPORT_COLUMN } from '@/components/report/column'
-import { buildFindings } from '@/lib/diagnosis/finding'
 import { headlineGameIds, withoutStripResults } from '@/lib/report/game-strip'
-import { guestFatigue, guestInstances, guestSuddenBlunders } from '@/lib/diagnosis/guest'
-import { suddenBlunderFinding, withSuddenFinding } from '@/lib/diagnosis/out-of-nowhere'
+import { canonicalGuestResult, guestFatigue, guestInstances, guestLeadMoves, guestSuddenBlunders } from '@/lib/diagnosis/guest'
+import { reportChainFindings, reportFindings } from '@/lib/report/spine'
 import { ANALYZE_MORE_ID, MORE_GAMES_HINT } from '@/lib/diagnosis/verdict'
 import { checkBatchProse } from '@/lib/prose/check'
 import { chainGameIds, recountGroups } from '@/lib/diagnosis/recount'
 import { mergeEvidence, type StandAloneByTag } from '@/lib/diagnosis/instance'
-import type { GuestSessionResult } from '@/types/guest'
+import type { GuestReportResult } from '@/types/guest'
 import { reportLoadState, type ReportLoadState } from '@/lib/report/load-state'
 import { countNoun } from '@/lib/count-noun'
 import { GUEST_SESSION_KEY, transferableGuestToken, type GuestTransferSession } from '@/lib/auth/transfer'
 
 export default function GuestReportPage() {
   const router = useRouter()
-  const [result, setResult] = useState<GuestSessionResult | null>(null)
+  const [result, setResult] = useState<GuestReportResult | null>(null)
   const [sessionMeta, setSessionMeta] = useState<{ username: string; platform: 'chess.com' | 'lichess' } | null>(null)
   const [state, setState] = useState<'loading' | ReportLoadState>('loading')
   const [canSaveReport, setCanSaveReport] = useState(false)
@@ -57,11 +57,14 @@ export default function GuestReportPage() {
           setState(next)
           return
         }
-        setResult((await res.json()) as GuestSessionResult)
+        setResult(canonicalGuestResult((await res.json()) as GuestReportResult))
         setState('ready')
       })
       .catch(() => setState(reportLoadState(null)))
   }, [router])
+
+  const sudden = useMemo(() => (result ? guestSuddenBlunders(result) : []), [result])
+  const v2SuddenLead = result?.reportV2 === true && sudden.length > 0
 
   const { groups, findings, chainGames, chainIds } = useMemo(() => {
     if (!result) return { groups: [], findings: [], chainGames: 0, chainIds: [] as string[] }
@@ -73,11 +76,11 @@ export default function GuestReportPage() {
     const chains = chainGameIds(stored, instances, standAlone, notOnBoard)
     return {
       groups: recounted,
-      findings: buildFindings(recounted, instances, result.batch_report.game_count),
+      findings: reportChainFindings(recounted, instances, result.batch_report.game_count, v2SuddenLead),
       chainGames: chains.size,
       chainIds: Array.from(chains),
     }
-  }, [result])
+  }, [result, v2SuddenLead])
   const fatigue = useMemo(() => (result ? guestFatigue(result) : null), [result])
   const rows = useMemo(() => result ? guestGameRows(result.games, result.batch_report.game_ids ?? []) : [], [result])
   const times = useMemo(() => turningMoveTimes(rows), [rows])
@@ -106,8 +109,8 @@ export default function GuestReportPage() {
     )
   }
 
+  const accuracy = batchAccuracy(result.batch_report.overall_accuracy, rows)
   const gameIds = result.batch_report.game_ids ?? []
-  const sudden = guestSuddenBlunders(result)
   const prose = checkBatchProse({
     storedVerdict: result.batch_report.verdict,
     narrative: result.batch_report.claude_narrative,
@@ -118,6 +121,7 @@ export default function GuestReportPage() {
     results: new Map(result.games.map((g) => [g.analysis_data.gameId, g.result])),
     outOfNowhere: sudden.length,
     chainGames,
+    suddenFirst: result.reportV2 === true,
   })
   const verdict = prose.verdict
   const affected = headlineGameIds({
@@ -127,11 +131,17 @@ export default function GuestReportPage() {
     chainGameIds: chainIds,
   })
   const shownFindings = withoutStripResults(
-    withSuddenFinding(findings, suddenBlunderFinding(sudden, result.batch_report.game_count), !!verdict?.suddenLeads),
+    reportFindings({
+      verdict,
+      findings,
+      sudden,
+      gameCount: result.batch_report.game_count,
+      v2: result.reportV2 === true ? { moves: guestLeadMoves(result), chapterLinks: result.reportV2ChapterLinks === true } : null,
+    }),
     affected
   )
   const byGameId = new Map(result.games.map((g) => [g.analysis_data.gameId, g]))
-  const stripGames = gameIds.flatMap((id) => {
+  const stripGames = Array.from(new Set(gameIds)).flatMap((id) => {
     const g = byGameId.get(id)
     return g ? [{ id, result: g.result, opponent: g.opponent_username, playedAt: g.played_at ?? null }] : []
   })
@@ -144,7 +154,7 @@ export default function GuestReportPage() {
             chess<span style={{ color: 'var(--brass)' }}>ics</span>
           </a>
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-            {countNoun(result.batch_report.game_count, 'game')} analyzed
+            {countNoun(rows.filter(r => r.evaluated).length, 'game')} analyzed
           </p>
         </div>
 
@@ -163,6 +173,7 @@ export default function GuestReportPage() {
           <GameStrip
             reportId={`guest:${result.sessionToken}`}
             verdict={verdict?.text ?? null}
+            fixedHeadlineCount={v2SuddenLead}
             games={stripGames}
             headlineIds={Array.from(affected)}
             reviewLinks={false}
@@ -199,7 +210,7 @@ export default function GuestReportPage() {
             <div>
               <p className="text-xs" style={{ color: 'var(--text-dim)' }}>Accuracy</p>
               <p className="text-lg font-mono" style={{ color: 'var(--text)' }}>
-                {result.batch_report.overall_accuracy}%
+                {accuracy === null ? '—' : `${accuracy}%`}
               </p>
             </div>
           </div>
@@ -209,7 +220,7 @@ export default function GuestReportPage() {
           <hr className="hairline" />
           <h2 id="games-in-batch" className="text-base font-medium py-3" style={{ color: 'var(--text)', scrollMarginTop: 24 }}>Games in this batch</h2>
           <TurningMoveTimes times={times} />
-          {rows.map(({ game, preview }) => {
+          {rows.map(({ game, preview, evaluated, overall_accuracy }) => {
             const id = game.analysis_data.gameId
             const isAffected = affected.has(id)
             return (
@@ -230,7 +241,7 @@ export default function GuestReportPage() {
                       {game.result}
                     </span>
                     <span className="text-xs font-mono text-right" style={{ width: 44, color: 'var(--text-muted)' }}>
-                      {game.analysis_data.analysis.overall_accuracy}%
+                      {overall_accuracy === null ? (evaluated ? '—' : 'Not analyzed') : `${overall_accuracy}%`}
                     </span>
                   </div>
                   <GuestGameMoment game={game} preview={preview} />

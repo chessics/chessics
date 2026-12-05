@@ -11,7 +11,6 @@ export interface LockedIn {
   position_id: string
   fen: string
   side_to_move: 'white' | 'black'
-  best_move: string
   move: string
   returns_at: string | null
   retired: boolean
@@ -89,13 +88,12 @@ export function sessionSummary(
     ) {
       earliestReturn = next.returns_at
     }
-    if (i.correct !== true) continue
+    if (i.correct !== true || !i.chosen_move) continue
     locked_in.push({
       position_id: row.id,
       fen: row.fen,
       side_to_move: row.side_to_move === 'black' ? 'black' : 'white',
-      best_move: row.best_move,
-      move: i.chosen_move ?? row.best_move,
+      move: i.chosen_move,
       ...next,
     })
   }

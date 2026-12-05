@@ -1,3 +1,4 @@
+import { ownedPositions } from '@/lib/training/positions-db'
 import { isShareable } from './payload'
 import { newShareSlug } from './slug'
 
@@ -48,16 +49,17 @@ export async function createShare(
   if (before.kind === 'error') return { kind: 'error', step: 'lookup share' }
   if (before.kind !== 'none') return before
 
-  const positionQuery = db.from('training_positions').select('id, eval_cp, best_move') as Chain
+  const positionQuery = ownedPositions<{ id: string; eval_cp: number | null; best_move: string | null }>(userId, 'id, eval_cp, best_move')
   const { data: position, error: positionError } = await positionQuery.eq('id', positionId).maybeSingle()
   if (positionError) return { kind: 'error', step: 'lookup position' }
   if (!position) return { kind: 'not_found' }
-  if (!isShareable(position as { eval_cp: number | null; best_move: string | null })) return { kind: 'not_shareable' }
 
   const answeredQuery = db.from('interactions').select('id') as Chain
   const { data: answered, error: answeredError } = await answeredQuery.eq('user_id', userId).eq('position_id', positionId).limit(1)
   if (answeredError) return { kind: 'error', step: 'lookup interaction' }
   if (!answered || answered.length === 0) return { kind: 'answer_first' }
+
+  if (!isShareable(position)) return { kind: 'not_shareable' }
 
   for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt++) {
     const slug = makeSlug()

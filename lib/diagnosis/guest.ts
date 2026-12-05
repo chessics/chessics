@@ -1,12 +1,42 @@
 import type { GuestSessionResult } from '@/types/guest'
+import type { CourseMove } from '../course/course'
 import type { InstanceFacts } from './finding'
+import { evalCp } from '../eval-cp'
 import { boardRejects, makeInstance, noteStandAlone, notARealChain, type MoveFacts, type StandAloneByTag } from './instance'
 import { suddenBlunderInstances } from './out-of-nowhere'
 import { hasEngineEvals, sittingReport, type BlunderMove, type HistoryGame, type ScopeGame, type SittingReport } from './sittings'
 
+const gameMoves = (g: GuestSessionResult['games'][number]) =>
+  Array.isArray(g.analysis_data?.moves)
+    ? g.analysis_data.moves.map((m) => ({ ...m, eval_before: evalCp(m.eval_before), eval_after: evalCp(m.eval_after) }))
+    : []
+
+export function canonicalGuestResult<T extends GuestSessionResult>(result: T): T {
+  const stored = Array.isArray(result.games) ? result.games : []
+  const byId = new Map<string, GuestSessionResult['games'][number]>()
+  for (const g of stored) {
+    const id = g?.analysis_data?.gameId
+    if (typeof id === 'string' && !byId.has(id)) byId.set(id, g)
+  }
+  const order = Array.isArray(result.batch_report?.game_ids) ? result.batch_report.game_ids : []
+  const ids = Array.from(new Set([...order.filter((id) => byId.has(id)), ...Array.from(byId.keys())]))
+  const games = ids.map((id) => byId.get(id)!)
+  const storedCount = result.batch_report?.game_count
+  return {
+    ...result,
+    games,
+    pattern_groups: Array.isArray(result.pattern_groups) ? result.pattern_groups : [],
+    batch_report: {
+      ...result.batch_report,
+      game_ids: ids,
+      game_count: games.length > 0 && storedCount !== games.length ? games.length : storedCount,
+    },
+  }
+}
+
 export function guestInstances(result: GuestSessionResult, standAlone?: StandAloneByTag, notOnBoard?: StandAloneByTag): Map<string, InstanceFacts[]> {
   const out = new Map<string, InstanceFacts[]>()
-  const groupGames = new Map(result.pattern_groups.map((g) => [g.tag, new Set(g.gameIds)]))
+  const groupGames = new Map((Array.isArray(result.pattern_groups) ? result.pattern_groups : []).map((g) => [g.tag, new Set(g.gameIds)]))
   for (const game of result.games) {
     const data = game.analysis_data
     const gameId = data.gameId
@@ -15,7 +45,7 @@ export function guestInstances(result: GuestSessionResult, standAlone?: StandAlo
       const prev = byRoot.get(r.rootPly)
       if (!prev || r.blunderPly < prev.terminal) byRoot.set(r.rootPly, { tag: r.patternTag, terminal: r.blunderPly })
     }
-    const movesByPly = new Map<number, MoveFacts>(data.moves.map((m) => [m.ply_number, m]))
+    const movesByPly = new Map<number, MoveFacts>(gameMoves(game).map((m) => [m.ply_number, m]))
     const facts = {
       id: gameId,
       played_at: game.played_at,
@@ -45,17 +75,20 @@ export function guestFatigue(result: GuestSessionResult): SittingReport | null {
     playedAt: g.played_at,
     timeControl: g.time_control,
   }))
-  const scope: ScopeGame[] = result.games.map((g) => ({
-    id: g.analysis_data.gameId,
-    playedAt: g.played_at,
-    opponent: g.opponent_username,
-    result: g.result,
-    userColor: g.user_color,
-    analysed: g.analysis_data.moves.length > 0,
-    evaluated: hasEngineEvals(g.analysis_data.moves),
-  }))
+  const scope: ScopeGame[] = result.games.map((g) => {
+    const moves = gameMoves(g)
+    return {
+      id: g.analysis_data.gameId,
+      playedAt: g.played_at,
+      opponent: g.opponent_username,
+      result: g.result,
+      userColor: g.user_color,
+      analysed: moves.length > 0,
+      evaluated: hasEngineEvals(moves),
+    }
+  })
   const blunders: BlunderMove[] = result.games.flatMap((g) =>
-    g.analysis_data.moves
+    gameMoves(g)
       .filter((m) => m.classification === 'blunder')
       .map((m) => ({ gameId: g.analysis_data.gameId, ply: m.ply_number, evalBefore: m.eval_before, evalAfter: m.eval_after }))
   )
@@ -71,7 +104,7 @@ export function guestSuddenBlunders(result: GuestSessionResult): InstanceFacts[]
     user_color: g.user_color,
   }))
   const blunders = result.games.flatMap((g) =>
-    g.analysis_data.moves
+    gameMoves(g)
       .filter((m) => m.classification === 'blunder')
       .map((m) => ({
         gameId: g.analysis_data.gameId,
@@ -83,6 +116,20 @@ export function guestSuddenBlunders(result: GuestSessionResult): InstanceFacts[]
       }))
   )
   return suddenBlunderInstances(games, blunders)
+}
+
+export function guestLeadMoves(result: GuestSessionResult): CourseMove[] {
+  return result.games.flatMap((g) =>
+    gameMoves(g).map((m) => ({
+      game_id: g.analysis_data.gameId,
+      ply_number: m.ply_number,
+      san: m.san,
+      fen_before: m.fen_before,
+      fen_after: m.fen_after,
+      eval_before: m.eval_before,
+      eval_after: m.eval_after,
+    }))
+  )
 }
 
 export function guestOutOfNowhere(result: GuestSessionResult): number {

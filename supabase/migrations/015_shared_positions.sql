@@ -24,8 +24,7 @@ CREATE POLICY "Owners can share own answered positions" ON public.shared_positio
     AND revoked_at IS NULL
     AND EXISTS (
       SELECT 1 FROM public.training_positions tp
-      JOIN public.games g ON g.id = tp.game_id
-      WHERE tp.id = shared_positions.position_id AND g.user_id = auth.uid()
+      WHERE tp.id = shared_positions.position_id
     )
     AND EXISTS (
       SELECT 1 FROM public.interactions i

@@ -78,7 +78,7 @@ export function walkStops({ moment, moves, userColor, result, pgn, slide }: Walk
     stops.push({ ply: slide.blunder.ply, role: 'end', sentenceKey: 'slide' })
   } else {
     const end = Math.max(...moves.map(m => m.ply_number))
-    if (end > last && gameEndSentence(result, pgn)) stops.push({ ply: end, role: 'end', sentenceKey: 'game_end' })
+    if (end >= last && gameEndSentence(result, pgn)) stops.push({ ply: end, role: 'end', sentenceKey: 'game_end' })
   }
   return stops.length >= MIN_STOPS ? stops : []
 }

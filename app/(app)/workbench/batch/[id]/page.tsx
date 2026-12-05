@@ -1,6 +1,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { accuracyForReport, withAccuracy, type GameWithEmbeddedAnalysis } from '@/lib/games/accuracy'
+import { gamesWithAccuracy, previousReport, readGameAccuracies, verifiedDelta } from '@/lib/games/read-accuracy'
+import { one } from '@/lib/supabase/embed'
+import { MAX_IDS_PER_REQUEST } from '@/lib/supabase/row-cap'
 import { createClient } from '@/lib/supabase/server'
 import GameStrip from '@/components/report/GameStrip'
 import BatchControls from '@/components/workbench/BatchControls'
@@ -9,15 +13,16 @@ import SittingLine from '@/components/diagnosis/SittingLine'
 import { PROSE_MEASURE, REPORT_COLUMN } from '@/components/report/column'
 import { headlineGameIds, withoutStripResults } from '@/lib/report/game-strip'
 import { loadBatchDiagnosis } from '@/lib/diagnosis/load'
-import { suddenBlunderFinding, withSuddenFinding } from '@/lib/diagnosis/out-of-nowhere'
-import { buildFindings } from '@/lib/diagnosis/finding'
+import { reportChainFindings, reportFindings } from '@/lib/report/spine'
+import { loadLeadMoves } from '@/lib/report/lead-moves'
+import { chaptersEnabled, reportV2Enabled } from '@/lib/flags'
 import { userNameFromGames } from '@/lib/sync/user-from-games'
 import { ANALYZE_MORE_ID, MORE_GAMES_HINT } from '@/lib/diagnosis/verdict'
 import { checkBatchProse } from '@/lib/prose/check'
 import { countNoun } from '@/lib/count-noun'
 import { openFinding } from '@/lib/workbench/finding-link'
 import { loadAccountSittings } from '@/lib/diagnosis/sittings-load'
-import type { BatchPatternGroup, BatchReport, Game, GameAnalysis, Profile } from '@/lib/supabase/types'
+import type { BatchPatternGroup, BatchReport, Profile } from '@/lib/supabase/types'
 
 export const metadata: Metadata = { title: 'Batch report' }
 
@@ -38,11 +43,11 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
   const supabase = await createClient()
 
   const {
-    data: { session },
-  } = await supabase.auth.getSession()
+    data: { user },
+  } = await supabase.auth.getUser()
 
-  if (!session) notFound()
-  const userId = session.user.id
+  if (!user) notFound()
+  const userId = user.id
 
   const [batchResult, profileResult] = await Promise.all([
     supabase
@@ -61,25 +66,33 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
 
   const storedGroups = (batch.pattern_groups ?? []) as BatchPatternGroup[]
 
-  const gameIds = batch.game_ids ?? []
-  const [gamesResult, analysesResult] = await Promise.all([
-    gameIds.length > 0
-      ? supabase.from('games').select('*').in('id', gameIds)
-      : Promise.resolve({ data: [] }),
-    gameIds.length > 0
-      ? supabase.from('game_analyses').select('*').in('game_id', gameIds)
-      : Promise.resolve({ data: [] }),
-  ])
-  const gamesById = new Map((gamesResult.data as Game[] | null ?? []).map((g) => [g.id, g]))
-  const analysesByGame = new Map(
-    ((analysesResult.data as GameAnalysis[] | null) ?? []).map((a) => [a.game_id, a])
-  )
-  const orderedGames = gameIds
-    .map((id) => gamesById.get(id))
-    .filter((g): g is Game => !!g)
+  const gameIds = Array.from(new Set(batch.game_ids ?? []))
+  const gameRows: (GameWithEmbeddedAnalysis & { account_id?: string | null })[] = []
+  for (let i = 0; i < gameIds.length; i += MAX_IDS_PER_REQUEST) {
+    const { data } = await gamesWithAccuracy(supabase, true).in('id', gameIds.slice(i, i + MAX_IDS_PER_REQUEST))
+      .returns<GameWithEmbeddedAnalysis[]>()
+    gameRows.push(...(data ?? []))
+  }
+  const gamesById = new Map(gameRows.map(row => [row.id, withAccuracy(row)]))
+  const orderedGames = gameIds.flatMap(id => gamesById.get(id) ?? [])
+  const accuracy = accuracyForReport(batch, gamesById)
+  let delta: number | null = null
+  if (accuracy !== null && batch.accuracy_delta !== null) {
+    const previous = await previousReport(supabase, userId, gamesById.get(gameIds[0])?.account_id ?? null, batch.generated_at)
+    if (previous) {
+      const priorScores = await readGameAccuracies(supabase, previous.game_ids ?? [])
+      delta = verifiedDelta(accuracy, accuracyForReport(previous, priorScores),
+        batch.overall_accuracy, previous.overall_accuracy, batch.accuracy_delta)
+    }
+  }
+  const analyses = gameRows.flatMap(row => {
+    const analysis = one(row.game_analyses)
+    return analysis?.id ? [{ id: analysis.id, game_id: row.id }] : []
+  })
 
   const { groups, instances, outOfNowhere, chainGames, chainGameIds, suddenBlunders } = await loadBatchDiagnosis(
     supabase,
+    userId,
     storedGroups,
     gameIds,
     orderedGames.flatMap((g) =>
@@ -87,7 +100,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
         ? [{ id: g.id, played_at: g.played_at, opponent_username: g.opponent_username, result: g.result, user_color: g.user_color }]
         : []
     ),
-    ((analysesResult.data as GameAnalysis[] | null) ?? []).map((a) => ({ id: a.id, game_id: a.game_id }))
+    analyses
   )
   const fatigue = await fatigueRead
 
@@ -105,6 +118,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
       : (fromGames?.platform ?? null)
   const platformUsername = profile?.chess_com_username ?? profile?.lichess_username ?? fromGames?.username ?? null
 
+  const v2 = reportV2Enabled()
   const storedVerdict = storedGroups.find((g) => g.recurring)?.insight ?? batch.claude_narrative?.split(/(?<=[.!?])\s+/)[0] ?? null
   const prose = checkBatchProse({
     storedVerdict,
@@ -116,10 +130,12 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
     results: new Map(orderedGames.map((g) => [g.id, g.result])),
     outOfNowhere: outOfNowhere?.length ?? null,
     chainGames,
+    suddenFirst: v2,
   })
   const verdict = prose.verdict
+  const v2SuddenLead = v2 && !!verdict?.suddenLeads
 
-  const sudden = suddenBlunderFinding(suddenBlunders, batch.game_count)
+  const leadMoves = v2 && verdict?.suddenLeads ? await loadLeadMoves(supabase, suddenBlunders) : null
   const affected = headlineGameIds({
     suddenLeads: !!verdict?.suddenLeads,
     suddenGameIds: suddenBlunders.map((i) => i.gameId),
@@ -127,7 +143,13 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
     chainGameIds,
   })
   const findings = withoutStripResults(
-    withSuddenFinding(buildFindings(groups, instances, batch.game_count), sudden, !!verdict?.suddenLeads),
+    reportFindings({
+      verdict,
+      findings: reportChainFindings(groups, instances, batch.game_count, v2SuddenLead),
+      sudden: suddenBlunders,
+      gameCount: batch.game_count,
+      v2: v2 ? { moves: leadMoves, chapterLinks: chaptersEnabled() } : null,
+    }),
     affected
   )
   const stripGames = orderedGames.map((g) => ({ id: g.id, result: g.result, opponent: g.opponent_username, playedAt: g.played_at }))
@@ -151,6 +173,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
         <GameStrip
           reportId={batch.id}
           verdict={verdict?.text ?? null}
+          fixedHeadlineCount={v2SuddenLead}
           games={stripGames}
           headlineIds={Array.from(affected)}
           reviewLinks
@@ -189,7 +212,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
           <div>
             <p className="text-xs" style={{ color: 'var(--text-dim)' }}>Accuracy</p>
             <p className="text-lg font-mono" style={{ color: 'var(--text)' }}>
-              {batch.overall_accuracy !== null ? `${batch.overall_accuracy}%` : '—'}
+              {accuracy !== null ? `${accuracy}%` : '—'}
             </p>
           </div>
           <div>
@@ -198,16 +221,16 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
               className="text-lg font-mono"
               style={{
                 color:
-                  batch.accuracy_delta === null
+                  delta === null
                     ? 'var(--text-dim)'
-                    : batch.accuracy_delta >= 0
+                    : delta >= 0
                       ? 'var(--good)'
                       : 'var(--oxblood)',
               }}
             >
-              {batch.accuracy_delta === null
+              {delta === null
                 ? '—'
-                : `${batch.accuracy_delta >= 0 ? '+' : ''}${batch.accuracy_delta}%`}
+                : `${delta >= 0 ? '+' : ''}${delta}%`}
             </p>
           </div>
         </div>
@@ -219,7 +242,6 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
           Games in this batch
         </h2>
         {orderedGames.map((game) => {
-          const analysis = analysesByGame.get(game.id)
           const isAffected = affected.has(game.id)
           return (
             <Link
@@ -259,9 +281,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
                 className="text-xs font-mono text-right"
                 style={{ width: 44, color: 'var(--text-muted)' }}
               >
-                {analysis?.overall_accuracy !== null && analysis?.overall_accuracy !== undefined
-                  ? `${analysis.overall_accuracy}%`
-                  : '—'}
+                {game.overall_accuracy !== null ? `${game.overall_accuracy}%` : game.evaluated ? '—' : 'Not analyzed'}
               </span>
             </Link>
           )

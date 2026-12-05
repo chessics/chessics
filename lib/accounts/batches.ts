@@ -5,6 +5,7 @@ import { NO_ACCOUNT } from './rules'
 export interface AccountBatch {
   id: string
   generated_at: string
+  game_ids: string[] | null
   overall_accuracy: number | null
   game_count: number | null
 }
@@ -21,7 +22,7 @@ export async function batchReportsForAccount(
     .eq('user_id', userId)
     .order('generated_at', { ascending: false })
   if (error) return { data: [], error }
-  const rows = (reports ?? []) as Array<AccountBatch & { game_ids: string[] | null }>
+  const rows = (reports ?? []) as AccountBatch[]
   const firsts = Array.from(new Set(rows.map((r) => r.game_ids?.[0]).filter((g): g is string => !!g)))
   const mine = new Set<string>()
   for (let i = 0; i < firsts.length; i += MAX_IDS_PER_REQUEST) {
@@ -35,8 +36,7 @@ export async function batchReportsForAccount(
   }
   return {
     data: rows
-      .filter((r) => r.game_ids?.[0] && mine.has(r.game_ids[0]))
-      .map(({ id, generated_at, overall_accuracy, game_count }) => ({ id, generated_at, overall_accuracy, game_count })),
+      .filter((r) => r.game_ids?.[0] && mine.has(r.game_ids[0])),
     error: null,
   }
 }

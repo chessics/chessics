@@ -21,6 +21,10 @@ export interface Verdict {
 
 const withAlso = (v: Verdict, also: string | null): Verdict => (also ? { ...v, also } : v)
 
+export interface VerdictOptions {
+  suddenFirst?: boolean
+}
+
 export function verdictFor(stored: string | null, recurring: boolean): Verdict | null {
   if (!recurring) return { text: NO_HABIT_VERDICT, needsMoreGames: true }
   if (!stored) return null
@@ -43,19 +47,20 @@ export function noHabitVerdict(
   recounted: readonly GroupFacts[],
   gameCount: number,
   outOfNowhere?: number | null,
-  chainCount?: number | null
+  chainCount?: number | null,
+  options: VerdictOptions = {}
 ): Verdict {
   const chainGames = chainCount ?? new Set(recounted.flatMap((g) => g.gameIds)).size
   const chain = earlierMistakeVerdict(recounted, gameCount, chainGames)
   const nowhere = outOfNowhere == null ? null : outOfNowhereSentence(outOfNowhere, gameCount)
-  if (nowhere && outOfNowhere! > chainGames) return withAlso({ text: nowhere, needsMoreGames: true, suddenLeads: true }, chain)
+  if (nowhere && (options.suddenFirst || outOfNowhere! > chainGames)) return withAlso({ text: nowhere, needsMoreGames: true, suddenLeads: true }, chain)
   return withAlso({ text: chain ?? NO_HABIT_VERDICT, needsMoreGames: true }, nowhere)
 }
 
-export function habitHeadline(head: GroupFacts, gameCount: number, outOfNowhere?: number | null): Verdict {
+export function habitHeadline(head: GroupFacts, gameCount: number, outOfNowhere?: number | null, options: VerdictOptions = {}): Verdict {
   const nowhere = outOfNowhere == null ? null : outOfNowhereSentence(outOfNowhere, gameCount)
   const habit = habitVerdict(head.tag, head.label, head.frequency, gameCount)
-  if (nowhere && outOfNowhere! > head.frequency) return { text: nowhere, needsMoreGames: false, also: habit, suddenLeads: true }
+  if (nowhere && (options.suddenFirst || outOfNowhere! > head.frequency)) return { text: nowhere, needsMoreGames: false, also: habit, suddenLeads: true }
   return withAlso({ text: habit, needsMoreGames: false }, nowhere)
 }
 
@@ -64,9 +69,10 @@ export function reportVerdict(
   recounted: readonly GroupFacts[],
   gameCount: number,
   outOfNowhere?: number | null,
-  chainCount?: number | null
+  chainCount?: number | null,
+  options: VerdictOptions = {}
 ): Verdict | null {
   const head = recounted.find((g) => g.recurring)
-  if (!head) return noHabitVerdict(recounted, gameCount, outOfNowhere, chainCount)
-  return habitHeadline(head, gameCount, outOfNowhere)
+  if (!head) return noHabitVerdict(recounted, gameCount, outOfNowhere, chainCount, options)
+  return habitHeadline(head, gameCount, outOfNowhere, options)
 }

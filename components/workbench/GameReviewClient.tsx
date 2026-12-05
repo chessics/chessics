@@ -13,6 +13,7 @@ import dynamic from 'next/dynamic'
 import { Chess } from 'chess.js'
 import type { BoardShape } from './ChessBoard'
 import { costlyMoment, keyMoment, keyMomentSentences, keyMomentTitle, type KeyMoment } from '@/lib/review/key-moment'
+import { hasEngineEvals } from '@/lib/diagnosis/sittings'
 import { missedChances } from '@/lib/review/missed-chances'
 import { mistakePlies, moveNote, stepMistake } from '@/lib/review/move-note'
 import { turningMoveWhy } from '@/lib/review/turning-move-why'
@@ -100,7 +101,7 @@ function getMoveSquares(
 
 function incidentStart(game: Game, moves: Move[], chains: ChainWithNodes[]): { ply: number; shape: BoardShape[] } | null {
   const clock = reviewClock(game.pgn, moves)
-  const moment = keyMoment({ result: game.result, userColor: game.user_color, chains, moves, spent: clock?.spent, pgn: game.pgn })
+  const moment = keyMoment({ recorder: true, result: game.result, userColor: game.user_color, chains, moves, spent: clock?.spent, pgn: game.pgn })
   const row = moment ? moves.find((m) => m.ply_number === moment.ply) : undefined
   if (!moment || !row) return null
   const sq = getMoveSquares(row.fen_before, row.san)
@@ -354,9 +355,9 @@ export interface GameReviewProps {
 
 export default function GameReviewClient({
   game,
-  moves,
-  analysis,
-  causalChains,
+  moves: storedMoves,
+  analysis: storedAnalysis,
+  causalChains: storedChains,
   showMoveWhy = false,
   relatedBoards = [],
   showSlideBoards = false,
@@ -368,6 +369,12 @@ export default function GameReviewClient({
   replyExercise = null,
   maiaSlot = null,
 }: GameReviewProps) {
+  const evaluated = useMemo(() => hasEngineEvals(storedMoves), [storedMoves])
+  const analysis = evaluated ? storedAnalysis : null
+  const causalChains = useMemo(() => evaluated ? storedChains : [], [evaluated, storedChains])
+  const moves = useMemo(() => evaluated ? storedMoves : storedMoves.map(m => ({
+    ...m, eval_before: null, eval_after: null, eval_delta: null, classification: null, is_key_moment: false,
+  })), [evaluated, storedMoves])
   const [start] = useState(() => (showRecorder && initialChainRootPly === null ? incidentStart(game, moves, causalChains) : null))
   const [currentPly, setCurrentPly] = useState(start ? Math.max(0, start.ply - 1) : 0)
   const [previewPly, setPreviewPly] = useState<number | null>(start ? start.ply : null)
@@ -545,6 +552,7 @@ export default function GameReviewClient({
 
   const { moment, slip, why } = useMemo(() => {
     const input = {
+      recorder: showRecorder,
       result: game.result,
       userColor: game.user_color,
       chains: causalChains,
@@ -559,7 +567,7 @@ export default function GameReviewClient({
         ? turningMoveWhy(moves, moment.ply, game.user_color) : null,
       slip: game.result === 'win' ? costlyMoment(input) : null,
     }
-  }, [game.result, game.user_color, game.pgn, causalChains, moves, clock, showMoveWhy])
+  }, [game.result, game.user_color, game.pgn, causalChains, moves, clock, showMoveWhy, showRecorder])
 
   const handleChainNodeClick = useCallback(
     (ply: number, chainId: string, brush: string) => {
@@ -822,7 +830,7 @@ export default function GameReviewClient({
             >
               Move through the game with the board controls above.
             </p>
-            <a
+            {!game.is_analyzed && <a
               href="/games"
               data-testid="analyze-from-games"
               style={{
@@ -836,7 +844,7 @@ export default function GameReviewClient({
               }}
             >
               Analyze it from your games
-            </a>
+            </a>}
           </div>
         )
   )
@@ -1013,7 +1021,7 @@ export default function GameReviewClient({
           )}
           <div className="review-board-block" hidden={exerciseOpen}>
             <div ref={boardRowRef} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', overflow: 'hidden', scrollMarginTop: 'var(--review-scroll-inset, 0px)' }}>
-              <EvalBar cp={currentEval} height={boardSize} flipped={isFlipped} words={currentWords} />
+              {evaluated && <EvalBar cp={currentEval} height={boardSize} flipped={isFlipped} words={currentWords} />}
               <div className="board-placeholder" style={{ width: boardSize, height: boardSize, flexShrink: 0 }}>
                 <ChessBoard
                   fen={currentFen}
@@ -1196,7 +1204,7 @@ export default function GameReviewClient({
           </a>
         )}
         <div ref={boardRowRef} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', overflow: 'hidden', scrollMarginTop: 'var(--review-scroll-inset, 0px)' }}>
-          <EvalBar cp={currentEval} height={boardSize} flipped={isFlipped} words={currentWords} />
+          {evaluated && <EvalBar cp={currentEval} height={boardSize} flipped={isFlipped} words={currentWords} />}
           <div className="board-placeholder" style={{ width: boardSize, height: boardSize, flexShrink: 0 }}>
             <ChessBoard
               fen={currentFen}

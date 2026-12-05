@@ -1,5 +1,7 @@
 import type { BoardHabit } from './board-habits'
 
+export type ProofHabit = BoardHabit | 'a mate you allowed'
+
 interface CountedGame {
   id: string
   played_at: string
@@ -7,7 +9,7 @@ interface CountedGame {
 }
 
 interface ProofInput {
-  habit: BoardHabit
+  habit: ProofHabit
   games: readonly CountedGame[]
   triggerGameId: string
   practiceFinishedAt: string
@@ -26,9 +28,10 @@ interface Proof {
 }
 
 const limit = 80
-const actions: Record<BoardHabit, string> = {
+const actions: Record<ProofHabit, string> = {
   'a piece you just moved': 'leave a piece you just moved where it can be taken',
-  'what their last move attacks': 'leave a piece where their last move attacked it and they can take it',
+  'what their last move attacks': 'leave a piece their last move put in danger where they can take it',
+  'a mate you allowed': 'allow a mate in one, or a check that forces mate',
 }
 
 function mostAllowed(expected: number): number {
@@ -100,7 +103,7 @@ export function proveIt({ habit, games, triggerGameId, practiceFinishedAt }: Pro
       const period = check.games === 1 ? 'game' : gamesText(check.games)
       const message = `Passed. ${count} in your first ${period} after practice. `
         + `You used to do it about ${timesText(Math.round(check.expected))} in ${check.games}. `
-        + 'A drop that big happens by luck less than 2 times in 100.'
+        + "Players who hadn't changed passed this test about 1 time in 7."
       return { status: 'passed', checks, message }
     }
     index++

@@ -127,6 +127,9 @@
   .rec-mark-blunder > span, .rec-mark-mistake > span, .rec-mark-missed_chance > span { width: 11px; height: 11px; }
   .rec-mark-opp > span { width: 7px; height: 7px; }
 }
+@media (pointer: coarse) {
+  .rec-replay, .rec-source summary { min-height: 44px; min-width: 44px; }
+}
 
 .rec[data-phase='pending'] .rec-cover { opacity: 1; transition: none; }
 .rec[data-phase='sweep'] .rec-cover { opacity: 1; }

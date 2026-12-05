@@ -91,6 +91,11 @@
     color: var(--text);
   }
 }
+@media (pointer: coarse) {
+  .captured-trays-door > summary {
+    min-height: 44px;
+  }
+}
 
 .captured-trays-receipt {
   margin: 2px 0 0;

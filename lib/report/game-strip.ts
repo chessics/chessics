@@ -46,19 +46,26 @@ const ROW_LABEL: Record<Exclude<StripRowKey, 'rest'>, string> = {
   unknown: 'result unknown',
 }
 
+export function uniqueStripGames<T extends { id: string }>(games: readonly T[]): T[] {
+  const seen = new Set<string>()
+  return games.filter((g) => (seen.has(g.id) ? false : (seen.add(g.id), true)))
+}
+
 export function stripRows(games: readonly StripGame[], headline: ReadonlySet<string>): StripRow[] {
+  const unique = uniqueStripGames(games)
   const rows: StripRow[] = (['loss', 'draw', 'win', 'unknown'] as const).map((key) => ({
     key,
     label: ROW_LABEL[key],
-    gameIds: games.filter((g) => headline.has(g.id) && (g.result ?? 'unknown') === key).map((g) => g.id),
+    gameIds: unique.filter((g) => headline.has(g.id) && (g.result ?? 'unknown') === key).map((g) => g.id),
   }))
-  const rest = games.filter((g) => !headline.has(g.id)).map((g) => g.id)
+  const rest = unique.filter((g) => !headline.has(g.id)).map((g) => g.id)
   const shown = rows.filter((r) => r.gameIds.length > 0)
   if (rest.length > 0) shown.push({ key: 'rest', label: shown.length > 0 ? 'other games' : 'games', gameIds: rest })
   return shown
 }
 
-export function headlineCount(text: string, marked: number): { before: string; count: number; after: string } | null {
+export function headlineCount(text: string, marked: number, fixedCount = false): { before: string; count: number; after: string } | null {
+  if (fixedCount) return null
   const m = /^(In )(\d+)( of your .+)$/.exec(text)
   if (!m || Number(m[2]) !== marked) return null
   return { before: m[1]!, count: marked, after: m[3]! }

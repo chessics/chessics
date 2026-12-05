@@ -1,0 +1,61 @@
+import type { Metadata } from 'next'
+import { notFound, redirect } from 'next/navigation'
+import ChapterStudy from '@/components/course/ChapterStudy'
+import { accountScope, scopeAccountId } from '@/lib/accounts/active'
+import { readCourse } from '@/lib/course/load'
+import { chapterBySlug } from '@/lib/course/course'
+import { chapterPageProps } from '@/lib/course/pages'
+import { chaptersEnabled, courseProgressEnabled, reportV2Enabled } from '@/lib/flags'
+import { progressAccount, readFinishedAt } from '@/lib/course/progress'
+import { createClient } from '@/lib/supabase/server'
+import { sealTry, tryRefKey } from '@/lib/course/try-ref'
+
+export const dynamic = 'force-dynamic'
+
+export function generateMetadata({ params }: { params: { chapter: string } }): Metadata {
+  return { title: chapterBySlug(params.chapter)?.title ?? 'Course' }
+}
+
+export default async function ChapterPage({ params }: { params: { chapter: string } }) {
+  if (!chaptersEnabled() || !chapterBySlug(params.chapter)) notFound()
+  const supabase = await createClient()
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+  if (!session) redirect('/course')
+  const scope = await accountScope(supabase, session.user.id).catch(() => null)
+  const rows = scope ? await readCourse({ supabase, userId: session.user.id, accountId: scopeAccountId(scope) }) : null
+  if (!rows) {
+    return (
+      <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+        This chapter didn&apos;t load. Refresh to try again.
+      </p>
+    )
+  }
+  const account = scope ? progressAccount(scopeAccountId(scope)) : undefined
+  const progress = courseProgressEnabled() && account !== undefined
+  const stored = progress
+    ? await readFinishedAt(supabase, session.user.id, account, chapterBySlug(params.chapter)!.key).catch(() => 'failed' as const)
+    : null
+  const finishedAt = stored === 'failed' ? null : stored
+  const key = tryRefKey()
+  if (!key) {
+    console.error('[course] no key for try references')
+    return (
+      <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+        This chapter didn&apos;t load. Refresh to try again.
+      </p>
+    )
+  }
+  const userId = session.user.id
+  const props = chapterPageProps(rows, params.chapter, Date.now(), finishedAt, t => sealTry(key, userId, t), { withholdReportBoards: reportV2Enabled() })
+  if (!props) redirect('/course')
+  return (
+    <ChapterStudy
+      steps={props.steps}
+      games={props.games}
+      checkUrl="/api/course/check"
+      progress={progress && account !== undefined && finishedAt === null && stored !== 'failed' ? { url: '/api/course/progress', account } : undefined}
+    />
+  )
+}

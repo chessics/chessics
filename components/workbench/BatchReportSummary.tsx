@@ -9,6 +9,7 @@ import { sentenceCase } from '@/lib/diagnosis/finding'
 import { countNoun } from '@/lib/count-noun'
 import { MORE_GAMES_HINT } from '@/lib/diagnosis/verdict'
 import { findingHref } from '@/lib/workbench/finding-link'
+import { SUDDEN_TAG } from '@/lib/diagnosis/out-of-nowhere'
 
 interface BatchReportSummaryProps {
   latestBatch: {
@@ -28,6 +29,7 @@ interface BatchReportSummaryProps {
   recounted?: BatchPatternGroup[]
   outOfNowhere?: number | null
   chainGames?: number | null
+  reportV2?: boolean
   suddenGameIds?: string[] | null
 }
 
@@ -102,6 +104,7 @@ export default function BatchReportSummary({
   outOfNowhere,
   chainGames,
   suddenGameIds,
+  reportV2,
 }: BatchReportSummaryProps) {
   if (!latestBatch) {
     return (
@@ -143,9 +146,14 @@ export default function BatchReportSummary({
     results: results ? new Map(Object.entries(results)) : null,
     outOfNowhere,
     chainGames,
+    suddenFirst: reportV2 === true,
   }).verdict
   const affected = new Set(verdict?.suddenLeads && suddenGameIds ? suddenGameIds : (headline?.gameIds ?? []))
-  const bars = (latestBatch.game_ids ?? []).map((id) =>
+  const rows: Array<Pick<BatchPatternGroup, 'tag' | 'label' | 'frequency'>> =
+    reportV2 === true && verdict?.suddenLeads && typeof outOfNowhere === 'number'
+      ? [{ tag: SUDDEN_TAG, label: 'Sudden blunder', frequency: outOfNowhere }]
+      : groups.slice(0, 5)
+  const bars = Array.from(new Set(latestBatch.game_ids ?? [])).map((id) =>
     affected.has(id) ? ('affected' as const) : ('quiet' as const)
   )
 
@@ -198,9 +206,9 @@ export default function BatchReportSummary({
         </div>
       </div>
 
-      {groups.length > 0 && (
+      {rows.length > 0 && (
         <div className="flex flex-col">
-          {groups.slice(0, 5).map((g) => (
+          {rows.map((g) => (
             <Link
               key={g.tag}
               href={findingHref(latestBatch.id, g.tag)}

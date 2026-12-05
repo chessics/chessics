@@ -29,8 +29,10 @@ export interface NextStepRow {
   pre_terminal_eval_cp?: number | null
 }
 
-export const TRAINING_QUEUE_SELECT =
-  'id, game_id, root_ply, fen, side_to_move, tag, root_move_san, eval_cp, best_move, refutation_line, refutation_evals, span_plies, time_floor_ms, games(played_at, game_analyses(causal_chains(root_move_ply)))'
+export const TRAINING_QUEUE_COLUMNS =
+  'id, game_id, root_ply, fen, side_to_move, tag, root_move_san, eval_cp, best_move, refutation_line, refutation_evals, span_plies, time_floor_ms'
+export const TRAINING_QUEUE_GAME_COLUMNS = 'played_at, game_analyses(causal_chains(root_move_ply))'
+export const TRAINING_QUEUE_SELECT = `${TRAINING_QUEUE_COLUMNS}, games(${TRAINING_QUEUE_GAME_COLUMNS})`
 
 type EmbeddedAnalysis = { causal_chains?: { root_move_ply: number }[] | null }
 type EmbeddedGame = { played_at: string | null; game_analyses?: OneOrMany<EmbeddedAnalysis> }

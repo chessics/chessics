@@ -27,15 +27,15 @@ export default async function WorkbenchPage() {
   const supabase = await createClient()
 
   const {
-    data: { session },
-  } = await supabase.auth.getSession()
+    data: { user },
+  } = await supabase.auth.getUser()
 
   let loadFailed = false
   let home: HomeData | null = null
   let hasReport = false
 
-  if (session) {
-    const userId = session.user.id
+  if (user) {
+    const userId = user.id
     const now = Date.now()
     const scope = await accountScope(supabase, userId).catch((err) => {
       console.error('[workbench] linked accounts:', err)
@@ -79,14 +79,14 @@ export default async function WorkbenchPage() {
 
   return (
     <div className="flex flex-col gap-6 max-w-screen-xl mx-auto w-full">
-      <GuestTransferRetry signedIn={!!session} />
-      <AutoImport signedIn={!!session} enabled={autoImportEnabled()} />
+      <GuestTransferRetry signedIn={!!user} />
+      <AutoImport signedIn={!!user} enabled={autoImportEnabled()} />
       <div>
         <h1 className="font-headline" style={{ color: 'var(--text)', fontSize: 30, lineHeight: 1.15 }}>
           {home?.name ?? 'Home'}
         </h1>
       </div>
-      {!session ? (
+      {!user ? (
         <SignedOut line="Sign in to see your games and your report." />
       ) : loadFailed ? (
         <LoadFailed what="Your report" href="/workbench" />

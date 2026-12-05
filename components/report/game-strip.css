@@ -51,3 +51,7 @@
   @keyframes gs-fade-in { from { opacity: 0; } }
   .gs-static.gs-fade { animation: gs-fade-in 300ms ease-out both !important; }
 }
+
+@media (pointer: coarse) {
+  .gs-replay { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; }
+}

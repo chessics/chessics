@@ -1,3 +1,4 @@
+import { ownedPositions } from '@/lib/training/positions-db'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { accountInstances, pliesNeeded, type AccountRows } from './account'
 import type { GroupFacts, InstanceFacts } from './finding'
@@ -29,6 +30,7 @@ const num = (v: number | string | null): number | null => (v === null || !Number
 export async function loadBatchDiagnosis<G extends GroupFacts>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the server and the service clients differ only in generics
   supabase: SupabaseClient<any, any, any>,
+  userId: string,
   storedGroups: readonly G[],
   gameIds: readonly string[],
   games: AccountRows['games'],
@@ -36,7 +38,7 @@ export async function loadBatchDiagnosis<G extends GroupFacts>(
 ): Promise<BatchDiagnosis<G>> {
   const [positionsResult, chainsResult, blunderResult] = await Promise.all([
     gameIds.length > 0
-      ? supabase.from('training_positions').select('game_id, root_ply, tag').in('game_id', [...gameIds])
+      ? ownedPositions<AccountRows['positions'][number]>(userId, 'game_id, root_ply, tag').in('game_id', [...gameIds])
       : Promise.resolve({ data: [] }),
     analyses.length > 0
       ? supabase

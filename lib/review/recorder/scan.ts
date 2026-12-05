@@ -13,6 +13,7 @@ export function scanStopPly(input: {
 }): number | null {
   const clock = reviewClock(input.pgn, input.moves)
   const moment = keyMoment({
+    recorder: true,
     result: input.result,
     userColor: input.userColor,
     chains: input.chains,

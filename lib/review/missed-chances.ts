@@ -2,7 +2,7 @@ import type { Color, Result } from '@/lib/supabase/types'
 import { toUserEval } from '@/lib/chains/stands-alone'
 import { atLeastAboutEqual, standing } from '@/lib/training/reveal'
 import { moveNumberOfPly } from './decided-at'
-import { BLUNDER_DROP } from './judgement'
+import { BLUNDER_DROP, INACCURACY_DROP } from './judgement'
 import type { KeyMomentMove } from './key-moment'
 import { winChance } from './win-chance'
 
@@ -33,6 +33,7 @@ export function missedChances(
     const after = toUserEval(reply.eval_after, color)
     if (![before, recovered, after].every(Number.isFinite)) continue
     if (atLeastAboutEqual(before) || !atLeastAboutEqual(recovered) || atLeastAboutEqual(after)) continue
+    if (winChance(recovered) - winChance(before) < INACCURACY_DROP) continue
     if (winChance(recovered) - winChance(after) < BLUNDER_DROP) continue
 
     chances.push({

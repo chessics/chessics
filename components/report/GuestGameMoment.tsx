@@ -5,7 +5,7 @@ import ChessBoard from '@/components/workbench/ChessBoard'
 import { keyMomentRowLabel } from '@/lib/review/key-moment'
 import type { GuestGameRow } from '@/lib/report/game-moments'
 
-export default function GuestGameMoment({ game, preview }: GuestGameRow) {
+export default function GuestGameMoment({ game, preview }: Pick<GuestGameRow, 'game' | 'preview'>) {
   const [open, setOpen] = useState(false)
   if (!preview) return null
 

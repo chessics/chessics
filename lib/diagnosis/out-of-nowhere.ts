@@ -1,6 +1,7 @@
 import { blunderStandsAlone, toUserEval } from '../chains/stands-alone'
 import { isMateMissWhileWinning, isUserPly, type BlunderMove } from './sittings'
 import { countNoun } from '../count-noun'
+import { isFiniteCp } from '../eval-cp'
 import { standing } from '../training/reveal'
 import {
   MAX_BOARDS,
@@ -17,8 +18,8 @@ import { rootSquares } from './instance'
 
 function breaksAFinePosition(m: BlunderMove, c: 'white' | 'black'): boolean {
   if (!isUserPly(m.ply, c) || isMateMissWhileWinning(m, c)) return false
-  if (m.evalBefore === null || !blunderStandsAlone(toUserEval(m.evalBefore, c))) return false
-  return m.evalAfter !== null && !blunderStandsAlone(toUserEval(m.evalAfter, c))
+  if (!isFiniteCp(m.evalBefore) || !isFiniteCp(m.evalAfter)) return false
+  return blunderStandsAlone(toUserEval(m.evalBefore, c)) && !blunderStandsAlone(toUserEval(m.evalAfter, c))
 }
 
 export function outOfNowhereGames(

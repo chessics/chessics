@@ -12,6 +12,7 @@ import {
   stripBootScript,
   stripRows,
   stripTimings,
+  uniqueStripGames,
   withSeen,
   type Spot,
   type StripGame,
@@ -24,6 +25,7 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 interface GameStripProps {
   reportId: string
   verdict: string | null
+  fixedHeadlineCount?: boolean
   games: StripGame[]
   headlineIds: string[]
   reviewLinks: boolean
@@ -54,15 +56,15 @@ function markTitle(g: StripGame): string {
   return `${dayLabel(g.playedAt)} · ${g.opponent || 'Unknown opponent'} · ${g.result ? RESULT_WORD[g.result] : 'result unknown'}`
 }
 
-export default function GameStrip({ reportId, verdict, games, headlineIds, reviewLinks, restTarget, children }: GameStripProps) {
-  const ordered = useMemo(() => inPlayOrder(games), [games])
+export default function GameStrip({ reportId, verdict, fixedHeadlineCount, games, headlineIds, reviewLinks, restTarget, children }: GameStripProps) {
+  const ordered = useMemo(() => inPlayOrder(uniqueStripGames(games)), [games])
   const headline = useMemo(() => new Set(headlineIds), [headlineIds])
   const rows = useMemo(() => stripRows(ordered, headline), [ordered, headline])
   const byId = useMemo(() => new Map(ordered.map((g) => [g.id, g])), [ordered])
   const hitOrder = useMemo(() => rows.filter((r) => r.key !== 'rest').flatMap((r) => r.gameIds), [rows])
   const restOrder = useMemo(() => rows.find((r) => r.key === 'rest')?.gameIds ?? [], [rows])
   const marked = hitOrder.length
-  const parts = verdict ? headlineCount(verdict, marked) : null
+  const parts = verdict ? headlineCount(verdict, marked, fixedHeadlineCount) : null
 
   const rootRef = useRef<HTMLElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)

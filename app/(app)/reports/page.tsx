@@ -5,16 +5,17 @@ import SignedOut from '@/components/layout/SignedOut'
 import LoadFailed from '@/components/layout/LoadFailed'
 import EarlierReports from '@/components/workbench/EarlierReports'
 import { loadWorkbenchReport } from '@/lib/workbench/load'
+import { reportV2Enabled } from '@/lib/flags'
 
 export const metadata: Metadata = { title: 'Reports' }
 
 export default async function ReportsPage() {
   const supabase = await createClient()
   const {
-    data: { session },
-  } = await supabase.auth.getSession()
+    data: { user },
+  } = await supabase.auth.getUser()
 
-  const report = session ? await loadWorkbenchReport(supabase, session.user.id) : null
+  const report = user ? await loadWorkbenchReport(supabase, user.id) : null
 
   return (
     <div className="flex flex-col gap-6 max-w-screen-xl mx-auto w-full">
@@ -23,7 +24,7 @@ export default async function ReportsPage() {
           Reports
         </h1>
       </div>
-      {!session || !report ? (
+      {!user || !report ? (
         <SignedOut line="Sign in to see your report." />
       ) : report.loadFailed ? (
         <LoadFailed what="Your report" href="/reports" />
@@ -38,6 +39,7 @@ export default async function ReportsPage() {
             outOfNowhere={report.outOfNowhere}
             chainGames={report.chainGames}
             suddenGameIds={report.suddenGameIds}
+            reportV2={reportV2Enabled()}
           />
           <EarlierReports reports={report.earlier} />
         </>

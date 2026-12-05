@@ -29,8 +29,9 @@ export interface GameAnalysisData {
     classification: string | null
     is_key_moment: boolean
   }>
+  best_moves?: Array<{ ply_number: number; best_move: string; engine: string; depth: number }>
   analysis: {
-    overall_accuracy: number
+    overall_accuracy: number | null
     opening_accuracy: number | null
     middlegame_accuracy: number | null
     endgame_accuracy: number | null
@@ -104,6 +105,24 @@ export function standAloneRuleEnabled(env: NodeJS.ProcessEnv = process.env): boo
 
 export function realChainRuleEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.REAL_CHAINS_ONLY === 'on'
+}
+
+export function bestMovesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.STORE_BEST_MOVES === 'on'
+}
+
+const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/
+
+export function bestMoveRows(moves: readonly Pick<EvaluatedMove, 'ply' | 'best_move'>[], engine: string, depth: number) {
+  return moves
+    .filter(m => typeof m.best_move === 'string' && UCI.test(m.best_move))
+    .map(m => ({ ply_number: m.ply, best_move: m.best_move, engine, depth }))
+}
+
+export function withoutBestMoves(data: GameAnalysisData): GameAnalysisData {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropped on purpose
+  const { best_moves, ...rest } = data
+  return rest
 }
 
 const LOST_CP = -300
@@ -194,8 +213,8 @@ export function detectCausalChains(
   return chains
 }
 
-function computeAccuracy(moves: EvaluatedMove[]): number {
-  if (!moves.length) return 100
+function computeAccuracy(moves: EvaluatedMove[]): number | null {
+  if (!moves.length) return null
   const blunders = moves.filter(m => m.classification === 'blunder').length
   const mistakes = moves.filter(m => m.classification === 'mistake').length
   const inaccuracies = moves.filter(m => m.classification === 'inaccuracy').length
@@ -234,7 +253,8 @@ export async function buildGameAnalysis(
   const midMoves = evaluatedMoves.filter(m => m.ply > 30 && m.ply <= 60)
   const endMoves = evaluatedMoves.filter(m => m.ply > 60)
 
-  const overallAccuracy = computeAccuracy(evaluatedMoves)
+  const placeholder = evaluatedMoves.length > 0 && evaluatedMoves.every(m => !m.eval_before && !m.eval_after)
+  const overallAccuracy = placeholder ? null : computeAccuracy(evaluatedMoves)
 
   const withheld = withheldTagsFor(game)
   const patterns = detectGamePatterns(evaluatedMoves, game.user_color).filter(p => !withheld.has(p.patternType))
@@ -315,11 +335,12 @@ export async function buildGameAnalysis(
   return {
     gameId: game.id,
     moves: moveData,
+    best_moves: bestMovesEnabled() ? bestMoveRows(evaluatedMoves, rowMeta.engine, rowMeta.depth) : undefined,
     analysis: {
       overall_accuracy: overallAccuracy,
-      opening_accuracy: openingMoves.length ? computeAccuracy(openingMoves) : null,
-      middlegame_accuracy: midMoves.length ? computeAccuracy(midMoves) : null,
-      endgame_accuracy: endMoves.length ? computeAccuracy(endMoves) : null,
+      opening_accuracy: placeholder ? null : computeAccuracy(openingMoves),
+      middlegame_accuracy: placeholder ? null : computeAccuracy(midMoves),
+      endgame_accuracy: placeholder ? null : computeAccuracy(endMoves),
       claude_narrative: null,
       calibration_level_used: calibrationLevel,
       key_moment_move_ply: causalChains[0]?.terminal_blunder_ply ?? null,
@@ -350,6 +371,14 @@ export async function saveGameAnalysis(
   if (data.moves.length > 0) {
     const { error } = await supabase.from('moves').insert(data.moves.map(m => ({ ...m, game_id: data.gameId })))
     check('insert moves', error)
+  }
+
+  if (data.best_moves) {
+    check('delete move_best_moves', (await supabase.from('move_best_moves').delete().eq('game_id', data.gameId)).error)
+    if (data.best_moves.length > 0) {
+      const { error } = await supabase.from('move_best_moves').insert(data.best_moves.map(m => ({ ...m, game_id: data.gameId })))
+      check('insert move_best_moves', error)
+    }
   }
 
   const { data: gameAnalysis, error: analysisError } = await supabase
@@ -419,7 +448,7 @@ export async function processGame(
   _jobId: string
 ): Promise<{
   patterns: DetectedPattern[]
-  overallAccuracy: number
+  overallAccuracy: number | null
   rootCauseRecords: RootCauseRecord[]
 }> {
   const data = await buildGameAnalysis(game, calibrationLevel)

@@ -12,6 +12,7 @@ import AccountSwitcher from '@/components/accounts/AccountSwitcher'
 import { onAccount } from '@/lib/accounts/rules'
 import LoadFailed from '@/components/layout/LoadFailed'
 import { countNoun } from '@/lib/count-noun'
+import { gamesWithAccuracy } from '@/lib/games/read-accuracy'
 import { withAccuracy, type GameWithAccuracy, type GameWithEmbeddedAnalysis } from '@/lib/games/accuracy'
 
 export const metadata: Metadata = { title: 'Games' }
@@ -44,13 +45,7 @@ export default async function GamesPage() {
     ? { data: [] as GameWithEmbeddedAnalysis[], error: { message: 'linked accounts read failed' } }
     : await allRows<GameWithEmbeddedAnalysis>((from, to) =>
     onAccount(
-      supabase
-        .from('games')
-        .select(`
-      *,
-      game_analyses(overall_accuracy)
-    `)
-        .eq('user_id', userId),
+      gamesWithAccuracy(supabase, true).eq('user_id', userId),
       accountId
     )
       .order('played_at', { ascending: false })
@@ -60,7 +55,7 @@ export default async function GamesPage() {
   )
 
   const flatGames: GameWithAccuracy[] = ((games ?? []) as GameWithEmbeddedAnalysis[]).map(withAccuracy)
-  const analysed = flatGames.filter((g) => g.is_analyzed).length
+  const analysed = flatGames.filter((g) => g.is_analyzed && g.evaluated).length
 
   return (
     <div className="collection-page">

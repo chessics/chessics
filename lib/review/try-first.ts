@@ -5,9 +5,9 @@ import { gradeCommit, legalUci, type GradingEngine } from '@/lib/training/gradin
 import { sanToUci, positionAnswer, type AnswerRow } from '@/lib/training/position-answer'
 import type { CommitResponse } from '@/lib/training/api-types'
 
-export function reviewExerciseMove({ game, moves, causalChains }: GameReviewProps) {
+export function reviewExerciseMove({ game, moves, causalChains, showRecorder }: GameReviewProps) {
   if (!game.user_color || game.result === 'win') return null
-  const moment = keyMoment({ result: game.result, userColor: game.user_color, moves, chains: causalChains })
+  const moment = keyMoment({ recorder: showRecorder, result: game.result, userColor: game.user_color, moves, chains: causalChains })
   const move = moves.find(m => m.ply_number === moment?.ply)
   const turn = game.user_color === 'white' ? 'w' : 'b'
   return move?.fen_before.split(' ')[1] === turn ? move : null

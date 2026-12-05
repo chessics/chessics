@@ -99,6 +99,7 @@ export default function ChessBoard({
           shapes: latestShapes.current.map(toDrawShape),
         },
       })
+      cgRef.current?.redrawAll()
       latestOnReady.current?.()
     })
 
@@ -119,6 +120,10 @@ export default function ChessBoard({
       },
     })
   }, [fen, lastMove, shapes])
+
+  useEffect(() => {
+    cgRef.current?.redrawAll()
+  }, [size])
 
   return (
     <div

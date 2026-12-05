@@ -16,6 +16,7 @@ const RETRY_LABEL = "Couldn't queue, retry"
 export const NOT_STANDARD_LABEL = "Variant, can't analyze"
 
 interface GameRow extends Game {
+  evaluated?: boolean
   overall_accuracy?: number | null
 }
 
@@ -488,7 +489,7 @@ export default function GamesLibraryClient({ games }: Props) {
                       {`${game.overall_accuracy.toFixed(0)}%`}
                       <span className="sr-only"> accuracy</span>
                     </>
-                  ) : (
+                  ) : game.is_analyzed && game.evaluated === false ? 'Not analyzed' : (
                     <Placeholder />
                   )}
                 </span>

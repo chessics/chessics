@@ -12,7 +12,7 @@ export interface GuestGameAnalysisData {
     is_key_moment: boolean
   }>
   analysis: {
-    overall_accuracy: number
+    overall_accuracy: number | null
     opening_accuracy: number | null
     middlegame_accuracy: number | null
     endgame_accuracy: number | null
@@ -98,7 +98,12 @@ export interface GuestSessionResult {
     calibration_level_used: number
     claude_narrative: string
     verdict: string
-    overall_accuracy: number
+    overall_accuracy: number | null
     game_ids: string[]
   }
+}
+
+export interface GuestReportResult extends GuestSessionResult {
+  reportV2?: true
+  reportV2ChapterLinks?: true
 }

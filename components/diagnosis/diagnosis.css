@@ -151,3 +151,15 @@
 a.diagnosis-source:hover {
   opacity: 0.75;
 }
+
+@media (pointer: coarse) {
+  .diagnosis-other {
+    min-height: 44px;
+  }
+
+  .diagnosis-link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}

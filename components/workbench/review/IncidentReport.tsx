@@ -1,8 +1,9 @@
 'use client'
 
-import type { ReactNode, RefObject } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import type { Incident } from '@/lib/review/incident'
 import { LitProse, type LitSquares } from '@/components/board/lit-squares'
+import { takeFocusIfLost } from '@/components/training/focus'
 
 export interface IncidentChance {
   replyPly: number
@@ -27,6 +28,11 @@ export interface IncidentReportProps {
 export default function IncidentReport({
   incident, chances, hasPly, lit, showPositionBefore, replayHref, atIncident = false, sanAt, scanStop, walk, maiaSlot,
 }: IncidentReportProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (atIncident) takeFocusIfLost(titleRef.current, document.activeElement, document)
+  }, [atIncident])
+
   if (!incident && chances.length === 0 && !maiaSlot) return null
   return (
     <section
@@ -40,7 +46,10 @@ export default function IncidentReport({
     >
       {incident && (
         <div className="review-incident-main">
-          <h2 id="incident-title" className="review-incident-title">{incident.title}</h2>
+          <h2 id="incident-title" ref={titleRef} tabIndex={atIncident ? -1 : undefined}
+            className={`review-incident-title${atIncident ? ' focus-landing' : ''}`}>
+            {incident.title}
+          </h2>
           <p className="review-incident-move">{incident.san}</p>
           {incident.sentences.map(sentence => (
             <p key={sentence} className="review-incident-sentence"><LitProse text={sentence} lit={lit} /></p>

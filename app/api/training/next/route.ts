@@ -1,9 +1,9 @@
+import { ownedPositions } from '@/lib/training/positions-db'
 import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { allRows } from '@/lib/supabase/row-cap'
 import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
 import { previousMove } from '@/lib/training/previous-move'
-import { TRAINING_QUEUE_SOURCE_TABLE } from '@/lib/training/queue'
 import { sessionSummary, type SummaryGame } from '@/lib/training/summary'
 import { reasonGateEnabled, standaloneBlunderPositionsEnabled } from '@/lib/flags'
 import { accountScope, scopeAccountId } from '@/lib/accounts/active'
@@ -18,7 +18,8 @@ import {
   SESSION_UUID,
   withPreTerminalEvals,
   type MoveEvalRow,
-  TRAINING_QUEUE_SELECT,
+  TRAINING_QUEUE_COLUMNS,
+  TRAINING_QUEUE_GAME_COLUMNS,
   type QueueSelectRow,
 } from '@/lib/training/next-step'
 
@@ -53,9 +54,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   const [positionsResult, interactionsResult] = await Promise.all([
     allRows<QueueSelectRow>((from, to) =>
-      supabase
-        .from(TRAINING_QUEUE_SOURCE_TABLE)
-        .select(TRAINING_QUEUE_SELECT)
+      ownedPositions(user.id, TRAINING_QUEUE_COLUMNS, TRAINING_QUEUE_GAME_COLUMNS)
+        .eq('games.game_analyses.user_id', user.id)
         .order('created_at', { ascending: false })
         .order('root_ply', { ascending: true })
         .order('id', { ascending: true })

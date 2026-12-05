@@ -35,6 +35,7 @@ export type KeyMoment = MomentDetails & (
 export type KeyMomentKind = KeyMoment['kind']
 
 type KeyMomentInput = {
+  recorder?: boolean
   result: Result | null
   userColor: Color | null
   chains: readonly DecidedAtChain[]
@@ -43,10 +44,13 @@ type KeyMomentInput = {
   pgn?: string | null
 }
 
-function capturedByReply(reply: KeyMomentMove): string | null {
+function capturedByReply(reply: KeyMomentMove, following?: KeyMomentMove): string | null {
   if (!reply.fen_before) return null
   try {
-    const piece = new Chess(reply.fen_before).move(reply.san)?.captured
+    const board = new Chess(reply.fen_before)
+    const capture = board.move(reply.san)
+    const piece = capture?.captured
+    if (piece && following && board.move(following.san)?.to === capture.to) return null
     return piece ? { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }[piece] : null
   } catch {
     return null
@@ -80,7 +84,7 @@ export function keyMoment(input: KeyMomentInput): KeyMoment | null {
       kind: 'won', ply: move.ply_number, moveNumber: moveNumberOfPly(move.ply_number), san: move.san,
       before: standing(before), after: standing(after), terminal: null, spentMs: null,
       opponent, reply: opponent && next ? next.san : null,
-      captured: opponent && next ? capturedByReply(next) : null,
+      captured: opponent && next ? capturedByReply(next, ordered[i + 2]) : null,
     }
   }
   return null
@@ -90,6 +94,11 @@ export function costlyMoment(input: KeyMomentInput): KeyMoment | null {
   const { result, userColor, chains, moves, spent } = input
   if (userColor !== 'white' && userColor !== 'black') return null
   const user = (cp: number) => toUserEval(cp, userColor)
+  if (input.recorder && result === 'draw') {
+    const finalPly = moves.reduce((last, m) => Math.max(last, m.ply_number), 0)
+    const final = moves.find(m => m.ply_number === finalPly)?.eval_after
+    if (final != null && user(final) >= STABLE_CP) return null
+  }
   const byPly = new Map(moves.map(m => [m.ply_number, m]))
   const parity = userColor === 'white' ? 1 : 0
   const timingOn = (ply: number) => {
@@ -144,7 +153,16 @@ export function costlyMoment(input: KeyMomentInput): KeyMoment | null {
     ...timingOn(x.m.ply_number),
   })
 
-  const alone = own.find(x => x.before >= STABLE_CP && x.drop >= STANDALONE_DROP)
+  const qualifies = (x: (typeof own)[number]) => x.before >= STABLE_CP && x.drop >= STANDALONE_DROP
+  const ok = (cp: number | null) => cp !== null && user(cp) >= STABLE_CP
+  const missingAfter = (ply: number) => (byPly.get(ply)?.eval_after ?? null) === null
+  const okLater = (ply: number) =>
+    moves.some(m => (m.ply_number > ply && ok(m.eval_after))
+      || (m.ply_number > ply && missingAfter(m.ply_number - 1) && ok(m.eval_before)))
+  const lastingFloor = input.recorder && result === 'loss' ? BIGGEST_DROP : STANDALONE_DROP
+  const forGood = result === 'win' ? undefined : own.find(x =>
+    x.before >= STABLE_CP && x.drop >= lastingFloor && x.after < STABLE_CP && !okLater(x.m.ply_number))
+  const alone = forGood ?? own.find(qualifies)
   if (alone) return card('alone', alone)
 
   let biggest: (typeof own)[number] | null = null

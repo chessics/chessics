@@ -214,6 +214,7 @@ export interface BatchProseInput {
   results: ReadonlyMap<string, Result | null> | null
   outOfNowhere?: number | null
   chainGames?: number | null
+  suddenFirst?: boolean
 }
 
 export interface BatchProse {
@@ -236,14 +237,17 @@ export function checkBatchProse(input: BatchProseInput): BatchProse {
   const ctxFor = (ids: readonly string[] | null): SentenceContext => ({ sans, userColor: null, results: ids ? resultsOf(ids) : null })
 
   let verdict: Verdict | null
-  if (!head) verdict = noHabitVerdict(input.recounted, input.gameCount, input.outOfNowhere, input.chainGames)
+  const options = { suddenFirst: input.suddenFirst === true }
+  if (!head) verdict = noHabitVerdict(input.recounted, input.gameCount, input.outOfNowhere, input.chainGames, options)
   else {
-    verdict = habitHeadline(head, input.gameCount, input.outOfNowhere)
+    verdict = habitHeadline(head, input.gameCount, input.outOfNowhere, options)
     if (storedHead && storedHead.tag === head.tag && !groupChanged(storedHead, head) && input.storedVerdict) {
       const { rules } = checkSentence(input.storedVerdict, ctxFor(storedHead.gameIds))
       changes.push({ old: input.storedVerdict, new: verdict.text, rules: [...rules, 'category_headline'] })
     }
   }
+
+  if (options.suddenFirst && verdict?.suddenLeads) return { verdict, tail: null, changes }
 
   const headCountChanged = !!storedHead && (!head || head.tag !== storedHead.tag || groupChanged(storedHead, head))
 

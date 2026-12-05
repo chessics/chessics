@@ -2,22 +2,24 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BookOpen, Crosshair, FileText, House, TrendingUp } from 'lucide-react'
+import { BookOpen, Crosshair, FileText, House, Route, TrendingUp } from 'lucide-react'
 import { FLAGS } from '@/lib/flags'
 
 const sections = [
   { href: '/workbench', label: 'Home', icon: House },
   { href: '/reports', label: 'Reports', icon: FileText },
+  { href: '/course', label: 'Course', icon: Route },
   { href: '/train', label: 'Train', icon: Crosshair },
   { href: '/games', label: 'Games', icon: BookOpen },
   { href: '/progress', label: 'Progress', icon: TrendingUp },
 ]
 
-export default function SectionLinks() {
+export default function SectionLinks({ course = false }: { course?: boolean }) {
   const pathname = usePathname()
 
   return sections.map(({ href, label, icon: Icon }) => {
     if (href === '/progress' && !FLAGS.progressPage) return null
+    if (href === '/course' && !course) return null
     const current = isCurrent(href, pathname)
     return (
       <Link

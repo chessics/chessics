@@ -68,6 +68,10 @@ const RETRY_DELAYS_MS = [2000, 4000, 8000, 16000, 30000]
 
 let sampleResponseLogged = false
 
+export function engineMove(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
 export async function evaluatePosition(fen: string, depth = DEFAULT_DEPTH): Promise<StockfishResult> {
   let lastError: Error | null = null
 
@@ -109,12 +113,12 @@ export async function evaluatePosition(fen: string, depth = DEFAULT_DEPTH): Prom
         if (data.eval_mate !== null) {
           const mateWhite = data.eval_mate * sign
           const cp = mateWhite > 0 ? 10000 : mateWhite < 0 ? -10000 : (whiteToMove ? -10000 : 10000)
-          return { eval: cp, move: data.bestmove ?? '', type: 'mate', mate: mateWhite }
+          return { eval: cp, move: engineMove(data.bestmove), type: 'mate', mate: mateWhite }
         }
 
         return {
           eval: (data.eval_cp ?? 0) * sign,
-          move: data.bestmove ?? '',
+          move: engineMove(data.bestmove),
           type: 'cp',
           mate: undefined,
         }
@@ -151,7 +155,7 @@ export async function evaluatePosition(fen: string, depth = DEFAULT_DEPTH): Prom
 
       return {
         eval: evalCp,
-        move: (data.move ?? data.bestMove ?? data.best_move ?? '') as string,
+        move: engineMove(data.move ?? data.bestMove ?? data.best_move),
         type: ((data.type === 'mate' ? 'mate' : 'cp') as 'cp' | 'mate'),
         mate: data.mate as number | undefined,
       }

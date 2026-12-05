@@ -1,3 +1,4 @@
+import { ownedPositions } from '@/lib/training/positions-db'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -22,15 +23,15 @@ interface Props {
 
 export default async function GameReviewPage({ params, searchParams }: Props) {
   const supabase = await createClient()
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session) {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) {
     const chain = new URLSearchParams()
     if (typeof searchParams.chain === 'string' && /^\d+$/.test(searchParams.chain)) chain.set('chain', searchParams.chain)
     const review = `/games/${encodeURIComponent(params.id)}/review${chain.size ? `?${chain}` : ''}`
     redirect(`/login?${new URLSearchParams({ next: review })}`)
   }
 
-  const review = await loadGameReview(supabase, params.id, session.user.id)
+  const review = await loadGameReview(supabase, params.id, user.id)
   if (!review) notFound()
   const chain = searchParams.chain ? parseInt(searchParams.chain, 10) : null
   const initialChainRootPly = Number.isFinite(chain) ? chain : null
@@ -39,8 +40,7 @@ export default async function GameReviewPage({ params, searchParams }: Props) {
   if (!recorder && reviewTryFirstEnabled()) {
     const move = reviewExerciseMove(review)
     if (move) {
-      const { data, error } = await supabase.from('training_positions')
-        .select(POSITION_PUBLIC_SELECT)
+      const { data, error } = await ownedPositions(user.id, POSITION_PUBLIC_SELECT)
         .eq('game_id', params.id).eq('root_ply', move.ply_number)
         .eq('fen', move.fen_before).eq('side_to_move', review.game.user_color)
         .eq('root_move_san', move.san).not('best_move', 'is', null).not('eval_cp', 'is', null)
@@ -48,7 +48,7 @@ export default async function GameReviewPage({ params, searchParams }: Props) {
       if (error) throw new Error('Could not load the review position')
       let offerable = false
       if (data) {
-        const best = await supabase.from('training_positions').select('best_move')
+        const best = await ownedPositions(user.id, 'best_move')
           .eq('id', data.id).returns<{ best_move: string | null }[]>().maybeSingle()
         if (best.error) throw new Error('Could not load the review position')
         offerable = offerableReviewRow({ fen: data.fen, root_move_san: move.san, best_move: best.data?.best_move ?? null })

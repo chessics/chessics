@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { takeFocusIfLost } from '@/components/training/focus'
 import ChessBoard from '@/components/workbench/ChessBoard'
 import {
   FADED_OPACITY,
@@ -9,17 +10,17 @@ import {
   initialPhase,
   type EvidenceBoard,
   type EvidencePhase,
-  type Finding,
   type SourceRow,
 } from '@/lib/diagnosis/finding'
 import { scrollBehavior } from '@/lib/motion'
+import type { ReportFinding } from '@/lib/report/report-finding'
 import './diagnosis.css'
 
 export const NO_FINDING =
   'No habit appeared in 3 or more games of this batch — analyze more games to confirm or clear one.'
 
 interface DiagnosisProps {
-  findings: Finding[]
+  findings: ReportFinding[]
   reviewLinks: boolean
   sourcesNote?: string
   reducedMotion?: boolean
@@ -31,9 +32,19 @@ interface DiagnosisProps {
 export default function Diagnosis({ findings, reviewLinks, sourcesNote, reducedMotion, initialTag, opponentsRemoved, defaultDoorOpen }: DiagnosisProps) {
   const [selected, setSelected] = useState(initialTag ?? findings[0]?.tag ?? null)
   const [doorOpen, setDoorOpen] = useState(defaultDoorOpen === true)
+  const [hasSwitched, setHasSwitched] = useState(false)
   const sectionRef = useRef<HTMLElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const switchedRef = useRef(false)
 
   const finding = findings.find((f) => f.tag === selected) ?? findings[0] ?? null
+
+  useEffect(() => {
+    if (!switchedRef.current) return
+    switchedRef.current = false
+    takeFocusIfLost(headingRef.current, document.activeElement, document)
+  }, [finding?.tag])
+
   if (!finding) {
     return (
       <section className="flex flex-col gap-1">
@@ -47,6 +58,8 @@ export default function Diagnosis({ findings, reviewLinks, sourcesNote, reducedM
   const others = findings.filter((f) => f.tag !== finding.tag)
 
   const show = (tag: string) => {
+    switchedRef.current = true
+    setHasSwitched(true)
     setSelected(tag)
     setDoorOpen(false)
     sectionRef.current?.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : reducedMotion === false ? 'smooth' : scrollBehavior() })
@@ -77,13 +90,13 @@ export default function Diagnosis({ findings, reviewLinks, sourcesNote, reducedM
                   {finding.status}
                 </p>
               </div>
-              <h2 id="diagnosis-finding" className="font-headline" style={{ fontSize: 26, lineHeight: 1.25, color: 'var(--text)', fontWeight: 500 }}>
+              <h2 id="diagnosis-finding" ref={headingRef} tabIndex={hasSwitched ? -1 : undefined} className={hasSwitched ? 'font-headline focus-landing' : 'font-headline'} style={{ fontSize: 26, lineHeight: 1.25, color: 'var(--text)', fontWeight: 500 }}>
                 {finding.checked}
               </h2>
             </div>
           ) : (
             <div className="flex items-baseline justify-between gap-4 flex-wrap">
-              <h2 id="diagnosis-finding" className="font-headline" style={{ fontSize: 28, lineHeight: 1.2, color: 'var(--text)', fontWeight: 500 }}>
+              <h2 id="diagnosis-finding" ref={headingRef} tabIndex={hasSwitched ? -1 : undefined} className={hasSwitched ? 'font-headline focus-landing' : 'font-headline'} style={{ fontSize: 28, lineHeight: 1.2, color: 'var(--text)', fontWeight: 500 }}>
                 {finding.label}
               </h2>
               <p className="text-sm font-mono" style={{ color: 'var(--text-muted)' }}>
@@ -123,6 +136,17 @@ export default function Diagnosis({ findings, reviewLinks, sourcesNote, reducedM
               )
             })}
           </p>
+
+          {finding.link && (
+            <Link
+              href={finding.link.href}
+              className="diagnosis-link text-base w-fit"
+              style={{ color: 'var(--brass)', textDecoration: 'underline', textUnderlineOffset: 3 }}
+              data-finding-link
+            >
+              {finding.link.text}
+            </Link>
+          )}
 
           {doorOpen && (
             <Sources

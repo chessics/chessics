@@ -1,5 +1,6 @@
 'use server'
 
+import { ownedPositions, type StoredPosition } from '@/lib/training/positions-db'
 import type { GameReviewProps } from '@/components/workbench/GameReviewClient'
 import { reviewTheirReplyEnabled, reviewTryFirstEnabled } from '@/lib/flags'
 import { checkLimits, RATE_LIMITS, userKey } from '@/lib/ratelimit'
@@ -12,12 +13,12 @@ import { beforeReply, answerReviewMove, reviewExerciseMove, validReviewChoice, t
 import { createClient } from '@/lib/supabase/server'
 import { createGradingEngine } from '@/lib/training/grading-engine'
 import { sanToUci, type AnswerRow } from '@/lib/training/position-answer'
-import { SESSION_UUID } from '@/lib/training/next-step'
+import { SESSION_UUID, type NextStepRow } from '@/lib/training/next-step'
 
 const unavailable = { error: 'This position has changed. Reload the review to continue.' }
 
 async function ownedReview(gameId: string): Promise<
-  { supabase: Awaited<ReturnType<typeof createClient>>; review: GameReviewProps } | { error: string }
+  { supabase: Awaited<ReturnType<typeof createClient>>; review: GameReviewProps; userId: string } | { error: string }
 > {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -26,7 +27,7 @@ async function ownedReview(gameId: string): Promise<
   if (!limited.allowed) return { error: TOO_MANY_REQUESTS_MESSAGE }
   const review = await loadGameReview(supabase, gameId, user.id)
   if (!review || review.game.user_id !== user.id) return unavailable
-  return { supabase, review }
+  return { supabase, review, userId: user.id }
 }
 
 export async function commitReviewMove(
@@ -40,7 +41,7 @@ export async function commitReviewMove(
   const { supabase, review } = loaded
   const move = reviewExerciseMove(review)
   if (!move || move.fen_before !== presentedFen) return unavailable
-  const { data, error } = await supabase.from('training_positions').select('*')
+  const { data, error } = await ownedPositions<StoredPosition>(loaded.userId, '*')
     .eq('id', positionId).eq('game_id', gameId).eq('root_ply', move.ply_number)
     .eq('fen', move.fen_before).eq('side_to_move', review.game.user_color).eq('root_move_san', move.san)
     .maybeSingle()
@@ -75,8 +76,7 @@ export async function commitReviewReply(
   if (!replayPositionId || !reviewTryFirstEnabled()) return result
 
   const root = reply.turn
-  const { data, error } = await loaded.supabase.from('training_positions')
-    .select('id, game_id, root_ply, fen, side_to_move, tag, best_move, span_plies, refutation_line, refutation_evals, eval_cp')
+  const { data, error } = await ownedPositions<NextStepRow & Pick<AnswerRow, 'refutation_evals'>>(loaded.userId, 'id, game_id, root_ply, fen, side_to_move, tag, best_move, span_plies, refutation_line, refutation_evals, eval_cp')
     .eq('id', replayPositionId).eq('game_id', gameId).eq('root_ply', root.ply_number)
     .eq('fen', root.fen_before).eq('side_to_move', loaded.review.game.user_color).eq('root_move_san', root.san).maybeSingle()
   if (error) throw new Error('Could not load the review replay')

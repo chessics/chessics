@@ -51,7 +51,7 @@ export default function SittingLine({ line, reviewLinks, defaultOpen = false }: 
 
   const row = (key: string, gameId: string, cells: React.ReactNode) =>
     reviewLinks ? (
-      <Link key={key} href={`/games/${gameId}/review`} className="diagnosis-source">
+      <Link key={key} href={`/games/${gameId}/review`} prefetch={false} className="diagnosis-source">
         {cells}
       </Link>
     ) : (

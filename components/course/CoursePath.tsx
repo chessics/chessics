@@ -54,7 +54,7 @@ export default function CoursePath({ path, base = '/course' }: { path: PathProps
                 </span>
                 <div className="course-row">
                   {c.open ? (
-                    <Link className="course-t" href={`${base}/${c.slug}`}>
+                    <Link className="course-t" href={`${base}/${c.slug}`} prefetch={false}>
                       <span className="course-sr">Chapter {c.n}: </span>
                       {c.title}
                     </Link>

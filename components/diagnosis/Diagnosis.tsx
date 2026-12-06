@@ -241,7 +241,7 @@ function Sources({
           </>
         )
         return reviewLinks ? (
-          <Link key={r.key} href={`/games/${r.gameId}/review?chain=${r.rootPly}`} className="diagnosis-source">
+          <Link key={r.key} href={`/games/${r.gameId}/review?chain=${r.rootPly}`} prefetch={false} className="diagnosis-source">
             {cells}
           </Link>
         ) : (

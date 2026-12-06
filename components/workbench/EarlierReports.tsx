@@ -16,7 +16,7 @@ export default function EarlierReports({ reports }: { reports: readonly ReportRo
       <ul>
         {reports.map((r) => (
           <li key={r.id}>
-            <Link href={`/workbench/batch/${r.id}`} className="earlier-report">
+            <Link href={`/workbench/batch/${r.id}`} prefetch={false} className="earlier-report">
               <span className="earlier-report-date">{formatDate(r.generated_at)}</span>
               <span className="earlier-report-count">{countNoun(r.game_count ?? 0, 'game')}</span>
               <span className="earlier-report-open" aria-hidden>

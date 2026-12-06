@@ -504,6 +504,7 @@ export default function GamesLibraryClient({ games }: Props) {
                   ) : job?.phase === 'done' ? (
                     <Link
                       href={`/games/${game.id}/review`}
+                      prefetch={false}
                       data-focus-game={game.id}
                       style={{
                         display: 'inline-block',
@@ -584,6 +585,7 @@ export default function GamesLibraryClient({ games }: Props) {
               <Link
                 key={game.id}
                 href={`/games/${game.id}/review`}
+                prefetch={false}
                 data-focus-game={game.id}
                 className="games-grid games-row"
                 style={{ ...rowStyle, color: 'inherit', textDecoration: 'none' }}

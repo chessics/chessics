@@ -247,6 +247,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
             <Link
               key={game.id}
               href={`/games/${game.id}/review`}
+              prefetch={false}
               className="flex items-center gap-4 py-2.5 transition-opacity hover:opacity-75"
               style={{ borderTop: '1px solid var(--border)', textDecoration: 'none' }}
             >

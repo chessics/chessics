@@ -212,6 +212,7 @@ export default function BatchReportSummary({
             <Link
               key={g.tag}
               href={findingHref(latestBatch.id, g.tag)}
+              prefetch={false}
               className="workbench-pattern flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2"
               style={{ borderTop: '1px solid var(--border)', color: 'inherit', textDecoration: 'none' }}
             >

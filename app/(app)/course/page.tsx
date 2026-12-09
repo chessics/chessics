@@ -3,8 +3,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import CoursePath from '@/components/course/CoursePath'
 import { accountScope, scopeAccountId } from '@/lib/accounts/active'
-import { readCourse } from '@/lib/course/load'
-import { coursePathProps } from '@/lib/course/pages'
+import { loadCourse } from '@/lib/course/load'
+import { pathPropsFromBuilt } from '@/lib/course/pages'
 import { chaptersEnabled, reportV2Enabled } from '@/lib/flags'
 import { createClient } from '@/lib/supabase/server'
 
@@ -25,7 +25,9 @@ export default async function CoursePage() {
     )
   }
   const scope = await accountScope(supabase, session.user.id).catch(() => null)
-  const rows = scope ? await readCourse({ supabase, userId: session.user.id, accountId: scopeAccountId(scope) }) : null
+  const rows = scope
+    ? await loadCourse({ supabase, userId: session.user.id, accountId: scopeAccountId(scope), withholdReportBoards: reportV2Enabled() })
+    : null
   if (!rows) {
     return (
       <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
@@ -33,5 +35,5 @@ export default async function CoursePage() {
       </p>
     )
   }
-  return <CoursePath path={coursePathProps(rows, { withholdReportBoards: reportV2Enabled() })} />
+  return <CoursePath path={pathPropsFromBuilt(rows.games, rows.built)} />
 }

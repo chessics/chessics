@@ -25,12 +25,12 @@ export async function batchReportsForAccount(
   const rows = (reports ?? []) as AccountBatch[]
   const firsts = Array.from(new Set(rows.map((r) => r.game_ids?.[0]).filter((g): g is string => !!g)))
   const mine = new Set<string>()
-  for (let i = 0; i < firsts.length; i += MAX_IDS_PER_REQUEST) {
-    const { data, error: gamesError } = await supabase
-      .from('games')
-      .select('id')
-      .eq('account_id', accountId)
-      .in('id', firsts.slice(i, i + MAX_IDS_PER_REQUEST))
+  const chunks: string[][] = []
+  for (let i = 0; i < firsts.length; i += MAX_IDS_PER_REQUEST) chunks.push(firsts.slice(i, i + MAX_IDS_PER_REQUEST))
+  const reads = await Promise.all(
+    chunks.map((chunk) => supabase.from('games').select('id').eq('account_id', accountId).in('id', chunk)),
+  )
+  for (const { data, error: gamesError } of reads) {
     if (gamesError) return { data: [], error: gamesError }
     for (const g of data ?? []) mine.add(g.id as string)
   }

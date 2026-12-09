@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import ChapterStudy from '@/components/course/ChapterStudy'
 import { accountScope, scopeAccountId } from '@/lib/accounts/active'
-import { readCourse } from '@/lib/course/load'
+import { loadCourse } from '@/lib/course/load'
 import { chapterBySlug } from '@/lib/course/course'
-import { chapterPageProps } from '@/lib/course/pages'
+import { chapterPropsFromBuilt } from '@/lib/course/pages'
 import { chaptersEnabled, courseProgressEnabled, reportV2Enabled } from '@/lib/flags'
 import { progressAccount, readFinishedAt } from '@/lib/course/progress'
 import { createClient } from '@/lib/supabase/server'
@@ -24,7 +24,9 @@ export default async function ChapterPage({ params }: { params: { chapter: strin
   } = await supabase.auth.getSession()
   if (!session) redirect('/course')
   const scope = await accountScope(supabase, session.user.id).catch(() => null)
-  const rows = scope ? await readCourse({ supabase, userId: session.user.id, accountId: scopeAccountId(scope) }) : null
+  const rows = scope
+    ? await loadCourse({ supabase, userId: session.user.id, accountId: scopeAccountId(scope), withholdReportBoards: reportV2Enabled() })
+    : null
   if (!rows) {
     return (
       <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
@@ -48,7 +50,7 @@ export default async function ChapterPage({ params }: { params: { chapter: strin
     )
   }
   const userId = session.user.id
-  const props = chapterPageProps(rows, params.chapter, Date.now(), finishedAt, t => sealTry(key, userId, t), { withholdReportBoards: reportV2Enabled() })
+  const props = chapterPropsFromBuilt(rows.games, rows.built, params.chapter, Date.now(), finishedAt, t => sealTry(key, userId, t))
   if (!props) redirect('/course')
   return (
     <ChapterStudy

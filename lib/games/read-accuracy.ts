@@ -13,11 +13,12 @@ export function gamesWithAccuracy(db: SupabaseClient, fullGames: boolean) {
 export async function readGameAccuracies(db: SupabaseClient, gameIds: readonly string[]) {
   const ids = Array.from(new Set(gameIds))
   const scores = new Map<string, GameAccuracy>()
-  for (let i = 0; i < ids.length; i += MAX_IDS_PER_REQUEST) {
-    const { data, error } = await gamesWithAccuracy(db, false).in('id', ids.slice(i, i + MAX_IDS_PER_REQUEST))
-      .returns<(AccuracyEmbed & { id: string })[]>()
-    if (!error) for (const row of data ?? []) scores.set(row.id, withAccuracy(row))
-  }
+  const chunks: string[][] = []
+  for (let i = 0; i < ids.length; i += MAX_IDS_PER_REQUEST) chunks.push(ids.slice(i, i + MAX_IDS_PER_REQUEST))
+  const reads = await Promise.all(
+    chunks.map((chunk) => gamesWithAccuracy(db, false).in('id', chunk).returns<(AccuracyEmbed & { id: string })[]>()),
+  )
+  for (const { data, error } of reads) if (!error) for (const row of data ?? []) scores.set(row.id, withAccuracy(row))
   return scores
 }
 

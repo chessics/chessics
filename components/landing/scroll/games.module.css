@@ -1,0 +1,88 @@
+.games { position: relative; height: 200vh; background: linear-gradient(var(--ink), var(--graphite) 70vh); color: var(--ivory); }
+.gamesStage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; padding: 0 var(--gutter); --scan: 0; --marks: 0; --shared: 0; --collapse: 0; --fill: 0; --sort: 0; --ghost: 0;
+  --title: clamp(36px, 3.7vw, 60px); --chart-top: calc(var(--bar-h) + 4svh + var(--title) * 1.04 + 32px); --copy-bottom: 4svh; --chart-bottom: calc(var(--copy-bottom) + 108px); }
+.gamesHead { position: absolute; left: var(--gutter); right: var(--gutter); top: calc(var(--bar-h) + 4svh); display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
+.gamesCount { flex-shrink: 0; font: 400 15px/1.4 var(--sans); color: var(--ivory-dim); opacity: 0; }
+.gamesCount span { font: 500 20px/1.2 var(--sans); color: var(--ivory); font-variant-numeric: tabular-nums; }
+
+.strips { position: absolute; left: var(--gutter); right: var(--gutter); top: var(--chart-top); bottom: var(--chart-bottom); display: flex; flex-direction: column; justify-content: space-between; list-style: none; margin: 0; padding: 0; }
+.strip { --strip-x: 110px; --strip-w: calc(100% - 110px); --f: clamp(0, calc(var(--collapse) * 1.6 - var(--i) * .066), 1);
+  position: relative; flex: 0 0 auto; height: calc(10% - 8px); min-height: 20px;
+  opacity: calc((1 - var(--shared) * .7) * (1 - var(--f))); transform: scaleY(calc(1 - var(--f))); transform-origin: 50% 50%; }
+.strip[data-lit] { opacity: calc(1 - var(--f)); }
+.stripLabel { position: absolute; left: 0; top: 50%; transform: translateY(-50%); font: 400 13px/1 var(--sans); color: var(--ivory-dim); white-space: nowrap; }
+.strip[data-first] .stripLabel { color: var(--ivory); }
+.stripSvg { position: absolute; left: var(--strip-x); top: 0; width: var(--strip-w); height: 100%; overflow: visible;
+  clip-path: inset(-20% calc((1 - var(--scan)) * 100%) -20% 0); }
+.strip[data-first] .stripSvg { clip-path: none; }
+.stripZero { stroke: rgba(239, 230, 212, .16); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.stripUp { fill: rgba(239, 230, 212, .1); }
+.stripDown { fill: rgba(214, 52, 79, .16); }
+.strip[data-lit] .stripDown { fill: rgba(214, 52, 79, calc(.16 + var(--shared) * .18)); }
+.stripLine { fill: none; stroke: var(--ivory); stroke-width: 1.6; stroke-linejoin: round; }
+.strip[data-lit] .stripLine { stroke: color-mix(in srgb, var(--red-dark) calc(var(--shared) * 100%), var(--ivory)); stroke-width: 2.1; }
+.blunderMark { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--red-dark); opacity: var(--marks); transform: scale(calc(.4 + var(--marks) * .6)); }
+.rootTick { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid var(--red-dark); background: var(--graphite); opacity: var(--marks); transform: scale(calc(.4 + var(--marks) * .6)); }
+.strip[data-first] .blunderMark, .strip[data-first] .rootTick { opacity: 1; transform: none; }
+.strip::after { content: ''; position: absolute; top: 12%; bottom: 12%; width: 3px; margin-left: -1.5px; left: calc(var(--strip-x) + var(--strip-w) * min(var(--scan), var(--w))); background: var(--ivory); opacity: calc(min(1, var(--scan) * 30) * (1 - var(--marks)) * .9); }
+.strip[data-first]::after { display: none; }
+.chapter .strip[data-row-first] { opacity: calc(var(--handoff) * (1 - var(--f))); }
+
+.batch { position: absolute; left: var(--gutter); right: var(--gutter); top: var(--chart-top); bottom: var(--chart-bottom); display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(5, 1fr); gap: 8px; }
+.batchMark { --on: clamp(0, calc(var(--fill) * var(--n) - var(--i)), 1); position: relative; background: rgba(239, 230, 212, .07);
+  opacity: calc(max(var(--on), var(--ghost) * .35) * (1 - var(--sort) * .72)); transform: translateY(calc((1 - var(--on)) * 6px)) scale(calc(1 - var(--sort) * .16)); }
+.batchMark[data-red] { background: color-mix(in srgb, var(--graphite-2) calc(var(--on) * 100%), rgba(239, 230, 212, .07)); outline: 2px solid color-mix(in srgb, var(--red-dark) calc(var(--on) * 100%), transparent); outline-offset: -2px;
+  opacity: max(var(--on), var(--ghost) * .35); transform: translateY(calc((1 - var(--on)) * 6px - var(--sort) * 6px)) scale(calc(1 + var(--sort) * .05)); z-index: 1; }
+.batchMark svg { position: absolute; inset: 14% 8%; width: 84%; height: 72%; overflow: visible; opacity: var(--on); }
+.batchMark line { stroke: rgba(239, 230, 212, .14); stroke-width: .5; vector-effect: non-scaling-stroke; }
+.batchMark polyline { fill: none; stroke: rgba(239, 230, 212, .5); stroke-width: 1.2; stroke-linejoin: round; }
+.batchMark[data-red] polyline { stroke: var(--red-dark); stroke-width: 1.6; }
+
+.gamesCopy { position: absolute; left: var(--gutter); right: var(--gutter); bottom: var(--copy-bottom); height: 2.6em; font: 400 clamp(24px, 2.2vw, 34px)/1.18 var(--serif); color: var(--ivory); }
+.gamesLine { position: absolute; left: 0; bottom: 0; max-width: 34em; text-wrap: balance; opacity: 0; }
+.gamesLine:first-child { opacity: 1; }
+.redCount { color: var(--red-dark); font-variant-numeric: tabular-nums; }
+.gamesSource { display: block; margin-top: 10px; font: 400 14px/1.4 var(--sans); color: var(--ivory-dim); }
+
+@media (max-width: 760px) {
+  .games { height: 210vh; }
+  .gamesHead { top: 12svh; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .gamesCount { font-size: 13px; }
+  .gamesStage { --chart-top: calc(12svh + 128px); --copy-bottom: 5svh; --chart-bottom: calc(var(--copy-bottom) + 140px); }
+  .strip { --strip-x: 72px; --strip-w: calc(100% - 72px); height: calc(10% - 5px); }
+  .stripLabel { font-size: 11px; }
+  .batch { gap: 4px; }
+  .gamesCopy { height: 5em; font-size: 21px; }
+  .gamesSource { font-size: 12px; margin-top: 6px; }
+}
+@media (max-height: 520px) {
+  .gamesStage { --chart-top: calc(var(--bar-h) + 64px); --copy-bottom: 4svh; --chart-bottom: calc(4svh + 104px); }
+  .batch { grid-template-columns: repeat(17, 1fr); grid-template-rows: repeat(3, 1fr); gap: 4px; }
+  .gamesHead { top: calc(var(--bar-h) + 12px); }
+  .gamesCopy { font-size: 19px; }
+}
+@media (max-width: 359px) {
+  .gamesCount { display: none; }
+  .gamesCopy { font-size: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .games { height: auto; padding: 96px 0; }
+  .gamesStage { position: relative; height: auto; overflow: visible; --scan: 1; --marks: 1; --shared: 1; --collapse: 0; --fill: 1; --ghost: 1; }
+  .gamesHead, .strips, .gamesCopy, .batch { position: relative; left: auto; right: auto; top: auto; bottom: auto; }
+  .strips { height: 420px; margin-top: 48px; }
+  .strip { height: 34px; }
+  .strip::after { display: none; }
+  .gamesCount { opacity: 1; }
+  .batch { margin-top: 40px; height: 300px; --sort: 0; }
+  .gamesCopy { height: auto; margin-top: 40px; display: flex; flex-direction: column; gap: 16px; }
+  .gamesLine { position: static; opacity: 1; }
+  .chapter .strip[data-row-first] { opacity: 1; }
+}
+
+@media (min-width: 1800px) {
+  .gamesStage { --title: clamp(60px, 3.4vw, 92px); }
+  .gamesCount span { font-size: clamp(20px, 1.1vw, 30px); }
+  .gamesCopy { font-size: clamp(34px, 1.9vw, 52px); }
+  .stripLabel { font-size: clamp(13px, .7vw, 18px); }
+}

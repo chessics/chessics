@@ -1,0 +1,95 @@
+.boardStory { position: relative; height: 350vh; background: var(--ink); }
+.boardStage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; --paint: 1; }
+.canvasWrap { position: absolute; inset: 0; transform: translateY(calc(var(--exit, 0) * 42%)); }
+.paintLayer { position: absolute; inset: 0; opacity: calc(var(--paint) * var(--enter, 0)); pointer-events: none; }
+.boardStory[data-paint-off] .paintLayer { visibility: hidden; }
+.paintLayer img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%;
+  filter: brightness(1.3) contrast(1.06); transform: translate(9%, -12%) scale(calc(1.42 + var(--paint) * .06)); transform-origin: 50% 58.5%; -webkit-user-drag: none; user-select: none; }
+.paintLayer::after { content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 34% 30% at 57% 52%, rgba(255, 190, 112, .12) 0, rgba(255, 190, 112, 0) 70%),
+    radial-gradient(ellipse 80% 75% at 57% 52%, rgba(13, 11, 9, 0) 30%, rgba(13, 11, 9, .7) 100%); }
+.canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: calc(1 - var(--paint)); }
+.canvasFade { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease; }
+.boardStory[data-ready] .canvasFade { opacity: 1; }
+.boardStory[data-lost] .canvasFade { opacity: 0; }
+.stillFade { position: absolute; inset: 0; transition: opacity .6s ease; }
+.boardStory[data-ready]:not([data-lost]) .stillFade { opacity: 0; }
+.stageStill { position: absolute; left: 50%; top: 46%; width: min(52vh, 40vw); transform: translate(-30%, -50%); opacity: calc(1 - var(--paint)); }
+.poolGlow { position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 46% 50% at 62% 46%, rgba(255, 190, 112, .07) 0, rgba(255, 190, 112, 0) 70%),
+    radial-gradient(ellipse 110% 95% at 60% 46%, rgba(13, 11, 9, 0) 58%, rgba(13, 11, 9, .9) 100%); }
+.scrim { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(13, 11, 9, .94) 0, rgba(13, 11, 9, .8) 24%, rgba(13, 11, 9, 0) 42%); }
+
+.beats { position: absolute; left: var(--gutter); top: 46%; width: min(33vw, 480px); z-index: 2; }
+.beat { position: absolute; left: 0; top: 0; translate: 0 -50%; font: 400 clamp(28px, 2.5vw, 40px)/1.14 var(--serif); letter-spacing: -.01em; color: var(--ivory); text-wrap: pretty; will-change: opacity, transform; }
+.beatTitle { font-size: clamp(40px, 3.8vw, 64px); line-height: 1; letter-spacing: -.02em; }
+.beatSmall { display: block; margin-top: 14px; font: 400 18px/1.5 var(--sans); color: var(--ivory-2); letter-spacing: 0; max-width: 26em; }
+.beatSource { font-size: clamp(26px, 2.2vw, 34px); line-height: 1.2; }
+.redWord { color: var(--red-dark); white-space: nowrap; }
+.san { white-space: nowrap; font-variant-numeric: lining-nums; }
+.rewindWord { display: block; font: 400 clamp(96px, 11vw, 176px)/.86 var(--serif); letter-spacing: -.035em; color: var(--ivory); }
+.inlineCta { position: absolute; left: var(--gutter); top: calc(46% + 70px); z-index: 3; min-height: 48px; padding: 0 22px; border: 0; background: var(--ivory); color: var(--ink); font: 600 15px var(--sans); cursor: pointer; opacity: 0; transition: background-color .15s ease, transform .15s ease-out; }
+.inlineCta:active { transform: scale(.96); }
+.inlineCta:focus-visible { outline: 2px solid var(--ivory); outline-offset: 3px; }
+
+.ribbonBand { position: absolute; left: 0; right: 0; bottom: 0; height: 240px; z-index: 2; pointer-events: none;
+  opacity: calc(1 - min(1, var(--exit, 0) * 4));
+  background: linear-gradient(to top, var(--ink) 0, var(--ink) 38%, rgba(13, 11, 9, .82) 56%, rgba(13, 11, 9, .4) 76%, rgba(13, 11, 9, 0) 100%); }
+.ribbon { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 30px; height: 56px; }
+.boardStage::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 72px; z-index: 1; pointer-events: none;
+  opacity: min(1, calc(var(--exit, 0) * 6)); background: linear-gradient(to top, var(--ink), rgba(13, 11, 9, 0)); }
+
+.stillBoards { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .beat { opacity: 0; visibility: hidden; }
+}
+
+@media (max-width: 760px) {
+  .boardStory { height: 310vh; }
+}
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .paintLayer { display: none; }
+  .canvas, .stageStill { opacity: 1; }
+  .poolGlow { background:
+    radial-gradient(ellipse 80% 40% at 50% 56%, rgba(255, 190, 112, .08) 0, rgba(255, 190, 112, 0) 70%),
+    radial-gradient(ellipse 120% 90% at 50% 56%, rgba(13, 11, 9, 0) 55%, rgba(13, 11, 9, .9) 100%); }
+  .scrim { background: linear-gradient(180deg, rgba(13, 11, 9, .95) 0, rgba(13, 11, 9, .82) 24%, rgba(13, 11, 9, 0) 40%); }
+  .beats { left: var(--gutter); right: var(--gutter); top: max(84px, 11svh); width: auto; }
+  .beat { translate: none; font-size: 24px; line-height: 1.18; }
+  .beatTitle { font-size: 40px; }
+  .beatSmall { font-size: 16px; margin-top: 10px; }
+  .beatSource { font-size: 22px; }
+  .rewindWord { font-size: 76px; }
+  .inlineCta { top: auto; bottom: 128px; left: var(--gutter); right: var(--gutter); }
+  .stageStill { width: 90vw; left: 5vw; top: 56%; transform: translate(0, -50%); }
+  .ribbonBand { height: 170px; }
+  .ribbon { bottom: 24px; height: 42px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boardStory { height: auto; padding: 120px var(--gutter) 96px; }
+  .boardStage { display: none; }
+  .stillBoards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; max-width: 1100px; }
+  .stillTitle { grid-column: 1 / -1; font: 400 clamp(40px, 4.4vw, 68px)/1.02 var(--serif); letter-spacing: -.02em; }
+  .stillLine { grid-column: 1 / -1; margin-top: -16px; max-width: 40em; font: 400 19px/1.5 var(--sans); color: var(--ivory-2); }
+  .stillBoards figure { margin: 0; }
+  .stillBoards figcaption { margin-top: 14px; font: 400 17px/1.5 var(--sans); color: var(--ivory-2); }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 760px) {
+  .stillBoards { grid-template-columns: 1fr; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .inlineCta:hover { background: #fff8ea; }
+}
+
+@media (min-width: 1800px) {
+  .beat { font-size: clamp(40px, 2.3vw, 60px); }
+  .beatTitle { font-size: clamp(64px, 3.6vw, 96px); }
+  .beatSmall { font-size: clamp(18px, 1vw, 26px); }
+  .beats { width: min(34vw, 820px); }
+  .rewindWord { font-size: clamp(176px, 10vw, 280px); }
+}

@@ -18,6 +18,7 @@ Chessics is built on the open-source software below. Each keeps its own license.
 | [Supabase JS](https://github.com/supabase/supabase-js) and [@supabase/ssr](https://github.com/supabase/ssr) | MIT | Supabase |
 | [Lucide](https://github.com/lucide-icons/lucide) (lucide-react): icons | ISC | Lucide contributors |
 | [clsx](https://github.com/lukeed/clsx) | MIT | Luke Edwards |
+| [three.js](https://github.com/mrdoob/three.js) (three) 0.187.0: the 3D board on the landing page, loaded only when it scrolls near | MIT | three.js authors |
 | [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) (build time) | MIT | Tailwind Labs |
 | Cormorant Garamond, DM Sans, JetBrains Mono, EB Garamond, Geist, via Google Fonts | SIL Open Font License 1.1 | their designers |
 | [@vercel/analytics](https://github.com/vercel/analytics) 2.0.1: cookieless page-view counts | MIT | Vercel |
@@ -26,7 +27,7 @@ Chessics is built on the open-source software below. Each keeps its own license.
 
 | Software | License | Use |
 |---|---|---|
-| [Stockfish](https://github.com/official-stockfish/Stockfish) | GPL-3.0 | Every evaluation in the analysis. Runs on the analysis worker; never sent to the browser |
+| [Stockfish](https://github.com/official-stockfish/Stockfish) | GPL-3.0 | Every evaluation in the analysis. Runs on the analysis worker; never sent to the browser. The landing page's evaluations were computed offline by `scripts/landing/bake.mjs` and stored as JSON |
 | [Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript) | MIT | Calls Claude to write the game narratives. Stockfish supplies every chess fact; the model writes language only |
 | [@upstash/redis](https://github.com/upstash/redis-js) and [@upstash/ratelimit](https://github.com/upstash/ratelimit-js) | MIT | Job queue and rate limits |
 | [@vercel/functions](https://github.com/vercel/vercel/tree/main/packages/functions) 1.6.0 | Apache-2.0 | Lets the product-event counts finish writing after the response is sent |

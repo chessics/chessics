@@ -1,0 +1,303 @@
+{
+ "engine": "Stockfish 18, depth 16 for the grading, one thread; the line's evals are Stockfish 16, depth 18, one thread",
+ "game": "9915c946",
+ "source": "One of the six proof games (proof.json, game 9915c946), a real game. White to move.",
+ "fen": "r2qk1nr/ppp2ppp/2np4/2b1p3/2B1PPb1/3P1N2/PPP3PP/RNBQK2R w KQkq - 2 6",
+ "orientation": "white",
+ "evalBefore": -7,
+ "best": {
+  "san": "c3",
+  "from": "c2",
+  "to": "c3",
+  "fen": "r2qk1nr/ppp2ppp/2np4/2b1p3/2B1PPb1/2PP1N2/PP4PP/RNBQK2R b KQkq - 0 6"
+ },
+ "played": {
+  "san": "h3",
+  "from": "h2",
+  "to": "h3"
+ },
+ "verdicts": [
+  {
+   "san": "c3",
+   "from": "c2",
+   "to": "c3",
+   "cp": 13,
+   "correct": true
+  },
+  {
+   "san": "Rf1",
+   "from": "h1",
+   "to": "f1",
+   "cp": -57,
+   "correct": false
+  },
+  {
+   "san": "f5",
+   "from": "f4",
+   "to": "f5",
+   "cp": -61,
+   "correct": false
+  },
+  {
+   "san": "Bb3",
+   "from": "c4",
+   "to": "b3",
+   "cp": -78,
+   "correct": false
+  },
+  {
+   "san": "Bb5",
+   "from": "c4",
+   "to": "b5",
+   "cp": -78,
+   "correct": false
+  },
+  {
+   "san": "h3",
+   "from": "h2",
+   "to": "h3",
+   "cp": -107,
+   "correct": false
+  },
+  {
+   "san": "Nbd2",
+   "from": "b1",
+   "to": "d2",
+   "cp": -114,
+   "correct": false
+  },
+  {
+   "san": "Qd2",
+   "from": "d1",
+   "to": "d2",
+   "cp": -114,
+   "correct": false
+  },
+  {
+   "san": "b4",
+   "from": "b2",
+   "to": "b4",
+   "cp": -116,
+   "correct": false
+  },
+  {
+   "san": "g3",
+   "from": "g2",
+   "to": "g3",
+   "cp": -119,
+   "correct": false
+  },
+  {
+   "san": "Nc3",
+   "from": "b1",
+   "to": "c3",
+   "cp": -120,
+   "correct": false
+  },
+  {
+   "san": "fxe5",
+   "from": "f4",
+   "to": "e5",
+   "cp": -123,
+   "correct": false
+  },
+  {
+   "san": "Bd2",
+   "from": "c1",
+   "to": "d2",
+   "cp": -125,
+   "correct": false
+  },
+  {
+   "san": "Bd5",
+   "from": "c4",
+   "to": "d5",
+   "cp": -125,
+   "correct": false
+  },
+  {
+   "san": "Na3",
+   "from": "b1",
+   "to": "a3",
+   "cp": -132,
+   "correct": false
+  },
+  {
+   "san": "h4",
+   "from": "h2",
+   "to": "h4",
+   "cp": -149,
+   "correct": false
+  },
+  {
+   "san": "Kf1",
+   "from": "e1",
+   "to": "f1",
+   "cp": -150,
+   "correct": false
+  },
+  {
+   "san": "a3",
+   "from": "a2",
+   "to": "a3",
+   "cp": -183,
+   "correct": false
+  },
+  {
+   "san": "a4",
+   "from": "a2",
+   "to": "a4",
+   "cp": -198,
+   "correct": false
+  },
+  {
+   "san": "Kd2",
+   "from": "e1",
+   "to": "d2",
+   "cp": -208,
+   "correct": false
+  },
+  {
+   "san": "d4",
+   "from": "d3",
+   "to": "d4",
+   "cp": -219,
+   "correct": false
+  },
+  {
+   "san": "Ke2",
+   "from": "e1",
+   "to": "e2",
+   "cp": -235,
+   "correct": false
+  },
+  {
+   "san": "b3",
+   "from": "b2",
+   "to": "b3",
+   "cp": -237,
+   "correct": false
+  },
+  {
+   "san": "Qe2",
+   "from": "d1",
+   "to": "e2",
+   "cp": -315,
+   "correct": false
+  },
+  {
+   "san": "Bxf7+",
+   "from": "c4",
+   "to": "f7",
+   "cp": -316,
+   "correct": false
+  },
+  {
+   "san": "Ng5",
+   "from": "f3",
+   "to": "g5",
+   "cp": -387,
+   "correct": false
+  },
+  {
+   "san": "Ba6",
+   "from": "c4",
+   "to": "a6",
+   "cp": -420,
+   "correct": false
+  },
+  {
+   "san": "Rg1",
+   "from": "h1",
+   "to": "g1",
+   "cp": -443,
+   "correct": false
+  },
+  {
+   "san": "Be6",
+   "from": "c4",
+   "to": "e6",
+   "cp": -456,
+   "correct": false
+  },
+  {
+   "san": "Be3",
+   "from": "c1",
+   "to": "e3",
+   "cp": -473,
+   "correct": false
+  },
+  {
+   "san": "Nxe5",
+   "from": "f3",
+   "to": "e5",
+   "cp": -505,
+   "correct": false
+  },
+  {
+   "san": "Nfd2",
+   "from": "f3",
+   "to": "d2",
+   "cp": -568,
+   "correct": false
+  },
+  {
+   "san": "Ng1",
+   "from": "f3",
+   "to": "g1",
+   "cp": -568,
+   "correct": false
+  },
+  {
+   "san": "Nd4",
+   "from": "f3",
+   "to": "d4",
+   "cp": -591,
+   "correct": false
+  },
+  {
+   "san": "Nh4",
+   "from": "f3",
+   "to": "h4",
+   "cp": -682,
+   "correct": false
+  }
+ ],
+ "branch": [
+  {
+   "san": "h3",
+   "from": "h2",
+   "to": "h3",
+   "fen": "r2qk1nr/ppp2ppp/2np4/2b1p3/2B1PPb1/3P1N1P/PPP3P1/RNBQK2R b KQkq - 0 6",
+   "eval": -93
+  },
+  {
+   "san": "Bxf3",
+   "from": "g4",
+   "to": "f3",
+   "fen": "r2qk1nr/ppp2ppp/2np4/2b1p3/2B1PP2/3P1b1P/PPP3P1/RNBQK2R w KQkq - 0 7",
+   "eval": -96
+  },
+  {
+   "san": "gxf3",
+   "from": "g2",
+   "to": "f3",
+   "fen": "r2qk1nr/ppp2ppp/2np4/2b1p3/2B1PP2/3P1P1P/PPP5/RNBQK2R b KQkq - 0 7",
+   "eval": -245
+  },
+  {
+   "san": "Qh4+",
+   "from": "d8",
+   "to": "h4",
+   "fen": "r3k1nr/ppp2ppp/2np4/2b1p3/2B1PP1q/3P1P1P/PPP5/RNBQK2R w KQkq - 1 8",
+   "eval": -269
+  },
+  {
+   "san": "Ke2",
+   "from": "e1",
+   "to": "e2",
+   "fen": "r3k1nr/ppp2ppp/2np4/2b1p3/2B1PP1q/3P1P1P/PPP1K3/RNBQ3R b kq - 2 8",
+   "eval": -10000
+  }
+ ]
+}

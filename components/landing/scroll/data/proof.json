@@ -1,0 +1,379 @@
+{
+ "source": "Board 1 is the story game (data/story.json). Boards 2 to 6 are five games of one stripped real batch of 50 (app/dev/report/fixture-v2-two-habits.json). Each root passes lib/chains/real-chain.ts on the evals here.",
+ "engine": "Stockfish 16, depth 18, one thread",
+ "games": 50,
+ "order": [
+  "18c68d05",
+  "ef2f83f3",
+  "68d8ac42",
+  "12531950",
+  "751a1cc9",
+  "bbaf23f8",
+  "aed8042c",
+  "226e6df2",
+  "60ec15d8",
+  "16e98a27",
+  "2883d57c",
+  "6f0b51f8",
+  "0a689063",
+  "03ff3eb0",
+  "081d86fe",
+  "7d9c774c",
+  "98adbcfb",
+  "110c5b72",
+  "92299f98",
+  "7bf50018",
+  "a540d378",
+  "a42338ef",
+  "038befa3",
+  "b3424118",
+  "9915c946",
+  "d735eae6",
+  "b2f83713",
+  "7367043e",
+  "621aa0ed",
+  "34701978",
+  "04cdb718",
+  "e7a2d8f9",
+  "81bbf2f4",
+  "0cb58bf0",
+  "ac98f386",
+  "ed23a025",
+  "10b58a57",
+  "52e24467",
+  "f35676d0",
+  "ecd034a1",
+  "5f2ac2fc",
+  "ad53d5d0",
+  "f5884913",
+  "1af06175",
+  "735b07e6",
+  "0a159998",
+  "958f5d01",
+  "3e6e06b3",
+  "4e70bcc5",
+  "4215c8e7"
+ ],
+ "slideGames": [
+  "16e98a27",
+  "98adbcfb",
+  "038befa3",
+  "9915c946",
+  "04cdb718",
+  "ed23a025"
+ ],
+ "boards": [
+  {
+   "game": "story",
+   "fen": "r2q1rk1/ppp1bppp/2npbn2/3N2B1/2Q1PP2/8/PPP3PP/2KR1BNR b - - 2 9",
+   "orientation": "black",
+   "color": "black",
+   "moveNo": 9,
+   "move": {
+    "san": "Nxd5",
+    "from": "f6",
+    "to": "d5"
+   },
+   "evalBefore": 24,
+   "line": [
+    {
+     "san": "Nxd5",
+     "from": "f6",
+     "to": "d5",
+     "fen": "r2q1rk1/ppp1bppp/2npb3/3n2B1/2Q1PP2/8/PPP3PP/2KR1BNR w - - 0 10",
+     "eval": 89
+    },
+    {
+     "san": "exd5",
+     "from": "e4",
+     "to": "d5",
+     "fen": "r2q1rk1/ppp1bppp/2npb3/3P2B1/2Q2P2/8/PPP3PP/2KR1BNR b - - 0 10",
+     "eval": 94
+    },
+    {
+     "san": "Bxg5",
+     "from": "e7",
+     "to": "g5",
+     "fen": "r2q1rk1/ppp2ppp/2npb3/3P2b1/2Q2P2/8/PPP3PP/2KR1BNR w - - 0 11",
+     "eval": 101
+    },
+    {
+     "san": "dxe6",
+     "from": "d5",
+     "to": "e6",
+     "fen": "r2q1rk1/ppp2ppp/2npP3/6b1/2Q2P2/8/PPP3PP/2KR1BNR b - - 0 11",
+     "eval": 102
+    },
+    {
+     "san": "Bf6",
+     "from": "g5",
+     "to": "f6",
+     "fen": "r2q1rk1/ppp2ppp/2npPb2/8/2Q2P2/8/PPP3PP/2KR1BNR w - - 1 12",
+     "eval": 102
+    },
+    {
+     "san": "exf7+",
+     "from": "e6",
+     "to": "f7",
+     "fen": "r2q1rk1/ppp2Ppp/2np1b2/8/2Q2P2/8/PPP3PP/2KR1BNR b - - 0 12",
+     "eval": 108
+    },
+    {
+     "san": "Rxf7",
+     "from": "f8",
+     "to": "f7",
+     "fen": "r2q2k1/ppp2rpp/2np1b2/8/2Q2P2/8/PPP3PP/2KR1BNR w - - 0 13",
+     "eval": 125
+    },
+    {
+     "san": "Qd5",
+     "from": "c4",
+     "to": "d5",
+     "fen": "r2q2k1/ppp2rpp/2np1b2/3Q4/5P2/8/PPP3PP/2KR1BNR b - - 1 13",
+     "eval": 91
+    },
+    {
+     "san": "Kf8",
+     "from": "g8",
+     "to": "f8",
+     "fen": "r2q1k2/ppp2rpp/2np1b2/3Q4/5P2/8/PPP3PP/2KR1BNR w - - 2 14",
+     "eval": 329
+    }
+   ],
+   "blunderIndex": 8,
+   "timeControl": "180"
+  },
+  {
+   "game": "98adbcfb",
+   "fen": "rn1qkb1r/pp2n1pp/2p1pp2/3pPb2/3P1B2/2N2N1P/PPP2PP1/R2QKB1R b KQkq - 0 7",
+   "orientation": "black",
+   "color": "black",
+   "moveNo": 7,
+   "move": {
+    "san": "g5",
+    "from": "g7",
+    "to": "g5"
+   },
+   "evalBefore": 6,
+   "line": [
+    {
+     "san": "g5",
+     "from": "g7",
+     "to": "g5",
+     "fen": "rn1qkb1r/pp2n2p/2p1pp2/3pPbp1/3P1B2/2N2N1P/PPP2PP1/R2QKB1R w KQkq - 0 8",
+     "eval": 149
+    },
+    {
+     "san": "Be3",
+     "from": "f4",
+     "to": "e3",
+     "fen": "rn1qkb1r/pp2n2p/2p1pp2/3pPbp1/3P4/2N1BN1P/PPP2PP1/R2QKB1R b KQkq - 1 8",
+     "eval": 133
+    },
+    {
+     "san": "g4",
+     "from": "g5",
+     "to": "g4",
+     "fen": "rn1qkb1r/pp2n2p/2p1pp2/3pPb2/3P2p1/2N1BN1P/PPP2PP1/R2QKB1R w KQkq - 0 9",
+     "eval": 226
+    },
+    {
+     "san": "hxg4",
+     "from": "h3",
+     "to": "g4",
+     "fen": "rn1qkb1r/pp2n2p/2p1pp2/3pPb2/3P2P1/2N1BN2/PPP2PP1/R2QKB1R b KQkq - 0 9",
+     "eval": 184
+    },
+    {
+     "san": "Bxg4",
+     "from": "f5",
+     "to": "g4",
+     "fen": "rn1qkb1r/pp2n2p/2p1pp2/3pP3/3P2b1/2N1BN2/PPP2PP1/R2QKB1R w KQkq - 0 10",
+     "eval": 192
+    },
+    {
+     "san": "Be2",
+     "from": "f1",
+     "to": "e2",
+     "fen": "rn1qkb1r/pp2n2p/2p1pp2/3pP3/3P2b1/2N1BN2/PPP1BPP1/R2QK2R b KQkq - 1 10",
+     "eval": 141
+    },
+    {
+     "san": "Rg8",
+     "from": "h8",
+     "to": "g8",
+     "fen": "rn1qkbr1/pp2n2p/2p1pp2/3pP3/3P2b1/2N1BN2/PPP1BPP1/R2QK2R w KQq - 2 11",
+     "eval": 544
+    }
+   ],
+   "blunderIndex": 6,
+   "timeControl": "600"
+  },
+  {
+   "game": "9915c946",
+   "fen": "r2qk1nr/ppp2ppp/2np4/2b1p3/2B1PPb1/3P1N2/PPP3PP/RNBQK2R w KQkq - 2 6",
+   "orientation": "white",
+   "color": "white",
+   "moveNo": 6,
+   "move": {
+    "san": "h3",
+    "from": "h2",
+    "to": "h3"
+   },
+   "evalBefore": -7,
+   "line": [
+    {
+     "san": "h3",
+     "from": "h2",
+     "to": "h3",
+     "fen": "r2qk1nr/ppp2ppp/2np4/2b1p3/2B1PPb1/3P1N1P/PPP3P1/RNBQK2R b KQkq - 0 6",
+     "eval": -93
+    },
+    {
+     "san": "Bxf3",
+     "from": "g4",
+     "to": "f3",
+     "fen": "r2qk1nr/ppp2ppp/2np4/2b1p3/2B1PP2/3P1b1P/PPP3P1/RNBQK2R w KQkq - 0 7",
+     "eval": -96
+    },
+    {
+     "san": "gxf3",
+     "from": "g2",
+     "to": "f3",
+     "fen": "r2qk1nr/ppp2ppp/2np4/2b1p3/2B1PP2/3P1P1P/PPP5/RNBQK2R b KQkq - 0 7",
+     "eval": -245
+    },
+    {
+     "san": "Qh4+",
+     "from": "d8",
+     "to": "h4",
+     "fen": "r3k1nr/ppp2ppp/2np4/2b1p3/2B1PP1q/3P1P1P/PPP5/RNBQK2R w KQkq - 1 8",
+     "eval": -269
+    },
+    {
+     "san": "Ke2",
+     "from": "e1",
+     "to": "e2",
+     "fen": "r3k1nr/ppp2ppp/2np4/2b1p3/2B1PP1q/3P1P1P/PPP1K3/RNBQ3R b kq - 2 8",
+     "eval": -10000
+    }
+   ],
+   "blunderIndex": 4,
+   "timeControl": "180+2"
+  },
+  {
+   "game": "038befa3",
+   "fen": "rnbq1rk1/ppp1ppbp/3p1np1/8/3P1B2/2P1PN2/PP1N1PPP/R2QKB1R b KQ - 1 6",
+   "orientation": "black",
+   "color": "black",
+   "moveNo": 6,
+   "move": {
+    "san": "e5",
+    "from": "e7",
+    "to": "e5"
+   },
+   "evalBefore": -3,
+   "line": [
+    {
+     "san": "e5",
+     "from": "e7",
+     "to": "e5",
+     "fen": "rnbq1rk1/ppp2pbp/3p1np1/4p3/3P1B2/2P1PN2/PP1N1PPP/R2QKB1R w KQ - 0 7",
+     "eval": 103
+    },
+    {
+     "san": "dxe5",
+     "from": "d4",
+     "to": "e5",
+     "fen": "rnbq1rk1/ppp2pbp/3p1np1/4P3/5B2/2P1PN2/PP1N1PPP/R2QKB1R b KQ - 0 7",
+     "eval": 89
+    },
+    {
+     "san": "Re8",
+     "from": "f8",
+     "to": "e8",
+     "fen": "rnbqr1k1/ppp2pbp/3p1np1/4P3/5B2/2P1PN2/PP1N1PPP/R2QKB1R w KQ - 1 8",
+     "eval": 539
+    }
+   ],
+   "blunderIndex": 2,
+   "timeControl": "600"
+  },
+  {
+   "game": "16e98a27",
+   "fen": "r7/3bk3/2p1p3/1p1p1p1p/1P1PnPpP/2N1P1P1/1K6/5B1R w - - 7 30",
+   "orientation": "white",
+   "color": "white",
+   "moveNo": 30,
+   "move": {
+    "san": "Bd3",
+    "from": "f1",
+    "to": "d3"
+   },
+   "evalBefore": 0,
+   "line": [
+    {
+     "san": "Bd3",
+     "from": "f1",
+     "to": "d3",
+     "fen": "r7/3bk3/2p1p3/1p1p1p1p/1P1PnPpP/2NBP1P1/1K6/7R b - - 8 30",
+     "eval": -171
+    },
+    {
+     "san": "Nf2",
+     "from": "e4",
+     "to": "f2",
+     "fen": "r7/3bk3/2p1p3/1p1p1p1p/1P1P1PpP/2NBP1P1/1K3n2/7R w - - 9 31",
+     "eval": -70
+    },
+    {
+     "san": "Ra1",
+     "from": "h1",
+     "to": "a1",
+     "fen": "r7/3bk3/2p1p3/1p1p1p1p/1P1P1PpP/2NBP1P1/1K3n2/R7 b - - 10 31",
+     "eval": -489
+    }
+   ],
+   "blunderIndex": 2,
+   "timeControl": "600"
+  },
+  {
+   "game": "ed23a025",
+   "fen": "8/1k6/1p1r3p/2p1nqp1/8/1R1P1PQN/2P3PP/6K1 b - - 1 32",
+   "orientation": "black",
+   "color": "black",
+   "moveNo": 32,
+   "move": {
+    "san": "g4",
+    "from": "g5",
+    "to": "g4"
+   },
+   "evalBefore": 20,
+   "line": [
+    {
+     "san": "g4",
+     "from": "g5",
+     "to": "g4",
+     "fen": "8/1k6/1p1r3p/2p1nq2/6p1/1R1P1PQN/2P3PP/6K1 w - - 0 33",
+     "eval": 135
+    },
+    {
+     "san": "fxg4",
+     "from": "f3",
+     "to": "g4",
+     "fen": "8/1k6/1p1r3p/2p1nq2/6P1/1R1P2QN/2P3PP/6K1 b - - 0 33",
+     "eval": 106
+    },
+    {
+     "san": "Nxg4",
+     "from": "e5",
+     "to": "g4",
+     "fen": "8/1k6/1p1r3p/2p2q2/6n1/1R1P2QN/2P3PP/6K1 w - - 0 34",
+     "eval": 4353
+    }
+   ],
+   "blunderIndex": 2,
+   "timeControl": "600"
+  }
+ ]
+}

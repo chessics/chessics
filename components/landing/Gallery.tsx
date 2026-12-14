@@ -64,6 +64,7 @@ type Phase = 'shown' | 'leaving' | 'hidden'
 
 export default function Gallery() {
   const [active, setActive] = useState(0)
+  useEffect(() => { document.documentElement.dataset.heroSlide = SLIDES[active].id }, [active])
   const [leaving, setLeaving] = useState<number | null>(null)
   const [rest, setRest] = useState(false)
   const [loaded, setLoaded] = useState<ReadonlySet<number>>(() => new Set())

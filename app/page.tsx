@@ -4,6 +4,7 @@ import Link from 'next/link'
 import Gallery from '@/components/landing/Gallery'
 import GuestAnalysis from '@/components/landing/GuestAnalysis'
 import styles from '@/components/landing/landing.module.css'
+import ScrollStory from '@/components/landing/scroll/ScrollStory'
 
 export const metadata = publicPageMetadata('/', HOME_TITLE, SITE_DESCRIPTION)
 
@@ -24,11 +25,13 @@ export default function LandingPage() {
         <div className={styles.band}>
           <div className={styles.intro}>
             <h1 id="landing-title">Find the move behind the blunder.</h1>
-            <p className={styles.subhead}>Chessics traces each blunder back to the move where it started.</p>
+            <p className={styles.subhead}>Chessics finds the earlier move where your losses begin, then trains you on it.</p>
           </div>
           <GuestAnalysis />
         </div>
       </section>
+
+      <ScrollStory />
     </main>
   )
 }

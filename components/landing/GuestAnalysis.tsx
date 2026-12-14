@@ -9,7 +9,7 @@ import { uuid } from '@/lib/uuid'
 import styles from './landing.module.css'
 import { CHESS_USERNAME_FIELD, chessUsernameText } from '@/lib/forms/chess-username-field'
 
-type Platform = 'chess.com' | 'lichess'
+export type Platform = 'chess.com' | 'lichess'
 
 interface ChessicsSession {
   username: string
@@ -25,6 +25,29 @@ interface ChessicsSession {
 type ResumeState = 'idle' | 'checking' | 'ready' | 'processing'
 
 const exampleLink = <a href="/example">See an example report</a>
+
+export const STORAGE_MESSAGE = 'Allow browser storage to start your analysis.'
+
+export function saveGuestSession(username: string, platform: Platform): boolean {
+  let savedFilter: ChessicsSession['timeControlFilter']
+  try {
+    const prev = localStorage.getItem('chessics_session')
+    if (prev) savedFilter = (JSON.parse(prev) as ChessicsSession).timeControlFilter
+  } catch {  }
+  const session: ChessicsSession = {
+    username: username.trim(),
+    platform,
+    batchSize: 10,
+    timeControlFilter: savedFilter ?? 'rapid_blitz',
+    sessionToken: uuid(),
+  }
+  try {
+    localStorage.setItem('chessics_session', JSON.stringify(session))
+  } catch {
+    return false
+  }
+  return true
+}
 
 export default function GuestAnalysis() {
   const [username, setUsername] = useState('')
@@ -86,22 +109,8 @@ export default function GuestAnalysis() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!username.trim()) { inputRef.current?.focus(); return }
-    let savedFilter: ChessicsSession['timeControlFilter']
-    try {
-      const prev = localStorage.getItem('chessics_session')
-      if (prev) savedFilter = (JSON.parse(prev) as ChessicsSession).timeControlFilter
-    } catch {  }
-    const session: ChessicsSession = {
-      username: username.trim(),
-      platform,
-      batchSize: 10,
-      timeControlFilter: savedFilter ?? 'rapid_blitz',
-      sessionToken: uuid(),
-    }
-    try {
-      localStorage.setItem('chessics_session', JSON.stringify(session))
-    } catch {
-      setError({ message: 'Allow browser storage to start your analysis.' })
+    if (!saveGuestSession(username, platform)) {
+      setError({ message: STORAGE_MESSAGE })
       return
     }
     router.push('/analyzing')

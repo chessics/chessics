@@ -1,5 +1,6 @@
 'use client'
 
+import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import { useState } from 'react'
 import { siteName, type RatingSeries } from '@/lib/home/summary'
 
@@ -12,8 +13,8 @@ function speedName(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-function shortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+function shortDate(iso: string, timeZone: string | undefined): string {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone })
 }
 
 export function chartRange(values: readonly number[]): { lo: number; hi: number } {
@@ -23,6 +24,7 @@ export function chartRange(values: readonly number[]): { lo: number; hi: number 
 }
 
 export default function RatingCard({ series }: { series: RatingSeries[] }) {
+  const timeZone = useDisplayTimeZone()
   const [pick, setPick] = useState(0)
   const [switched, setSwitched] = useState(false)
   if (series.length === 0) return null
@@ -80,7 +82,7 @@ export default function RatingCard({ series }: { series: RatingSeries[] }) {
           <polyline key={`${s.platform}:${s.speed}`} className="home-line" pathLength={1} points={line} fill="none" stroke="var(--text)" strokeWidth="1.5" />
           {habits.map(({ p, i }) => {
             const dot = <rect className="home-mark" x={x(i) - 4} y={y(p.rating) - 4} width="8" height="8" fill="var(--blunder)" />
-            const what = `${p.result === 'win' ? 'Win' : p.result === 'loss' ? 'Loss' : 'Draw'}${p.opponent ? ` against ${p.opponent}` : ''}, ${shortDate(p.at)}, rating ${p.rating}`
+            const what = `${p.result === 'win' ? 'Win' : p.result === 'loss' ? 'Loss' : 'Draw'}${p.opponent ? ` against ${p.opponent}` : ''}, ${shortDate(p.at, timeZone)}, rating ${p.rating}`
             return p.analysed ? (
               <a key={`${s.speed}:${p.id}`} href={`/games/${p.id}/review`} aria-label={`${what}. Open the review.`}>
                 <title>{what}</title>
@@ -96,8 +98,8 @@ export default function RatingCard({ series }: { series: RatingSeries[] }) {
         </svg>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }} className="home-kicker">
-        <span>{shortDate(s.points[0].at)}</span>
-        <span>{shortDate(s.points[n - 1].at)}</span>
+        <span>{shortDate(s.points[0].at, timeZone)}</span>
+        <span>{shortDate(s.points[n - 1].at, timeZone)}</span>
       </div>
       {habits.length > 0 && (
         <p className="home-kicker" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

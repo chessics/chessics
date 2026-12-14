@@ -34,11 +34,13 @@ export async function loadBatchDiagnosis<G extends GroupFacts>(
   storedGroups: readonly G[],
   gameIds: readonly string[],
   games: AccountRows['games'],
-  analyses: AccountRows['analyses']
+  analyses: AccountRows['analyses'],
+  verified?: PromiseLike<unknown>
 ): Promise<BatchDiagnosis<G>> {
   const [positionsResult, chainsResult, blunderResult] = await Promise.all([
     gameIds.length > 0
-      ? ownedPositions<AccountRows['positions'][number]>(userId, 'game_id, root_ply, tag').in('game_id', [...gameIds])
+      ? Promise.resolve(verified).then(() =>
+          ownedPositions<AccountRows['positions'][number]>(userId, 'game_id, root_ply, tag').in('game_id', [...gameIds]))
       : Promise.resolve({ data: [] }),
     analyses.length > 0
       ? supabase

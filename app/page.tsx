@@ -5,10 +5,14 @@ import Gallery from '@/components/landing/Gallery'
 import GuestAnalysis from '@/components/landing/GuestAnalysis'
 import styles from '@/components/landing/landing.module.css'
 import ScrollStory from '@/components/landing/scroll/ScrollStory'
+import * as ReactDOM from 'react-dom'
+
+const HEADLINE_FONT = '/fonts/eb-garamond-latin.woff2'
 
 export const metadata = publicPageMetadata('/', HOME_TITLE, SITE_DESCRIPTION)
 
 export default function LandingPage() {
+  ReactDOM.preload?.(HEADLINE_FONT, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' })
   return (
     <main className={styles.page}>
       <section className={styles.hero} aria-labelledby="landing-title">

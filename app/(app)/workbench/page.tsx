@@ -23,58 +23,83 @@ function lastSeen(): number | null {
   }
 }
 
+interface HomeReads {
+  loadFailed: boolean
+  home: HomeData | null
+  hasReport: boolean
+}
+
+async function readSignedInHome(
+  supabase: Awaited<ReturnType<typeof createClient>>, userId: string, verified?: PromiseLike<unknown>,
+): Promise<HomeReads> {
+  const now = Date.now()
+  const scope = await accountScope(supabase, userId).catch((err) => {
+    console.error('[workbench] linked accounts:', err)
+    return null
+  })
+  const reportRead = loadWorkbenchReport(supabase, userId, { scope, verified })
+  const homeRead =
+    scope === null
+      ? Promise.resolve(null)
+      : readHome({
+          supabase,
+          userId,
+          accountId: scopeAccountId(scope),
+          accountName: scope.scoped ? scope.active?.username ?? null : null,
+          now,
+        }).catch((err) => {
+          console.error('[workbench] home:', err)
+          return null
+        })
+  const report = await reportRead
+  const loadFailed = report.loadFailed
+  const hasReport = !!report.latestBatch
+  let home: HomeData | null = null
+
+  const homeRows = !loadFailed && report.scope !== null ? await homeRead : null
+  if (!loadFailed && report.scope !== null && homeRows) {
+    const groups = [...(report.recounted ?? report.latestBatch?.pattern_groups ?? [])].sort((a, b) => b.score - a.score)
+    const top = groups.find((g) => g.recurring) ?? null
+    try {
+      home = buildHome(homeRows, {
+        accountName: report.scope.scoped ? report.scope.active?.username ?? null : null,
+        headline: top ? { tag: top.tag, label: top.label, gameIds: top.gameIds ?? [] } : null,
+        batchId: report.latestBatch?.id ?? null,
+        lastSeen: lastSeen(),
+        now,
+      })
+    } catch (err) {
+      console.error('[workbench] home:', err)
+    }
+  }
+  return { loadFailed, home, hasReport }
+}
+
 export default async function WorkbenchPage() {
   const supabase = await createClient()
 
   const {
+    data: { session },
+  } = await supabase.auth.getSession()
+  const cookieUserId = session?.user.id ?? null
+  const userRead = supabase.auth.getUser()
+  const verified = userRead.then(({ data }) => {
+    if (!data.user || data.user.id !== cookieUserId) throw new Error('the auth server did not confirm the session user')
+  })
+  verified.catch(() => undefined)
+  const early = cookieUserId ? readSignedInHome(supabase, cookieUserId, verified) : null
+  early?.catch(() => undefined)
+  const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await userRead
 
   let loadFailed = false
   let home: HomeData | null = null
   let hasReport = false
 
   if (user) {
-    const userId = user.id
-    const now = Date.now()
-    const scope = await accountScope(supabase, userId).catch((err) => {
-      console.error('[workbench] linked accounts:', err)
-      return null
-    })
-    const reportRead = loadWorkbenchReport(supabase, userId, { scope })
-    const homeRead =
-      scope === null
-        ? Promise.resolve(null)
-        : readHome({
-            supabase,
-            userId,
-            accountId: scopeAccountId(scope),
-            accountName: scope.scoped ? scope.active?.username ?? null : null,
-            now,
-          }).catch((err) => {
-            console.error('[workbench] home:', err)
-            return null
-          })
-    const report = await reportRead
-    loadFailed = report.loadFailed
-    hasReport = !!report.latestBatch
-
-    const homeRows = !loadFailed && report.scope !== null ? await homeRead : null
-    if (!loadFailed && report.scope !== null && homeRows) {
-      const groups = [...(report.recounted ?? report.latestBatch?.pattern_groups ?? [])].sort((a, b) => b.score - a.score)
-      const top = groups.find((g) => g.recurring) ?? null
-      try {
-        home = buildHome(homeRows, {
-          accountName: report.scope.scoped ? report.scope.active?.username ?? null : null,
-          headline: top ? { tag: top.tag, label: top.label, gameIds: top.gameIds ?? [] } : null,
-          batchId: report.latestBatch?.id ?? null,
-          lastSeen: lastSeen(),
-          now,
-        })
-      } catch (err) {
-        console.error('[workbench] home:', err)
-      }
-    }
+    const reads = early && user.id === cookieUserId ? await early : await readSignedInHome(supabase, user.id)
+    ;({ loadFailed, home, hasReport } = reads)
   }
 
   return (

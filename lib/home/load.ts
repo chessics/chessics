@@ -102,6 +102,17 @@ export async function readHome(args: {
   const { supabase, userId, accountId, now } = args
   const from = windowStart(now)
 
+  const trainingRead = allRows<{ created_at: string; id: string }>((a, b) =>
+    supabase
+      .from('interactions')
+      .select('id, created_at')
+      .eq('user_id', userId)
+      .gte('created_at', new Date(from).toISOString())
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(a, b)
+  )
+  trainingRead.catch(() => undefined)
   const gamesRead = await allRows<HomeGame>((a, b) =>
     onAccount(supabase.from('games').select(GAME_COLUMNS).eq('user_id', userId), accountId)
       .order('played_at', { ascending: false })
@@ -136,16 +147,7 @@ export async function readHome(args: {
       })
     ),
     readPgns(supabase, losses.map((g) => g.id)),
-    allRows<{ created_at: string; id: string }>((a, b) =>
-      supabase
-        .from('interactions')
-        .select('id, created_at')
-        .eq('user_id', userId)
-        .gte('created_at', new Date(from).toISOString())
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true })
-        .range(a, b)
-    ),
+    trainingRead,
     args.accountName || recentGames.length === 0
       ? Promise.resolve(null)
       : supabase.from('games').select('pgn, platform, user_color').eq('id', recentGames[0].id).maybeSingle(),

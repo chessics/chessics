@@ -30,6 +30,7 @@ export async function loadWorkbenchReport(
   options: {
     scope?: AccountScope | null
     store?: RecountStore | null
+    verified?: PromiseLike<unknown>
   } = {}
 ): Promise<WorkbenchReport> {
   let latestBatch: BatchReport | null = null
@@ -145,7 +146,7 @@ export async function loadWorkbenchReport(
       chainGames = cached.chainGames
       suddenGameIds = cached.outOfNowhere
     } else {
-      const diagnosis = await loadBatchDiagnosis(supabase, userId, latestBatch.pattern_groups ?? [], ids, diagnosisGames, analyses)
+      const diagnosis = await loadBatchDiagnosis(supabase, userId, latestBatch.pattern_groups ?? [], ids, diagnosisGames, analyses, options.verified)
       recounted = diagnosis.groups
       outOfNowhere = diagnosis.outOfNowhere?.length ?? null
       chainGames = diagnosis.chainGames

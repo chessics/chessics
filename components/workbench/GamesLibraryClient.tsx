@@ -1,5 +1,6 @@
 'use client'
 
+import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -15,7 +16,7 @@ import OptionPicker from '@/components/ui/OptionPicker'
 const RETRY_LABEL = "Couldn't queue, retry"
 export const NOT_STANDARD_LABEL = "Variant, can't analyze"
 
-interface GameRow extends Game {
+interface GameRow extends Omit<Game, 'pgn'> {
   evaluated?: boolean
   overall_accuracy?: number | null
 }
@@ -79,12 +80,13 @@ function PlatformLabel({ platform }: { platform: Game['platform'] }) {
   )
 }
 
-function formatDate(iso: string | null): string {
+function formatDate(iso: string | null, timeZone: string | undefined): string {
   if (!iso) return '—'
   return new Date(iso).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: '2-digit',
+    timeZone,
   })
 }
 
@@ -119,6 +121,7 @@ function FilterTab({
 }
 
 export default function GamesLibraryClient({ games }: Props) {
+  const timeZone = useDisplayTimeZone()
   const [resultFilter, setResultFilter] = useState<ResultFilter>('all')
   const [colorFilter, setColorFilter] = useState<ColorFilter>('all')
   const [familyFilter, setFamilyFilter] = useState<string>('all')
@@ -227,8 +230,10 @@ export default function GamesLibraryClient({ games }: Props) {
         if (next.phase === 'done') {
           stopWatching(gameId)
           router.refresh()
+          return 'stop'
         } else if (next.phase === 'failed') {
           stopWatching(gameId)
+          return 'stop'
         }
       },
       onGiveUp: () => {
@@ -417,7 +422,7 @@ export default function GamesLibraryClient({ games }: Props) {
                     fontFamily: 'JetBrains Mono, monospace',
                   }}
                 >
-                  {game.played_at ? formatDate(game.played_at) : <Placeholder />}
+                  {game.played_at ? formatDate(game.played_at, timeZone) : <Placeholder />}
                 </span>
 
                 <div className="games-cell-result" style={{ padding: '0 2px' }}>

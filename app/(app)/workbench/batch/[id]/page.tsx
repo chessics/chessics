@@ -2,9 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { accuracyForReport, withAccuracy, type GameWithEmbeddedAnalysis } from '@/lib/games/accuracy'
-import { gamesWithAccuracy, previousReport, readGameAccuracies, verifiedDelta } from '@/lib/games/read-accuracy'
+import { previousReport, readGameAccuracies, readGamesWithAccuracy, verifiedDelta } from '@/lib/games/read-accuracy'
 import { one } from '@/lib/supabase/embed'
-import { MAX_IDS_PER_REQUEST } from '@/lib/supabase/row-cap'
 import { createClient } from '@/lib/supabase/server'
 import GameStrip from '@/components/report/GameStrip'
 import BatchControls from '@/components/workbench/BatchControls'
@@ -67,12 +66,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
   const storedGroups = (batch.pattern_groups ?? []) as BatchPatternGroup[]
 
   const gameIds = Array.from(new Set(batch.game_ids ?? []))
-  const gameRows: (GameWithEmbeddedAnalysis & { account_id?: string | null })[] = []
-  for (let i = 0; i < gameIds.length; i += MAX_IDS_PER_REQUEST) {
-    const { data } = await gamesWithAccuracy(supabase, true).in('id', gameIds.slice(i, i + MAX_IDS_PER_REQUEST))
-      .returns<GameWithEmbeddedAnalysis[]>()
-    gameRows.push(...(data ?? []))
-  }
+  const gameRows = await readGamesWithAccuracy<GameWithEmbeddedAnalysis & { account_id?: string | null }>(supabase, gameIds, 'all')
   const gamesById = new Map(gameRows.map(row => [row.id, withAccuracy(row)]))
   const orderedGames = gameIds.flatMap(id => gamesById.get(id) ?? [])
   const accuracy = accuracyForReport(batch, gamesById)

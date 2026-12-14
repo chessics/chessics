@@ -88,10 +88,12 @@ export default function AnalyzingPage() {
           if (data.status === 'complete') {
             clearInterval(pollRef.current!)
             finish(authed)
+            return 'stop'
           }
           if (data.status === 'failed') {
             clearInterval(pollRef.current!)
             router.push('/?error=analysis_failed')
+            return 'stop'
           }
         },
       })

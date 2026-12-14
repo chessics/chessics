@@ -50,6 +50,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   } catch {
     return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
   }
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
   if (!isAccountPlatform(body.platform)) return NextResponse.json({ error: 'invalid_platform' }, { status: 400 })
   const typed = cleanUsername(body.username)
   if (!typed) return NextResponse.json({ error: 'invalid_username' }, { status: 400 })

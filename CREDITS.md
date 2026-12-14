@@ -20,7 +20,7 @@ Chessics is built on the open-source software below. Each keeps its own license.
 | [clsx](https://github.com/lukeed/clsx) | MIT | Luke Edwards |
 | [three.js](https://github.com/mrdoob/three.js) (three) 0.187.0: the 3D board on the landing page, loaded only when it scrolls near | MIT | three.js authors |
 | [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) (build time) | MIT | Tailwind Labs |
-| Cormorant Garamond, DM Sans, JetBrains Mono, EB Garamond, Geist, via Google Fonts | SIL Open Font License 1.1 | their designers |
+| Cormorant Garamond, DM Sans, JetBrains Mono, EB Garamond, Geist, from Google Fonts (Newsreader, JetBrains Mono, EB Garamond and Geist self-hosted in `public/fonts/`) | SIL Open Font License 1.1 | their designers |
 | [@vercel/analytics](https://github.com/vercel/analytics) 2.0.1: cookieless page-view counts | MIT | Vercel |
 
 ## On the server

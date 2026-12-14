@@ -23,6 +23,7 @@ const root = story.moves[ROOT_PLY]
 const blunder = story.moves[BLUNDER_PLY - 1]
 const pawn = story.moves[ROOT_PLY + 1]
 const Move = ({ children }: { children: string }) => <span className={s.san}>{children}</span>
+const STUCK_MS = 4000
 const SOURCE = 'A real blitz game from Chess.com, June 2026. Black, rated 1781, against a 1794.'
 const FINE = 'For nine moves Stockfish has the game about even.'
 const THEN = 'The pawn then captures on e6 and f7, and the rook that recaptures is the one Black loses.'
@@ -51,6 +52,7 @@ export default function BoardStory() {
   const [otherPainting, setOtherPainting] = useState(false)
   const [ready, setReady] = useState(false)
   const [settled, setSettled] = useState(false)
+  const [stuck, setStuck] = useState(false)
   const [lost, setLost] = useState(false)
   const [lite, setLite] = useState(false)
   const [stillPly, setStillPly] = useState(0)
@@ -67,6 +69,12 @@ export default function BoardStory() {
     const id = window.setTimeout(() => setSettled(true), 700)
     return () => window.clearTimeout(id)
   }, [ready])
+
+  useEffect(() => {
+    if (!start || ready || reduced || lite) return
+    const id = window.setTimeout(() => setStuck(true), STUCK_MS)
+    return () => window.clearTimeout(id)
+  }, [start, ready, reduced, lite])
 
   useEffect(() => {
     if (!start || reduced || lost || lite || !canvas.current) return
@@ -162,7 +170,7 @@ export default function BoardStory() {
   }, !reduced)
 
   const beat = (name: BeatName) => (el: HTMLElement | null) => { beats.current[name] = el }
-  const still = !reduced && (!settled || lost || lite)
+  const still = !reduced && (lost || lite || (stuck && !settled))
 
   return (
     <section ref={section} className={s.boardStory} data-section="board" data-paint-off={phone || otherPainting ? '' : undefined} aria-labelledby="story-descent" data-ready={ready || undefined} data-lost={lost || lite || undefined}>

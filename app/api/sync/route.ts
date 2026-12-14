@@ -14,6 +14,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { track, trackSignup } from '@/lib/analytics/track'
 import { linkedAccountsEnabled } from '@/lib/flags'
 import { linkAccount, listAccounts } from '@/lib/accounts/store'
+import { checkName } from '@/lib/accounts/exists'
 import { onAccount, syncTarget } from '@/lib/accounts/rules'
 import { activeCookie } from '@/lib/accounts/cookie'
 
@@ -97,7 +98,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const accounts = await listAccounts(supabase, userId)
       const target = syncTarget(accounts, platform, username)
       if (target.kind === 'linked') accountId = target.account.id
-      else if (target.kind === 'link_first') accountId = (await linkAccount(supabase, userId, platform, username)).account.id
+      else if (target.kind === 'link_first') {
+        const check = await checkName(platform, username)
+        if (check.kind === 'not_found') return NextResponse.json({ error: 'Username not found' }, { status: 404 })
+        if (check.kind === 'unknown') return NextResponse.json({ error: 'Failed to fetch games' }, { status: 500 })
+        accountId = (await linkAccount(supabase, userId, platform, check.username)).account.id
+      }
       else {
         if (!sessionToken) return NextResponse.json({ error: NOT_YOUR_USERNAME }, { status: 403 })
         accountUserId = null

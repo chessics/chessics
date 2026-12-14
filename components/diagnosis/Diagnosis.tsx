@@ -1,5 +1,6 @@
 'use client'
 
+import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { takeFocusIfLost } from '@/components/training/focus'
@@ -191,8 +192,8 @@ export default function Diagnosis({ findings, reviewLinks, sourcesNote, reducedM
   )
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+function formatDate(iso: string, timeZone: string | undefined): string {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone })
 }
 
 const RESULT_WORD = { win: 'Won', loss: 'Lost', draw: 'Drew' } as const
@@ -212,6 +213,7 @@ function Sources({
   note?: string
   opponentsRemoved?: boolean
 }) {
+  const timeZone = useDisplayTimeZone()
   const anyCounted = rows.some((r) => r.counted)
   return (
     <div id={id} className="flex flex-col" data-sources>
@@ -222,7 +224,7 @@ function Sources({
         const cells = (
           <>
             <span className="text-xs font-mono" style={{ width: 96, color: 'var(--text-dim)' }}>
-              {r.playedAt ? formatDate(r.playedAt) : 'Undated'}
+              {r.playedAt ? formatDate(r.playedAt, timeZone) : 'Undated'}
             </span>
             <span className="text-sm flex-1 truncate" style={{ color: 'var(--text)', minWidth: 120 }}>
               {opponentsRemoved ? 'Name removed' : r.opponent ? `vs ${r.opponent}` : 'Unknown opponent'}

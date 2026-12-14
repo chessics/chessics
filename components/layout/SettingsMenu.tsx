@@ -3,7 +3,10 @@
 import { Settings } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import SettingsDialog from './SettingsDialog'
+import dynamic from 'next/dynamic'
+
+const loadDialog = () => import('./SettingsDialog')
+const SettingsDialog = dynamic(loadDialog, { ssr: false })
 
 export default function SettingsMenu({
   variant = 'icon',
@@ -16,6 +19,7 @@ export default function SettingsMenu({
 }) {
   const inSidebar = variant === 'sidebar'
   const [open, setOpen] = useState(false)
+  const [opened, setOpened] = useState(false)
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
 
@@ -23,7 +27,9 @@ export default function SettingsMenu({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => { setOpened(true); setOpen(true) }}
+        onPointerEnter={() => void loadDialog()}
+        onFocus={() => void loadDialog()}
         aria-label={inSidebar ? undefined : 'Settings'}
         aria-haspopup="dialog"
         title={inSidebar ? undefined : 'Settings'}
@@ -42,7 +48,7 @@ export default function SettingsMenu({
         <Settings size={inSidebar ? 16 : 14} aria-hidden />
         {inSidebar && 'Settings'}
       </button>
-      {mounted && createPortal(<SettingsDialog open={open} onClose={() => setOpen(false)} linkedAccounts={linkedAccounts} signedIn={signedIn} />, document.body)}
+      {mounted && opened && createPortal(<SettingsDialog open={open} onClose={() => setOpen(false)} linkedAccounts={linkedAccounts} signedIn={signedIn} />, document.body)}
     </>
   )
 }

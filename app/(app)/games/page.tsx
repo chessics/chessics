@@ -13,7 +13,10 @@ import { onAccount } from '@/lib/accounts/rules'
 import LoadFailed from '@/components/layout/LoadFailed'
 import { countNoun } from '@/lib/count-noun'
 import { gamesWithAccuracy } from '@/lib/games/read-accuracy'
-import { withAccuracy, type GameWithAccuracy, type GameWithEmbeddedAnalysis } from '@/lib/games/accuracy'
+import { withAccuracy, type AccuracyEmbed } from '@/lib/games/accuracy'
+import type { Game } from '@/lib/supabase/types'
+
+type GameListRow = Omit<Game, 'pgn'> & AccuracyEmbed
 
 export const metadata: Metadata = { title: 'Games' }
 
@@ -42,19 +45,19 @@ export default async function GamesPage() {
   })
   const accountId = scope ? scopeAccountId(scope) : undefined
   const { data: games, error } = scope === null
-    ? { data: [] as GameWithEmbeddedAnalysis[], error: { message: 'linked accounts read failed' } }
-    : await allRows<GameWithEmbeddedAnalysis>((from, to) =>
+    ? { data: [] as GameListRow[], error: { message: 'linked accounts read failed' } }
+    : await allRows<GameListRow>((from, to) =>
     onAccount(
-      gamesWithAccuracy(supabase, true).eq('user_id', userId),
+      gamesWithAccuracy(supabase, 'list').eq('user_id', userId),
       accountId
     )
       .order('played_at', { ascending: false })
       .order('id', { ascending: true })
       .range(from, to)
-      .returns<GameWithEmbeddedAnalysis[]>()
+      .returns<GameListRow[]>()
   )
 
-  const flatGames: GameWithAccuracy[] = ((games ?? []) as GameWithEmbeddedAnalysis[]).map(withAccuracy)
+  const flatGames = (games ?? []).map(withAccuracy)
   const analysed = flatGames.filter((g) => g.is_analyzed && g.evaluated).length
 
   return (

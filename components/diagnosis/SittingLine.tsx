@@ -1,5 +1,6 @@
 'use client'
 
+import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import Link from 'next/link'
 import { useState } from 'react'
 import { NOT_COUNTED_WORDS, type FatigueSentence, type SittingDoorGame, type SittingReport } from '@/lib/diagnosis/sittings'
@@ -7,8 +8,8 @@ import './diagnosis.css'
 
 const RESULT_WORD = { win: 'Won', loss: 'Lost', draw: 'Drew' } as const
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+function formatDate(iso: string, timeZone: string | undefined): string {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone })
 }
 
 function beforeWord(g: SittingDoorGame): string {
@@ -22,6 +23,7 @@ interface SittingLineProps {
 }
 
 export default function SittingLine({ line, reviewLinks, defaultOpen = false }: SittingLineProps) {
+  const timeZone = useDisplayTimeZone()
   const [open, setOpen] = useState(defaultOpen)
   if (!line) return null
 
@@ -81,7 +83,7 @@ export default function SittingLine({ line, reviewLinks, defaultOpen = false }: 
           {line.sittings.map((s) => (
             <div key={s.key} className="flex flex-col" data-sitting>
               <p className="text-xs font-mono pb-1" style={{ color: 'var(--text-dim)' }}>
-                {s.playedAt ? formatDate(s.playedAt) : 'Undated'}
+                {s.playedAt ? formatDate(s.playedAt, timeZone) : 'Undated'}
               </p>
               {s.games.map((g) =>
                 row(
@@ -121,7 +123,7 @@ export default function SittingLine({ line, reviewLinks, defaultOpen = false }: 
                   g.gameId,
                   <>
                     <span className="text-xs font-mono" style={{ width: 96, color: 'var(--text-dim)' }}>
-                      {g.playedAt ? formatDate(g.playedAt) : 'Undated'}
+                      {g.playedAt ? formatDate(g.playedAt, timeZone) : 'Undated'}
                     </span>
                     <span className="text-sm flex-1 truncate" style={{ color: 'var(--text)', minWidth: 120 }}>
                       {g.opponent ? `vs ${g.opponent}` : 'Unknown opponent'}

@@ -15,6 +15,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   } catch {
     return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
   }
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
   if (typeof body.id !== 'string') return NextResponse.json({ error: 'not_found' }, { status: 404 })
   try {
     const account = (await listAccounts(supabase, user.id)).find((a) => a.id === body.id)

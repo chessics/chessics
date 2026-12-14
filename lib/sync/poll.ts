@@ -23,7 +23,7 @@ export type GiveUpReason = 'analysis_lost' | 'status_unreachable'
 
 export interface StatusPoller<T> {
   fetchStatus: () => Promise<Response>
-  onStatus: (body: T) => void
+  onStatus: (body: T) => unknown
   onGiveUp: (reason: GiveUpReason) => void
 }
 
@@ -31,6 +31,8 @@ export function createStatusPoller<T>(p: StatusPoller<T>): () => Promise<void> {
   let failures = 0
   let notFound = 0
   let stopped = false
+  let started = 0
+  let handled = 0
 
   const fail = (status: number | null) => {
     failures++
@@ -43,19 +45,24 @@ export function createStatusPoller<T>(p: StatusPoller<T>): () => Promise<void> {
 
   return async () => {
     if (stopped) return
+    const tick = ++started
+    const stale = () => stopped || tick < handled
     let res: Response
     try {
       res = await p.fetchStatus()
     } catch {
-      return fail(null)
+      return stale() ? undefined : fail(null)
     }
+    if (stale()) return
     if (!res.ok) return fail(res.status)
     let body: T
     try {
       body = (await res.json()) as T
     } catch {
-      return fail(null)
+      return stale() ? undefined : fail(null)
     }
+    if (stale()) return
+    handled = tick
     failures = 0
     notFound = 0
     if (statusSaysLost(body)) {
@@ -63,7 +70,7 @@ export function createStatusPoller<T>(p: StatusPoller<T>): () => Promise<void> {
       p.onGiveUp('analysis_lost')
       return
     }
-    p.onStatus(body)
+    if (p.onStatus(body) === 'stop') stopped = true
   }
 }
 

@@ -1,5 +1,6 @@
 'use client'
 
+import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import {
   useState,
   useEffect,
@@ -109,12 +110,13 @@ function incidentStart(game: Game, moves: Move[], chains: ChainWithNodes[]): { p
   return { ply: moment.ply, shape: sq ? [{ orig: sq.from, dest: sq.to, brush: momentBrush(moment.kind) }] : [] }
 }
 
-function formatDate(iso: string | null): string {
+function formatDate(iso: string | null, timeZone: string | undefined): string {
   if (!iso) return '—'
   return new Date(iso).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    timeZone,
   })
 }
 
@@ -371,6 +373,7 @@ export default function GameReviewClient({
   showRecorder = false,
   replyExercise = null,
 }: GameReviewProps) {
+  const timeZone = useDisplayTimeZone()
   const evaluated = useMemo(() => hasEngineEvals(storedMoves), [storedMoves])
   const analysis = evaluated ? storedAnalysis : null
   const causalChains = useMemo(() => evaluated ? storedChains : [], [evaluated, storedChains])
@@ -897,7 +900,7 @@ export default function GameReviewClient({
                 }}
               >
                 <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  {formatDate(game.played_at)}
+                  {formatDate(game.played_at, timeZone)}
                 </span>
                 {game.time_control && (
                   <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
@@ -1005,7 +1008,7 @@ export default function GameReviewClient({
           opponent={game.opponent_username || 'Unknown'}
           resultLabel={resultLabel}
           result={game.result === 'win' || game.result === 'loss' ? game.result : 'draw'}
-          date={formatDate(game.played_at)}
+          date={formatDate(game.played_at, timeZone)}
           timeControl={game.time_control ? formatTimeControl(game.time_control) : null}
           colour={orientation === 'black' ? 'Black' : 'White'}
           opening={game.opening_name || null}

@@ -1,5 +1,6 @@
 'use client'
 
+import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import Link from 'next/link'
 import RecurrenceStrip from './RecurrenceStrip'
 import type { BatchPatternGroup, Trajectory } from '@/lib/supabase/types'
@@ -33,11 +34,12 @@ interface BatchReportSummaryProps {
   suddenGameIds?: string[] | null
 }
 
-function formatDate(dateStr: string): string {
+function formatDate(dateStr: string, timeZone: string | undefined): string {
   return new Date(dateStr).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    timeZone,
   })
 }
 
@@ -106,6 +108,7 @@ export default function BatchReportSummary({
   suddenGameIds,
   reportV2,
 }: BatchReportSummaryProps) {
+  const timeZone = useDisplayTimeZone()
   if (!latestBatch) {
     return (
       <div
@@ -180,7 +183,7 @@ export default function BatchReportSummary({
 
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-          {countNoun(latestBatch.game_count, 'game')} · {formatDate(latestBatch.generated_at)}
+          {countNoun(latestBatch.game_count, 'game')} · {formatDate(latestBatch.generated_at, timeZone)}
         </p>
         <div className="flex items-center gap-3">
           {latestBatch.overall_accuracy !== null && (

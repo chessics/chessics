@@ -1,5 +1,6 @@
 'use client'
 
+import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { VERDICT_FONT_SIZE } from '@/components/report/column'
 import { countNoun } from '@/lib/count-noun'
@@ -44,19 +45,20 @@ interface Settle {
 const RESULT_LETTER: Record<string, string> = { loss: 'L', draw: 'D', win: 'W' }
 const RESULT_WORD: Record<string, string> = { loss: 'loss', draw: 'draw', win: 'win' }
 
-function dayLabel(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'Undated'
+function dayLabel(iso: string | null, timeZone: string | undefined): string {
+  return iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone }) : 'Undated'
 }
 
 function markSeen(id: string) {
   try { localStorage.setItem(STRIP_SEEN_KEY, JSON.stringify(withSeen(parseSeen(localStorage.getItem(STRIP_SEEN_KEY)), id))) } catch {  }
 }
 
-function markTitle(g: StripGame): string {
-  return `${dayLabel(g.playedAt)} · ${g.opponent || 'Unknown opponent'} · ${g.result ? RESULT_WORD[g.result] : 'result unknown'}`
+function markTitle(g: StripGame, timeZone: string | undefined): string {
+  return `${dayLabel(g.playedAt, timeZone)} · ${g.opponent || 'Unknown opponent'} · ${g.result ? RESULT_WORD[g.result] : 'result unknown'}`
 }
 
 export default function GameStrip({ reportId, verdict, fixedHeadlineCount, games, headlineIds, reviewLinks, restTarget, children }: GameStripProps) {
+  const timeZone = useDisplayTimeZone()
   const ordered = useMemo(() => inPlayOrder(uniqueStripGames(games)), [games])
   const headline = useMemo(() => new Set(headlineIds), [headlineIds])
   const rows = useMemo(() => stripRows(ordered, headline), [ordered, headline])
@@ -239,9 +241,9 @@ export default function GameStrip({ reportId, verdict, fixedHeadlineCount, games
                     const g = byId.get(id)!
                     const cls = `gs-mark${row.key === 'rest' ? '' : ' gs-hit'}`
                     return reviewLinks ? (
-                      <a key={id} data-mark={id} className={cls} href={`/games/${id}/review`} title={markTitle(g)} tabIndex={-1} aria-hidden />
+                      <a key={id} data-mark={id} className={cls} href={`/games/${id}/review`} title={markTitle(g, timeZone)} tabIndex={-1} aria-hidden />
                     ) : (
-                      <span key={id} data-mark={id} className={cls} title={markTitle(g)} aria-hidden />
+                      <span key={id} data-mark={id} className={cls} title={markTitle(g, timeZone)} aria-hidden />
                     )
                   })}
                 </div>

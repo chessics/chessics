@@ -4,57 +4,75 @@ import { spawn } from 'node:child_process'
 const PORT = Number(process.argv[2] ?? 8317)
 const ENGINE_BIN = process.env.STOCKFISH_BIN ?? 'stockfish'
 
-const engine = spawn(ENGINE_BIN, [], { stdio: ['pipe', 'pipe', 'inherit'] })
-engine.on('exit', (code) => {
-  console.error(`[shim] stockfish exited (${code}) — shutting down`)
-  process.exit(1)
-})
+function engineCount(value) {
+  const n = Number(value ?? 1)
+  return Number.isInteger(n) ? Math.min(Math.max(n, 1), 4) : 1
+}
+const ENGINES = engineCount(process.env.STOCKFISH_ENGINES)
+const THREADS = Number(process.env.STOCKFISH_THREADS ?? 4)
 
-let buffer = ''
-let lineHandler = null
-engine.stdout.on('data', (chunk) => {
-  buffer += chunk.toString()
-  let idx
-  while ((idx = buffer.indexOf('\n')) !== -1) {
-    const line = buffer.slice(0, idx).trim()
-    buffer = buffer.slice(idx + 1)
-    if (lineHandler) lineHandler(line)
-  }
-})
-
-function send(cmd) {
-  engine.stdin.write(cmd + '\n')
+function startEngine(n) {
+  const proc = spawn(ENGINE_BIN, [], { stdio: ['pipe', 'pipe', 'inherit'] })
+  proc.on('exit', (code) => {
+    console.error(`[shim] stockfish ${n} exited (${code}) — shutting down`)
+    process.exit(1)
+  })
+  const engine = { proc, buffer: '', lineHandler: null, queue: Promise.resolve(), pending: 0 }
+  proc.stdout.on('data', (chunk) => {
+    engine.buffer += chunk.toString()
+    let idx
+    while ((idx = engine.buffer.indexOf('\n')) !== -1) {
+      const line = engine.buffer.slice(0, idx).trim()
+      engine.buffer = engine.buffer.slice(idx + 1)
+      if (engine.lineHandler) engine.lineHandler(line)
+    }
+  })
+  return engine
 }
 
-function waitFor(predicate, onLine) {
+const engines = Array.from({ length: ENGINES }, (_, i) => startEngine(i + 1))
+
+function send(engine, cmd) {
+  engine.proc.stdin.write(cmd + '\n')
+}
+
+function waitFor(engine, predicate, onLine) {
   return new Promise((resolve) => {
-    lineHandler = (line) => {
+    engine.lineHandler = (line) => {
       if (onLine) onLine(line)
       if (predicate(line)) {
-        lineHandler = null
+        engine.lineHandler = null
         resolve(line)
       }
     }
   })
 }
 
-async function init() {
-  send('uci')
+async function initEngine(engine) {
+  send(engine, 'uci')
   let engineId = 'unknown engine'
   await waitFor(
+    engine,
     (l) => l === 'uciok',
     (l) => {
       if (l.startsWith('id name ')) engineId = l.slice('id name '.length)
     }
   )
-  send(`setoption name Threads value ${Number(process.env.STOCKFISH_THREADS ?? 4)}`)
-  send('setoption name Hash value 256')
-  send('isready')
-  await waitFor((l) => l === 'readyok')
-  console.log(`[shim] stockfish ready: ${engineId}, threads ${Number(process.env.STOCKFISH_THREADS ?? 4)}`)
+  send(engine, `setoption name Threads value ${THREADS}`)
+  send(engine, 'setoption name Hash value 256')
+  send(engine, 'isready')
+  await waitFor(engine, (l) => l === 'readyok')
+  return engineId
 }
 
-let queue = Promise.resolve()
+async function init() {
+  const ids = await Promise.all(engines.map(initEngine))
+  console.log(`[shim] stockfish ready: ${ids[0]}, threads ${THREADS}, engines ${ENGINES}`)
+}
+
+function pickEngine() {
+  return engines.reduce((best, e) => (e.pending < best.pending ? e : best), engines[0])
+}
 
 function mateCp(mateWhite, whiteToMove) {
   return mateWhite > 0 ? 10000 : mateWhite < 0 ? -10000 : (whiteToMove ? -10000 : 10000)
@@ -86,17 +104,19 @@ function parseInfoLine(l) {
 }
 
 function evaluate(fen, depth, multiPv = 1) {
+  const engine = pickEngine()
   const run = async () => {
-    send('ucinewgame')
-    send(`setoption name MultiPV value ${multiPv}`)
-    send('isready')
-    await waitFor((l) => l === 'readyok')
-    send(`position fen ${fen}`)
+    send(engine, 'ucinewgame')
+    send(engine, `setoption name MultiPV value ${multiPv}`)
+    send(engine, 'isready')
+    await waitFor(engine, (l) => l === 'readyok')
+    send(engine, `position fen ${fen}`)
 
     const last = new Map()
     const bestmoveLine = await new Promise((resolve) => {
-      send(`go depth ${depth}`)
+      send(engine, `go depth ${depth}`)
       waitFor(
+        engine,
         (l) => l.startsWith('bestmove'),
         (l) => {
           const info = parseInfoLine(l)
@@ -126,8 +146,11 @@ function evaluate(fen, depth, multiPv = 1) {
     return result
   }
 
-  const result = queue.then(run)
-  queue = result.catch(() => {})
+  engine.pending++
+  const result = engine.queue.then(run).finally(() => {
+    engine.pending--
+  })
+  engine.queue = result.catch(() => {})
   return result
 }
 

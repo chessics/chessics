@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 export const DEBIAN_STOCKFISH = '/usr/games/stockfish'
 export const DEFAULT_SHIM_PORT = 8317
+export const DEFAULT_ENGINES = '2'
 
 export type LaunchPlan =
   | {
@@ -46,14 +47,15 @@ export function launchPlan(
   }
 
   const bin = env.STOCKFISH_BIN || (exists(DEBIAN_STOCKFISH) ? DEBIAN_STOCKFISH : 'stockfish')
+  const engines = env.STOCKFISH_ENGINES ?? DEFAULT_ENGINES
 
   return {
     ok: true,
     port,
     shimScript: join(distDir, '..', 'scripts', 'stockfish-local-server.mjs'),
     workerScript: join(distDir, 'index.js'),
-    shimEnv: { ...env, STOCKFISH_BIN: bin, STOCKFISH_THREADS: env.STOCKFISH_THREADS ?? '1' },
-    workerEnv: { ...env, STOCKFISH_URL: shimUrl },
+    shimEnv: { ...env, STOCKFISH_BIN: bin, STOCKFISH_THREADS: env.STOCKFISH_THREADS ?? '1', STOCKFISH_ENGINES: engines },
+    workerEnv: { ...env, STOCKFISH_URL: shimUrl, EVAL_CONCURRENCY: env.EVAL_CONCURRENCY ?? engines },
   }
 }
 

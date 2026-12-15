@@ -206,65 +206,144 @@ export async function evaluateTopLines(fen: string, depth = DEFAULT_DEPTH): Prom
   }
 }
 
+export function evalConcurrency(
+  value: string | undefined = process.env.EVAL_CONCURRENCY,
+  local: boolean = IS_LOCAL_ENGINE
+): number {
+  if (!local) return 1
+  const n = Number(value ?? 1)
+  return Number.isInteger(n) ? Math.min(Math.max(n, 1), 4) : 1
+}
+
+export const OPENING_CACHE_MAX_MOVE = 15
+export const OPENING_CACHE_MAX_ENTRIES = 50_000
+
+export function isOpeningFen(fen: string): boolean {
+  const move = Number(fen.trim().split(/\s+/)[5])
+  return Number.isInteger(move) && move >= 1 && move <= OPENING_CACHE_MAX_MOVE
+}
+
+export interface EvalCache {
+  get(fen: string): StockfishResult | undefined
+  set(fen: string, result: StockfishResult): void
+  readonly size: number
+}
+
+export function createEvalCache(max = OPENING_CACHE_MAX_ENTRIES): EvalCache {
+  const map = new Map<string, StockfishResult>()
+  return {
+    get: (fen) => map.get(fen),
+    set(fen, result) {
+      if (!isOpeningFen(fen)) return
+      map.delete(fen)
+      map.set(fen, result)
+      while (map.size > max) {
+        const oldest = map.keys().next().value as string
+        map.delete(oldest)
+      }
+    },
+    get size() {
+      return map.size
+    },
+  }
+}
+
+const openingCache = createEvalCache()
+
 export async function evaluateGame(
   positions: Array<{ ply: number; san: string; fen_before: string; fen_after: string }>,
-  evaluate: (fen: string) => Promise<StockfishResult> = evaluatePosition
+  evaluate: (fen: string) => Promise<StockfishResult> = evaluatePosition,
+  options: { concurrency?: number; cache?: EvalCache | null } = {}
 ): Promise<EvaluatedMove[]> {
-  const results: EvaluatedMove[] = []
-  const evalCache = new Map<string, StockfishResult>()
+  const concurrency = Math.max(1, Math.floor(options.concurrency ?? evalConcurrency()))
+  const shared = options.cache !== undefined
+    ? options.cache
+    : evaluate === evaluatePosition ? openingCache : null
 
-  const evaluateCached = async (fen: string): Promise<StockfishResult> => {
-    const cached = evalCache.get(fen)
-    if (cached) return cached
+  const order: string[] = []
+  const firstPly = new Map<string, number>()
+  positions.forEach((pos, i) => {
+    for (const fen of [pos.fen_before, pos.fen_after]) {
+      if (!firstPly.has(fen)) {
+        firstPly.set(fen, i)
+        order.push(fen)
+      }
+    }
+  })
+
+  const evals = new Map<string, StockfishResult>()
+  const failures = new Map<string, unknown>()
+  let next = 0
+
+  const runOne = async (fen: string) => {
+    const hit = shared?.get(fen)
+    if (hit) {
+      evals.set(fen, hit)
+      return
+    }
     const result = await evaluate(fen)
-    evalCache.set(fen, result)
+    evals.set(fen, result)
+    shared?.set(fen, result)
     if (REQUEST_PACING_MS > 0 && evaluate === evaluatePosition) {
       await new Promise(resolve => setTimeout(resolve, REQUEST_PACING_MS))
     }
-    return result
   }
 
-  for (const pos of positions) {
-    try {
-      const evalBefore = await evaluateCached(pos.fen_before)
-      const evalAfter = await evaluateCached(pos.fen_after)
-
-      const isWhiteMove = pos.ply % 2 === 1
-      const evalBeforeMover = isWhiteMove ? evalBefore.eval : -evalBefore.eval
-      const evalAfterMover = isWhiteMove ? evalAfter.eval : -evalAfter.eval
-
-      const delta = evalBeforeMover - evalAfterMover
-
-      const classification = isMateMissWhileWinning(
-        evalBefore.eval,
-        evalAfter.eval,
-        isWhiteMove ? 'white' : 'black'
-      )
-        ? classifyMove(0)
-        : classifyMove(delta)
-
-      if (results.length < 3) {
-        console.log(`[eval] ply=${pos.ply} san=${pos.san} before=${evalBefore.eval} after=${evalAfter.eval} delta=${delta} class=${classification}`)
+  const lane = async () => {
+    while (failures.size === 0 && next < order.length) {
+      const fen = order[next++]
+      try {
+        await runOne(fen)
+      } catch (err) {
+        failures.set(fen, err)
       }
-
-      results.push({
-        ply: pos.ply,
-        san: pos.san,
-        fen_before: pos.fen_before,
-        fen_after: pos.fen_after,
-        eval_before: evalBefore.eval,
-        eval_after: evalAfter.eval,
-        eval_delta: delta,
-        classification,
-        best_move: evalBefore.move,
-      })
-
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err)
-      throw new Error(
-        `Engine evaluation failed at ply ${pos.ply} (${pos.san}) of ${positions.length} — game not analysed: ${reason}`
-      )
     }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, order.length) }, lane))
+
+  if (failures.size > 0) {
+    const [fen, err] = [...failures].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))[0]
+    const pos = positions[firstPly.get(fen)!]
+    const reason = err instanceof Error ? err.message : String(err)
+    throw new Error(
+      `Engine evaluation failed at ply ${pos.ply} (${pos.san}) of ${positions.length} — game not analysed: ${reason}`
+    )
+  }
+
+  const results: EvaluatedMove[] = []
+  for (const pos of positions) {
+    const evalBefore = evals.get(pos.fen_before)!
+    const evalAfter = evals.get(pos.fen_after)!
+
+    const isWhiteMove = pos.ply % 2 === 1
+    const evalBeforeMover = isWhiteMove ? evalBefore.eval : -evalBefore.eval
+    const evalAfterMover = isWhiteMove ? evalAfter.eval : -evalAfter.eval
+
+    const delta = evalBeforeMover - evalAfterMover
+
+    const classification = isMateMissWhileWinning(
+      evalBefore.eval,
+      evalAfter.eval,
+      isWhiteMove ? 'white' : 'black'
+    )
+      ? classifyMove(0)
+      : classifyMove(delta)
+
+    if (results.length < 3) {
+      console.log(`[eval] ply=${pos.ply} san=${pos.san} before=${evalBefore.eval} after=${evalAfter.eval} delta=${delta} class=${classification}`)
+    }
+
+    results.push({
+      ply: pos.ply,
+      san: pos.san,
+      fen_before: pos.fen_before,
+      fen_after: pos.fen_after,
+      eval_before: evalBefore.eval,
+      eval_after: evalAfter.eval,
+      eval_delta: delta,
+      classification,
+      best_move: evalBefore.move,
+    })
   }
 
   return results

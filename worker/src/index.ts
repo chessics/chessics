@@ -10,6 +10,9 @@ import type { BatchNarrativeInput } from './claude-service.js'
 import type { GameAnalysisData } from './analysis-processor.js'
 import { IDLE_POLL_MS, analyseEach, selectGamesForJob } from './job-games.js'
 import { JOB_STATUS_TTL_S, jobStatusRecord } from './job-status.js'
+import { REAP_EVERY_MS, claimJob, releaseJob, reapLostJobs, startHeartbeat, type QueueRedis } from './queue.js'
+import { randomUUID } from 'node:crypto'
+import { hostname } from 'node:os'
 
 const RECURRING_THRESHOLD = 3
 const MAX_HEADLINED = 3
@@ -103,6 +106,23 @@ const redis = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL!,
   token: process.env.UPSTASH_REDIS_REST_TOKEN!,
 })
+
+const rawRedis = new Redis({
+  url: process.env.UPSTASH_REDIS_REST_URL!,
+  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+  automaticDeserialization: false,
+})
+const queue: QueueRedis = {
+  lrange: (key, start, stop) => rawRedis.lrange<string>(key, start, stop),
+  lrem: (key, count, value) => rawRedis.lrem(key, count, value),
+  lpush: (key, value) => rawRedis.lpush(key, value),
+  rpush: (key, value) => rawRedis.rpush(key, value),
+  set: (key, value, opts) =>
+    opts.nx ? rawRedis.set(key, value, { nx: true, ex: opts.ex }) : rawRedis.set(key, value, { ex: opts.ex }),
+  del: (key) => rawRedis.del(key),
+  exists: (key) => rawRedis.exists(key),
+}
+const WORKER_ID = `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`
 
 interface AnalysisJob {
   jobId: string
@@ -429,6 +449,19 @@ async function processJob(job: AnalysisJob): Promise<void> {
   }
 }
 
+async function markFailed(jobId: string, message: string): Promise<void> {
+  await updateJobStatus(jobId, 'failed', 0, 0, undefined, message)
+
+  await supabase
+    .from('analysis_jobs')
+    .update({
+      status: 'failed',
+      error_message: message,
+      completed_at: new Date().toISOString(),
+    })
+    .eq('id', jobId)
+}
+
 async function runWorker() {
   console.log('Chessics analysis worker started.')
   console.log(`Engine: ${engineLabel()}`)
@@ -437,17 +470,28 @@ async function runWorker() {
     console.error(`[worker] WARNING: engine health check failed for ${health.engine} — jobs will fail until it is reachable`)
   }
 
+  let lastReap = 0
   while (true) {
     try {
-      const raw = await redis.rpop('analysis:queue')
+      if (Date.now() - lastReap >= REAP_EVERY_MS) {
+        lastReap = Date.now()
+        const reaped = await reapLostJobs<AnalysisJob>(queue, {
+          requeued: (job) => updateJobStatus(job.jobId, 'queued', 1, 0, 'Waiting to retry...'),
+          failed: (job, reason) => markFailed(job.jobId, reason),
+        })
+        if (reaped > 0) console.log(`[queue] put back ${reaped} job(s) whose worker had gone`)
+      }
 
-      if (!raw) {
+      const claimed = await claimJob<AnalysisJob>(queue, WORKER_ID)
+
+      if (!claimed) {
         await new Promise(r => setTimeout(r, IDLE_POLL_MS))
         continue
       }
 
-      const job: AnalysisJob = typeof raw === 'string' ? JSON.parse(raw) : raw as AnalysisJob
+      const job = claimed.job
       const retryCount = job.retryCount ?? 0
+      const stopHeartbeat = startHeartbeat(queue, claimed, WORKER_ID)
 
       try {
         await processJob(job)
@@ -459,24 +503,11 @@ async function runWorker() {
           await redis.lpush('analysis:queue', JSON.stringify({ ...job, retryCount: retryCount + 1 }))
           await updateJobStatus(job.jobId, 'queued', 1, 0, 'Waiting to retry...')
         } else {
-          await updateJobStatus(
-            job.jobId,
-            'failed',
-            0,
-            0,
-            undefined,
-            err instanceof Error ? err.message : 'Unknown error'
-          )
-
-          await supabase
-            .from('analysis_jobs')
-            .update({
-              status: 'failed',
-              error_message: err instanceof Error ? err.message : 'Unknown error',
-              completed_at: new Date().toISOString(),
-            })
-            .eq('id', job.jobId)
+          await markFailed(job.jobId, err instanceof Error ? err.message : 'Unknown error')
         }
+      } finally {
+        stopHeartbeat()
+        await releaseJob(queue, claimed)
       }
     } catch (err) {
       console.error('Worker loop error:', err)

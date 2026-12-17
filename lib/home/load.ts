@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { allRows, MAX_IDS_PER_REQUEST } from '@/lib/supabase/row-cap'
 import { onAccount } from '@/lib/accounts/rules'
 import { userNameFromGames } from '@/lib/sync/user-from-games'
+import { SUDDEN_TAG } from '@/lib/diagnosis/out-of-nowhere'
 import {
   clockInLosses,
   habitCost,
@@ -30,6 +31,7 @@ export interface HomeHabit {
   tag: string
   batchId: string
   games: number
+  lossesOnly?: boolean
   lost: string[] | null
   rest: string | null
 }
@@ -167,21 +169,37 @@ export async function readHome(args: {
   }
 }
 
+function suddenHeadline(
+  games: readonly HomeGame[],
+  ids: readonly string[],
+  changes: ReadonlyMap<string, number | null>
+): (HeadlineGroup & { lossesOnly: boolean }) | null {
+  const has = new Set(ids)
+  const found = games.filter((g) => has.has(g.id))
+  if (found.length === 0) return null
+  const losses = found.filter((g) => g.result === 'loss').map((g) => g.id)
+  const lossesOnly = !!habitCostLine(habitCost(games, new Set(losses), changes))?.lost.length
+  return { tag: SUDDEN_TAG, label: 'Sudden blunders', gameIds: lossesOnly ? losses : found.map((g) => g.id), lossesOnly }
+}
+
 export function buildHome(
   rows: HomeRows,
   args: {
     accountName: string | null
     headline: HeadlineGroup | null
+    suddenGameIds?: string[] | null
     batchId: string | null
     lastSeen: number | null
     now: number
   }
 ): HomeData {
-  const { headline, batchId, now } = args
+  const { batchId, now } = args
   const { games, moves, lossPgns } = rows
   const from = windowStart(now)
-  const habitIds = new Set(headline?.gameIds ?? [])
   const changes = ratingChanges(games)
+  const sudden = args.headline ? null : suddenHeadline(games, args.suddenGameIds ?? [], changes)
+  const headline = args.headline ?? sudden
+  const habitIds = new Set(headline?.gameIds ?? [])
   const inWindow = games.filter((g) => g.played_at && Date.parse(g.played_at) >= from)
   const recentGames = recentOf(games)
   const losses = lossesOf(games, from)
@@ -198,7 +216,7 @@ export function buildHome(
         timeControl: g.time_control,
         change: changes.get(g.id) ?? null,
         isNew: args.lastSeen !== null && !!g.played_at && Date.parse(g.played_at) > args.lastSeen,
-        summary: recentSummary(g, m ?? [], habitIds.has(g.id)),
+        summary: recentSummary(g, m ?? [], !sudden && habitIds.has(g.id)),
       },
     ]
   })
@@ -211,6 +229,7 @@ export function buildHome(
       tag: headline.tag,
       batchId,
       games: games.filter((g) => habitIds.has(g.id)).length,
+      lossesOnly: sudden?.lossesOnly ?? false,
       lost: line ? line.lost : null,
       rest: line ? line.rest : null,
     }

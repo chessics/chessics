@@ -1,13 +1,11 @@
-import { Fragment } from 'react'
 import Link from 'next/link'
 import './home.css'
-import type { HomeData, HomeHabit } from '@/lib/home/load'
+import type { HomeData } from '@/lib/home/load'
 import type { OpeningRow, Record3 } from '@/lib/home/summary'
 import { GAME_LEVELS, TRAINING_LEVELS } from '@/lib/home/summary'
 import { sentenceCase } from '@/lib/diagnosis/finding'
 import { findingHref } from '@/lib/workbench/finding-link'
 import { countNoun } from '@/lib/count-noun'
-import { SUDDEN_TAG } from '@/lib/diagnosis/out-of-nowhere'
 import RatingCard from './RatingCard'
 import ActivityCalendar from './ActivityCalendar'
 import RecentGames from './RecentGames'
@@ -65,69 +63,8 @@ function openingLabel(o: OpeningRow): string {
   return `${o.family} · ${o.color === 'white' ? 'White' : 'Black'}`
 }
 
-function Lost({ lost }: { lost: string[] }) {
-  return (
-    <>
-      {lost.map((l, i) => {
-        const [points, site] = l.split(' on ')
-        return (
-          <Fragment key={l}>
-            {i > 0 && ' and '}
-            <em>{points.replace(' ', '\u00a0')}</em> on {site}
-          </Fragment>
-        )
-      })}
-    </>
-  )
-}
-
-function Habit({ habit }: { habit: HomeHabit }) {
-  const sudden = habit.tag === SUDDEN_TAG
-  const lost = habit.lost && habit.lost.length > 0 ? habit.lost : null
-  const games = countNoun(habit.games, 'game')
-  const losses = habit.games === 1 ? '1 loss' : `${habit.games} losses`
-  return (
-    <section className="home-pane home-habit" aria-labelledby="home-habit-title">
-      <h2 id="home-habit-title" className="home-title">
-        {!sudden ? 'What the habit cost' : lost ? 'Where you lost points' : 'In your latest report'}
-      </h2>
-      <p className="home-claim">
-        {sudden && lost && (
-          <>
-            Sudden blunders cost you <Lost lost={lost} />.
-          </>
-        )}
-        {sudden && !lost && `Sudden blunders came up in ${games}.`}
-        {!sudden && lost && (
-          <>
-            {sentenceCase(habit.label)}: you lost <Lost lost={lost} />.
-          </>
-        )}
-        {!sudden && !lost && `${sentenceCase(habit.label)}: it came up in ${games}.`}
-      </p>
-      {lost && <p className="home-kicker">Across {habit.lossesOnly ? losses : games}</p>}
-      {habit.rest && <p className="home-kicker">{habit.rest}</p>}
-      <div className="home-actions">
-        <Link className="home-button" href="/train">
-          Start training
-        </Link>
-        <Link className="home-link" href={findingHref(habit.batchId, habit.tag)}>
-          {sudden ? 'See the blunders' : `See the ${games}`}
-        </Link>
-      </div>
-    </section>
-  )
-}
-
-function markWords(habit: HomeHabit | null): { chart: string; calendar: string } {
-  if (habit?.tag !== SUDDEN_TAG) return { chart: 'A game where your habit came up', calendar: 'the habit came up' }
-  const game = habit.lossesOnly ? 'loss' : 'game'
-  return { chart: `A ${game} with a sudden blunder`, calendar: `a ${game} with a sudden blunder` }
-}
-
 export default function HomeView({ data }: { data: HomeData }) {
   const { habit } = data
-  const marks = markWords(habit)
   const opp = data.opponents
   const showOpponents = opp.higher.games + opp.lower.games >= MIN_RECORD_GAMES
   const clockLows = data.clock?.filter((c) => c.low).length ?? 0
@@ -138,8 +75,33 @@ export default function HomeView({ data }: { data: HomeData }) {
     <div className="home">
       {(data.series.length > 0 || habit) && (
         <div className="home-band home-hero">
-          {data.series.length > 0 && <RatingCard series={data.series} mark={marks.chart} />}
-          {habit && <Habit habit={habit} />}
+          {data.series.length > 0 && <RatingCard series={data.series} />}
+          {habit && (
+            <section className="home-pane home-habit" aria-labelledby="home-habit-title">
+              <h2 id="home-habit-title" className="home-title">
+                What the habit cost
+              </h2>
+              <p className="home-claim">
+                {sentenceCase(habit.label)}:{' '}
+                {habit.lost && habit.lost.length > 0 ? (
+                  <>
+                    the {countNoun(habit.games, 'game')} where it came up cost you <em>{habit.lost.join(' and ')}</em>.
+                  </>
+                ) : (
+                  <>it came up in {countNoun(habit.games, 'game')}.</>
+                )}
+              </p>
+              {habit.rest && <p className="home-kicker">{habit.rest}</p>}
+              <div className="home-actions">
+                <Link className="home-button" href="/train">
+                  Train these positions
+                </Link>
+                <Link className="home-link" href={findingHref(habit.batchId, habit.tag)}>
+                  See the {countNoun(habit.games, 'game')}
+                </Link>
+              </div>
+            </section>
+          )}
         </div>
       )}
 
@@ -158,7 +120,7 @@ export default function HomeView({ data }: { data: HomeData }) {
               levels={GAME_LEVELS}
               colour="var(--text)"
               noun={['game', 'games']}
-              markLabel={data.gameDays.some((d) => d.marked) ? marks.calendar : undefined}
+              markLabel={data.gameDays.some((d) => d.marked) ? 'the habit came up' : undefined}
             />
             {data.trainingDays && (
               <ActivityCalendar

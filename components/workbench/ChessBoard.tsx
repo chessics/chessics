@@ -93,6 +93,8 @@ export default function ChessBoard({
             oxblood:       { key: 'oxblood',       color: '#c0455a', opacity: 0.8,  lineWidth: 10 },
             held:          { key: 'held',          color: '#2f6fd6', opacity: 1,    lineWidth: 15 },
             alsoHeld:      { key: 'alsoHeld',      color: '#2f6fd6', opacity: 0.7,  lineWidth: 10 },
+            better:        { key: 'better',        color: '#2f6fd6', opacity: 1,    lineWidth: 8 },
+            thread:        { key: 'thread',        color: '#f3ede2', opacity: 0.6,  lineWidth: 7 },
             mistake:       { key: 'mistake',       color: '#d6344f', opacity: 1,    lineWidth: 15 },
             unchecked:     { key: 'unchecked',     color: '#f3ede2', opacity: 0.9,  lineWidth: 11 },
           },

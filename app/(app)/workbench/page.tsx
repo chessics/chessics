@@ -64,7 +64,6 @@ async function readSignedInHome(
       home = buildHome(homeRows, {
         accountName: report.scope.scoped ? report.scope.active?.username ?? null : null,
         headline: top ? { tag: top.tag, label: top.label, gameIds: top.gameIds ?? [] } : null,
-        suddenGameIds: report.suddenGameIds,
         batchId: report.latestBatch?.id ?? null,
         lastSeen: lastSeen(),
         now,

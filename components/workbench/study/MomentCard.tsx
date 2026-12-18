@@ -1,0 +1,61 @@
+import { ArrowRight, Lightbulb, Undo2, X } from 'lucide-react'
+import { moveLabel, type Reading } from '@/lib/review/moments'
+import { LitProse, type LitSquares } from '@/components/board/lit-squares'
+import Badge, { type BadgeKind } from './Badge'
+
+export default function MomentCard({ reading, badge, thread = false, slide = null, count, list, lit, better, onBetter, following, line, onFollow, onClear, onExercise }: {
+  reading: Reading
+  badge: BadgeKind | null
+  thread?: boolean
+  slide?: { role: 'root' | 'end'; via: number | null; other: string; otherSan: string; go: () => void } | null
+  count: string | null
+  list: string | null
+  lit: LitSquares
+  better: { sentence: string | null; shown: boolean } | null
+  onBetter: () => void
+  following: boolean | null
+  line: string[]
+  onFollow: () => void
+  onClear: () => void
+  onExercise: (() => void) | null
+}) {
+  const name = moveLabel(reading.ply, reading.san)
+  const sentence = better?.shown && better.sentence ? better.sentence : reading.sentence
+  const back = <><Undo2 size={16} aria-hidden />Back to {reading.san}</>
+  const [grade, role] = reading.label.split(' · ')
+  return (
+    <section className="moment" aria-label={name}>
+      <div className="moment-top">
+        {reading.label && <p data-kind={badge ?? undefined}>{reading.own || reading.kind === 'lead' ? grade : `Their move. ${grade}`}{role && <span className="moment-role"> · {role}</span>}</p>}
+        {list
+          ? <button type="button" className="moment-list" onClick={onClear} aria-label={`${list}${count ? `, ${count}` : ''}. Back to the key moments`}>{count ?? list}<X size={14} aria-hidden /></button>
+          : count && <span className="moment-count">{count}</span>}
+      </div>
+      <div key={reading.ply} className="moment-read" aria-live="polite">
+        <h2>{badge && <Badge kind={badge} thread={thread} />}<span>{name}</span></h2>
+        {following && line.length > 0
+          ? <p className="moment-line">{line.map((move, i) => <span key={i} data-on={i === line.length - 1 || undefined}>{move} </span>)}</p>
+          : sentence && <p key={sentence} className="moment-sentence"><LitProse text={sentence} lit={lit} /></p>}
+      </div>
+      <div className="moment-actions">
+        {better && (
+          <button type="button" aria-pressed={better.shown} onClick={onBetter}>
+            {better.shown ? back : <><Lightbulb size={16} aria-hidden />Show the better move</>}
+          </button>
+        )}
+        {slide ? (
+          <button type="button" key="slide" aria-pressed={slide.role === 'root' ? !!following : undefined} onClick={slide.go}>
+            {slide.role === 'root'
+              ? following ? back : <><ArrowRight size={16} aria-hidden />See where it led</>
+              : <><Undo2 size={16} aria-hidden />{slide.via !== null ? `Back to ${slide.otherSan}` : `Started at ${slide.other}`}</>}
+          </button>
+        ) : following !== null && (
+          <button type="button" aria-pressed={following} onClick={onFollow}>
+            {following ? back : <><ArrowRight size={16} aria-hidden />See what followed</>}
+          </button>
+        )}
+        {onExercise && <button type="button" onClick={onExercise}>Guess their reply</button>}
+      </div>
+    </section>
+  )
+}

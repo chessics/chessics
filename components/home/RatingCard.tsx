@@ -23,7 +23,7 @@ export function chartRange(values: readonly number[]): { lo: number; hi: number 
   return hi === lo ? { lo: lo - 50, hi: hi + 50 } : { lo, hi }
 }
 
-export default function RatingCard({ series, mark }: { series: RatingSeries[];  mark: string }) {
+export default function RatingCard({ series }: { series: RatingSeries[] }) {
   const timeZone = useDisplayTimeZone()
   const [pick, setPick] = useState(0)
   const [switched, setSwitched] = useState(false)
@@ -104,7 +104,7 @@ export default function RatingCard({ series, mark }: { series: RatingSeries[];  
       {habits.length > 0 && (
         <p className="home-kicker" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--blunder)' }} />
-          {mark}. Press one to open it.
+          A game where your habit came up. Press one to open it.
         </p>
       )}
     </section>

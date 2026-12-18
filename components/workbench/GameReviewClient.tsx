@@ -17,7 +17,7 @@ import { hasEngineEvals } from '@/lib/diagnosis/sittings'
 import { missedChances } from '@/lib/review/missed-chances'
 import { mistakePlies, moveNote, stepMistake } from '@/lib/review/move-note'
 import { turningMoveWhy } from '@/lib/review/turning-move-why'
-import { bringBoardIntoView, bringPanelIntoView } from '@/lib/review/board-into-view'
+import { bringBoardIntoView } from '@/lib/review/board-into-view'
 import { groupChains, groupSentence, middleLabel } from '@/lib/review/chain-groups'
 import { withJudgement } from '@/lib/review/judgement'
 import VisibilityList from '@/components/workbench/review/VisibilityList'
@@ -37,23 +37,9 @@ import TimeStrip from './TimeStrip'
 import RelatedGameBoards from './RelatedGameBoards'
 import type { RelatedBoard } from '@/lib/review/related-games'
 import SlideBoards from './SlideBoards'
+import { reviewKeyAction } from '@/lib/review/review-keys'
 import { takeOverHref, takeOverPlies } from '@/lib/review/take-over'
 import type { PlayMode } from '@/lib/play/setup'
-import Recorder from './review/Recorder'
-import CapturedTrays from './review/CapturedTrays'
-import IncidentReport from './review/IncidentReport'
-import WalkPanel from './review/WalkPanel'
-import ReviewHeader from './review/ReviewHeader'
-import PhaseSummary from './review/PhaseSummary'
-import './review/review-page.css'
-import { materialByPly } from '@/lib/review/material'
-import { clockHeat } from '@/lib/review/clock-heat'
-import { incidentReport, momentBrush } from '@/lib/review/incident'
-import { recorderMarks } from '@/lib/review/recorder/marks'
-import { reviewStanding } from '@/lib/review/words'
-import { reviewKeyAction, REVIEW_KEY_HINT } from '@/lib/review/review-keys'
-import type { MarkKind } from '@/lib/review/recorder/types'
-import { replyExerciseStop, stopBoard, walkIndex, walkSentence, walkStops, type WalkAction, type WalkInput } from '@/lib/review/walk'
 import type { ReplyExerciseProps } from '@/lib/review/their-reply'
 import type {
   Game,
@@ -65,7 +51,7 @@ import type {
 } from '@/lib/supabase/types'
 
 const ChessBoard = dynamic(() => import('./ChessBoard'), { ssr: false })
-const ReplyExercise = dynamic(() => import('./ReplyExercise'), { ssr: false })
+const GameStudy = dynamic(() => import('./study/GameStudy'))
 
 const STARTING_FEN =
   'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -101,15 +87,6 @@ function getMoveSquares(
   }
 }
 
-function incidentStart(game: Game, moves: Move[], chains: ChainWithNodes[]): { ply: number; shape: BoardShape[] } | null {
-  const clock = reviewClock(game.pgn, moves)
-  const moment = keyMoment({ recorder: true, result: game.result, userColor: game.user_color, chains, moves, spent: clock?.spent, pgn: game.pgn })
-  const row = moment ? moves.find((m) => m.ply_number === moment.ply) : undefined
-  if (!moment || !row) return null
-  const sq = getMoveSquares(row.fen_before, row.san)
-  return { ply: moment.ply, shape: sq ? [{ orig: sq.from, dest: sq.to, brush: momentBrush(moment.kind) }] : [] }
-}
-
 function formatDate(iso: string | null, timeZone: string | undefined): string {
   if (!iso) return '—'
   return new Date(iso).toLocaleDateString('en-US', {
@@ -122,18 +99,16 @@ function formatDate(iso: string | null, timeZone: string | undefined): string {
 
 export type ChainWithNodes = CausalChain & { nodes: CausalChainNode[] }
 
-function MomentCard({ moment, why, children, replayHref, id, lit, showPositionBefore, words, title }: {
+function MomentCard({ moment, why, children, replayHref, id, lit, showPositionBefore }: {
   moment: KeyMoment
-  title?: string
   why?: string | null
-  words?: readonly string[]
   children?: React.ReactNode
   replayHref?: string | null
   id: string
   lit: LitSquares
   showPositionBefore: (ply: number, brush: string) => void
 }) {
-  const sentences = words ? [...words] : keyMomentSentences(moment)
+  const sentences = keyMomentSentences(moment)
   if (why) sentences.push(why)
   const brush = moment.kind === 'won' ? 'brass' : moment.kind === 'decided' ? 'chain_root' : 'chain_blunder'
   return (
@@ -146,7 +121,7 @@ function MomentCard({ moment, why, children, replayHref, id, lit, showPositionBe
         id={`${id}-title`}
         style={{ margin: 0, fontSize: 12, fontWeight: 600, color: 'var(--brass)', letterSpacing: '0.04em' }}
       >
-        {title ?? keyMomentTitle(moment)}
+        {keyMomentTitle(moment)}
       </h2>
       <p
         style={{
@@ -223,16 +198,10 @@ interface MoveCellProps {
   onClick: () => void
   tabIndex: number
   clockMs?: number
-  quiet?: boolean
-  mark?: MarkKind | null
-}
-
-const MARK_WORD: Record<MarkKind, string> = {
-  blunder: 'blunder', mistake: 'mistake', missed_chance: 'missed chance', opponent_blunder: 'opponent’s blunder',
 }
 
 const MoveCell = forwardRef<HTMLButtonElement, MoveCellProps>(
-  ({ move, isActive, onClick, tabIndex, clockMs, quiet = false, mark = null }, ref) => {
+  ({ move, isActive, onClick, tabIndex, clockMs }, ref) => {
     const cls = move.classification
     const color = cls ? CLASS_COLOR[cls] : undefined
     const sym = cls ? CLASS_SYMBOL[cls] : undefined
@@ -267,12 +236,7 @@ const MoveCell = forwardRef<HTMLButtonElement, MoveCellProps>(
           if (!isActive) e.currentTarget.style.background = 'transparent'
         }}
       >
-        {quiet ? (
-          <>
-            <span aria-hidden className={`move-mark${mark ? ` move-mark-${mark}` : ''}`} />
-            {mark && <span className="sr-only">{`${MARK_WORD[mark]}, `}</span>}
-          </>
-        ) : color && (
+        {color && (
           <span
             aria-hidden
             style={{
@@ -294,7 +258,7 @@ const MoveCell = forwardRef<HTMLButtonElement, MoveCellProps>(
         >
           {move.san}
         </span>
-        {!quiet && sym && cls && (cls === 'blunder' || cls === 'mistake') && (
+        {sym && cls && (cls === 'blunder' || cls === 'mistake') && (
           <span style={{ fontSize: 9, color: 'var(--text-muted)', lineHeight: 1, marginLeft: 1 }}>
             {sym}
           </span>
@@ -354,9 +318,15 @@ export interface GameReviewProps {
   visibility?: VisibilityClaim[]
   showRecorder?: boolean
   replyExercise?: ReplyExerciseProps | null
+  betterMoves?: Record<number, string> | null
+  engineChoices?: number[] | null
 }
 
-export default function GameReviewClient({
+export default function GameReviewClient(props: GameReviewProps) {
+  return props.showRecorder ? <GameStudy {...props} /> : <ClassicReview {...props} />
+}
+
+function ClassicReview({
   game,
   moves: storedMoves,
   analysis: storedAnalysis,
@@ -369,9 +339,6 @@ export default function GameReviewClient({
   initialChainRootPly = null,
   takeOver = null,
   visibility = [],
-
-  showRecorder = false,
-  replyExercise = null,
 }: GameReviewProps) {
   const timeZone = useDisplayTimeZone()
   const evaluated = useMemo(() => hasEngineEvals(storedMoves), [storedMoves])
@@ -380,11 +347,10 @@ export default function GameReviewClient({
   const moves = useMemo(() => evaluated ? storedMoves : storedMoves.map(m => ({
     ...m, eval_before: null, eval_after: null, eval_delta: null, classification: null, is_key_moment: false,
   })), [evaluated, storedMoves])
-  const [start] = useState(() => (showRecorder && initialChainRootPly === null ? incidentStart(game, moves, causalChains) : null))
-  const [currentPly, setCurrentPly] = useState(start ? Math.max(0, start.ply - 1) : 0)
-  const [previewPly, setPreviewPly] = useState<number | null>(start ? start.ply : null)
+  const [currentPly, setCurrentPly] = useState(0)
+  const [previewPly, setPreviewPly] = useState<number | null>(null)
   const [activeChainId, setActiveChainId] = useState<string | null>(null)
-  const [boardShapes, setBoardShapes] = useState<BoardShape[]>(start ? start.shape : [])
+  const [boardShapes, setBoardShapes] = useState<BoardShape[]>([])
   const lit = useLitSquares()
   const shownShapes = useMemo(() => lit.shapesWith(boardShapes), [lit, boardShapes])
 
@@ -505,8 +471,8 @@ export default function GameReviewClient({
   const takeOverLink = takeOverHref(takeOver, game.id, currentPly, playable)
   const judgedMoves = useMemo(() => withJudgement(moves), [moves])
   const chances = useMemo(
-    () => missedChances(moves, game.user_color, showRecorder ? { result: game.result } : undefined),
-    [moves, game.user_color, showRecorder, game.result]
+    () => missedChances(moves, game.user_color),
+    [moves, game.user_color]
   )
   const chancePlies = useMemo(() => new Set(chances.map((c) => c.replyPly)), [chances])
   const mistakes = useMemo(() => mistakePlies(judgedMoves, game.user_color, chancePlies), [judgedMoves, game.user_color, chancePlies])
@@ -557,7 +523,6 @@ export default function GameReviewClient({
 
   const { moment, slip, why } = useMemo(() => {
     const input = {
-      recorder: showRecorder,
       result: game.result,
       userColor: game.user_color,
       chains: causalChains,
@@ -572,7 +537,7 @@ export default function GameReviewClient({
         ? turningMoveWhy(moves, moment.ply, game.user_color) : null,
       slip: game.result === 'win' ? costlyMoment(input) : null,
     }
-  }, [game.result, game.user_color, game.pgn, causalChains, moves, clock, showMoveWhy, showRecorder])
+  }, [game.result, game.user_color, game.pgn, causalChains, moves, clock, showMoveWhy])
 
   const handleChainNodeClick = useCallback(
     (ply: number, chainId: string, brush: string) => {
@@ -645,104 +610,6 @@ export default function GameReviewClient({
     if (ply === null) return
     showPositionBefore(ply, 'chain_blunder')
   }
-
-  const material = useMemo(
-    () => (showRecorder ? materialByPly(moves.map(m => ({ ply_number: m.ply_number, san: m.san, fen_before: m.fen_before, fen_after: m.fen_after }))) : null),
-    [showRecorder, moves]
-  )
-  const heat = useMemo(
-    () => (showRecorder ? clockHeat({ pgn: game.pgn, moves, userColor: game.user_color }) : null),
-    [showRecorder, game.pgn, moves, game.user_color]
-  )
-  const markByPly = useMemo(
-    () => new Map<number, MarkKind>(showRecorder ? recorderMarks(judgedMoves, game.user_color).map((m) => [m.ply, m.kind] as [number, MarkKind]) : []),
-    [showRecorder, judgedMoves, game.user_color]
-  )
-  const incident = useMemo(
-    () => (showRecorder ? incidentReport({ moment, why, moves: judgedMoves, userColor: game.user_color, heat }) : null),
-    [showRecorder, moment, why, judgedMoves, game.user_color, heat]
-  )
-  const incidentView = useMemo(
-    () => incident && {
-      ...incident,
-      sentences: incident.sentences.map(reviewStanding),
-      slide: incident.slide && { ...incident.slide, sentence: reviewStanding(incident.slide.sentence) },
-    },
-    [incident]
-  )
-  const chancesView = useMemo(() => chances.map((c) => ({ ...c, sentence: reviewStanding(c.sentence) })), [chances])
-  const walkInput = useMemo<WalkInput>(
-    () => ({ moment, moves, userColor: game.user_color, result: game.result, pgn: game.pgn, slide: incident?.slide ?? null }),
-    [moment, moves, game.user_color, game.result, game.pgn, incident]
-  )
-  const stops = useMemo(() => (showRecorder ? walkStops(walkInput) : []), [showRecorder, walkInput])
-  const exerciseTurnPly = replyExercise
-    ? moves.find(m => m.fen_after === replyExercise.prompt.fen && m.san === replyExercise.prompt.turningSan)?.ply_number ?? null
-    : null
-  const exerciseAt = replyExerciseStop(stops, exerciseTurnPly)
-  const [scanStop, setScanStop] = useState<number | null | undefined>(undefined)
-  const [walkAt, setWalkAt] = useState<number | null>(null)
-  const [exerciseOpen, setExerciseOpen] = useState(false)
-  const walkOpener = useRef<HTMLButtonElement>(null)
-  const walkHeading = useRef<HTMLHeadingElement>(null)
-  const walkStop = walkAt === null ? null : stops[walkAt] ?? null
-
-  const showStop = useCallback(
-    (i: number) => {
-      const stop = stops[i]
-      if (!stop || !moment) return
-      setWalkAt(i)
-      const view = stopBoard(stop, moment)
-      if (view.mode === 'before') showPositionBefore(view.ply, view.brush)
-      else {
-        goTo(view.ply)
-        bringBoardIntoView(boardRowRef.current)
-      }
-      requestAnimationFrame(() => bringPanelIntoView(walkHeading.current?.closest<HTMLElement>('.review-walk') ?? null))
-    },
-    [stops, moment, showPositionBefore, goTo]
-  )
-  const leaveWalk = useCallback(() => {
-    setWalkAt(null)
-    setExerciseOpen(false)
-    walkOpener.current?.focus()
-  }, [])
-  const onWalkAction = useCallback(
-    (action: WalkAction) => {
-      if (walkAt === null) return
-      const next = walkIndex(action, walkAt, stops.length)
-      if (next === null) leaveWalk()
-      else if (next !== walkAt) showStop(next)
-    },
-    [walkAt, stops.length, leaveWalk, showStop]
-  )
-  const openWalk = useCallback(() => {
-    setExerciseOpen(false)
-    showStop(0)
-  }, [showStop])
-  const walkOpen = walkAt !== null
-  useEffect(() => {
-    if (walkOpen) walkHeading.current?.focus({ preventScroll: true })
-  }, [walkOpen])
-  useEffect(() => {
-    if (walkAt === null || exerciseOpen) return
-    const active = document.activeElement
-    if (!active || active === document.body) walkHeading.current?.focus({ preventScroll: true })
-  }, [walkAt, exerciseOpen])
-  useEffect(() => {
-    if (!walkStop || !moment || exerciseOpen) return
-    const view = stopBoard(walkStop, moment)
-    const showing = view.mode === 'before'
-      ? previewPly === view.ply
-      : previewPly === null && currentPly === view.ply
-    if (!showing) setWalkAt(null)
-  }, [walkStop, moment, exerciseOpen, previewPly, currentPly])
-  const closeExercise = useCallback(() => {
-    setExerciseOpen(false)
-    const reply = stops.findIndex(s => s.role === 'reply')
-    if (reply >= 0) showStop(reply)
-    requestAnimationFrame(() => walkHeading.current?.focus({ preventScroll: true }))
-  }, [stops, showStop])
 
   const phases = (
     analysis &&
@@ -990,215 +857,6 @@ export default function GameReviewClient({
           )}
         </div>
   )
-
-  if (showRecorder) {
-    const walkSaidRaw = walkStop ? walkSentence(walkStop, walkInput) : null
-    const walkSaid = walkSaidRaw === null ? null : reviewStanding(walkSaidRaw)
-    const walkLabel = walkStop?.role === 'before_turn' && moment
-      ? `Before ${Math.ceil(moment.ply / 2)}${moment.ply % 2 ? '.' : '…'} ${moment.san}`
-      : positionLabel
-    const atIncidentPosition = !!incident && previewPly === incident.ply
-    const redesignNote =
-      judgedSelected && analysis && !walkStop && !atIncidentPosition
-        ? moveNote({ move: judgedSelected, userColor: game.user_color, missedChance: chancePlies.has(judgedSelected.ply_number) })
-        : null
-    return (
-      <div className="review-layout review-redesign" data-review="recorder">
-        <ReviewHeader
-          opponent={game.opponent_username || 'Unknown'}
-          resultLabel={resultLabel}
-          result={game.result === 'win' || game.result === 'loss' ? game.result : 'draw'}
-          date={formatDate(game.played_at, timeZone)}
-          timeControl={game.time_control ? formatTimeControl(game.time_control) : null}
-          colour={orientation === 'black' ? 'Black' : 'White'}
-          opening={game.opening_name || null}
-          userRating={game.user_rating_at_time || null}
-          opponentRating={game.opponent_rating_at_time || null}
-          accuracy={analysis?.overall_accuracy ?? null}
-        />
-
-        <div className="review-left">
-          {exerciseOpen && replyExercise && (
-            <div className="review-walk-exercise" data-testid="walk-exercise">
-              <ReplyExercise prompt={replyExercise.prompt} commitAction={replyExercise.commitAction} embedded onContinue={closeExercise} />
-              <button type="button" className="review-incident-quiet" onClick={closeExercise}>Back to the walk</button>
-            </div>
-          )}
-          <div className="review-board-block" hidden={exerciseOpen}>
-            <div ref={boardRowRef} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', overflow: 'hidden', scrollMarginTop: 'var(--review-scroll-inset, 0px)' }}>
-              {evaluated && <EvalBar cp={currentEval} height={boardSize} flipped={isFlipped} words={currentWords} />}
-              <div className="board-placeholder" style={{ width: boardSize, height: boardSize, flexShrink: 0 }}>
-                <ChessBoard
-                  fen={currentFen}
-                  orientation={orientation}
-                  lastMove={lastMoveSquares}
-                  shapes={shownShapes}
-                  size={boardSize}
-                />
-              </div>
-            </div>
-            <div className="review-trays">
-              <CapturedTrays moves={moves} ply={currentPly} userColor={game.user_color} />
-            </div>
-            <div className="review-transport">
-              <div className="review-transport-read">
-                <p className="review-position" aria-live="polite">{walkLabel}</p>
-                {currentWords && currentReceipt ? (
-                  <details className="review-eval">
-                    <summary>{reviewStanding(currentWords)}</summary>
-                    <span className="review-eval-receipt">{currentReceipt}</span>
-                  </details>
-                ) : (
-                  <span className="review-eval-none">—</span>
-                )}
-              </div>
-              <div className="review-transport-keys">
-                {(
-                  [
-                    { label: '⏮', fn: goToStart, title: REVIEW_KEY_HINT.start, name: 'First position' },
-                    { label: '←', fn: goBackward, title: REVIEW_KEY_HINT.back, name: 'Previous move' },
-                    { label: '→', fn: goForward, title: REVIEW_KEY_HINT.forward, name: 'Next move' },
-                    { label: '⏭', fn: goToEnd, title: REVIEW_KEY_HINT.end, name: 'Last position' },
-                  ] as const
-                ).map(({ label, fn, title, name }) => (
-                  <button key={label} type="button" onClick={fn} title={title} aria-label={name} className="review-nav-btn review-redesign-nav">
-                    <span aria-hidden>{label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {walkStop && walkAt !== null ? (
-              <WalkPanel ref={walkHeading} stops={stops} index={walkAt} sentence={walkSaid} lit={lit}
-                onAction={onWalkAction}
-                onExercise={walkAt === exerciseAt ? () => setExerciseOpen(true) : null} />
-            ) : (
-              <>
-                {redesignNote && (
-                  <div className="review-note" data-tone={redesignNote.tone}>
-                    <p className="review-note-title">{redesignNote.title}</p>
-                    <p className="review-note-text">{reviewStanding(redesignNote.text)}</p>
-                  </div>
-                )}
-                {mistakes.length > 0 && (
-                  <div className="review-mistake-steps" role="group" aria-labelledby="review-steps-caption">
-                    <span id="review-steps-caption" className="review-steps-caption">Your mistakes and missed chances</span>
-                    <button type="button" onClick={() => goToMistake(prevMistake)} aria-disabled={prevMistake === null || undefined}>
-                      ← Previous
-                    </button>
-                    <button type="button" onClick={() => goToMistake(nextMistake)} aria-disabled={nextMistake === null || undefined}>
-                      Next →
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-
-          </div>
-
-          {takeOverLink && (
-            <div className="review-take-over" style={{ paddingLeft: 22 }}>
-              <a href={takeOverLink} data-testid="take-over" className="review-redesign-take-over">Play on from here</a>
-            </div>
-          )}
-        </div>
-
-        <div className="review-right">
-          <Recorder
-            gameId={game.id}
-            moves={moves}
-            pgn={game.pgn}
-            userColor={game.user_color}
-            result={game.result}
-            chains={causalChains}
-            material={material}
-            heat={heat}
-            currentPly={currentPly}
-            onSeek={(ply) => goTo(ply)}
-            onScanEnd={setScanStop}
-          />
-
-          <IncidentReport
-            incident={incidentView}
-            chances={chancesView}
-            hasPly={(ply) => moves[ply - 1]?.ply_number === ply}
-            lit={lit}
-            showPositionBefore={showPositionBefore}
-            replayHref={moment ? takeOverHref(takeOver, game.id, moment.ply - 1, playable) : null}
-            atIncident={!!incident && previewPly === incident.ply}
-            sanAt={(ply) => moves.find((m) => m.ply_number === ply)?.san ?? null}
-            scanStop={scanStop}
-            walk={incident && stops.length > 0 ? { open: walkOpen, onOpen: openWalk, openerRef: walkOpener } : null}
-            maiaSlot={visibility.length > 0 ? (
-              <details className="review-maia-tray">
-                <summary>Missed moves at this rating</summary>
-                <VisibilityList claims={visibility} inTray
-                  onShow={ply => showPositionBefore(ply, 'chain_blunder')} />
-              </details>
-            ) : null}
-          />
-
-          <section className="review-scoresheet" aria-labelledby="review-moves-title">
-            <h2 id="review-moves-title">Moves</h2>
-            <div
-              ref={moveListRef}
-              className="review-moves"
-              role="group"
-              aria-label="Moves. Use the arrow keys to step through them, Home and End for the start and the end."
-              onKeyDown={onMoveListKey}
-              style={{ padding: '3px 0', maxHeight: 300, overflowY: 'auto' }}
-            >
-              {movePairs.length === 0 && (
-                <p style={{ padding: '12px 16px', fontSize: 13, color: 'var(--text-dim)' }}>No moves loaded.</p>
-              )}
-              {movePairs.map(({ num, white, black }) => (
-                <div key={num} style={{ display: 'grid', gridTemplateColumns: '28px 1fr 1fr', alignItems: 'center' }}>
-                  <span style={{ padding: '0 6px', fontSize: 11, color: 'var(--text-dim)', fontFamily: 'JetBrains Mono, monospace', textAlign: 'right', lineHeight: '26px' }}>
-                    {num}.
-                  </span>
-                  <MoveCell
-                    move={white}
-                    quiet
-                    mark={markByPly.get(white.ply_number) ?? null}
-                    isActive={selectedPly === white.ply_number}
-                    onClick={() => goTo(white.ply_number)}
-                    tabIndex={listStop === white.ply_number ? 0 : -1}
-                    ref={selectedPly === white.ply_number ? setActiveMoveRef : undefined}
-                  />
-                  {black ? (
-                    <MoveCell
-                      move={black}
-                      quiet
-                      mark={markByPly.get(black.ply_number) ?? null}
-                      isActive={selectedPly === black.ply_number}
-                      onClick={() => goTo(black.ply_number)}
-                      tabIndex={listStop === black.ply_number ? 0 : -1}
-                      ref={selectedPly === black.ply_number ? setActiveMoveRef : undefined}
-                    />
-                  ) : (
-                    <div />
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {analysis && (analysis.opening_accuracy !== null || analysis.middlegame_accuracy !== null || analysis.endgame_accuracy !== null) && (
-            <PhaseSummary opening={analysis.opening_accuracy} middlegame={analysis.middlegame_accuracy} endgame={analysis.endgame_accuracy} />
-          )}
-
-          {slip && (
-            <MomentCard moment={slip} id="costly-move" lit={lit} showPositionBefore={showPositionBefore}
-              title={incidentReport({ moment: slip, why: null, moves: judgedMoves, userColor: game.user_color, heat })?.title}
-              words={incidentReport({ moment: slip, why: null, moves: judgedMoves, userColor: game.user_color, heat })?.sentences.map(reviewStanding)} />
-          )}
-
-          {unanalysed}
-          <TrainingReturnLine when={trainingReturn} />
-        </div>
-      </div>
-    )
-  }
 
   return (
     <div

@@ -29,7 +29,7 @@ npm run dev
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | server only |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Upstash REST credentials |
-| `GRADING_ENGINE_URL` | optional; defaults to `https://chess-api.com/v1` |
+| `GRADING_ENGINE_URL` | optional; the site's own Stockfish (`vendor/stockfish`) unless set |
 | `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` | optional; `true` shows Google sign-in |
 
 ### Database

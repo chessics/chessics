@@ -369,7 +369,8 @@ export function ProveIt({ steps, games, unsaved, base }: { steps: ChapterSteps; 
     <Station
       focusKey="prove"
       title={test ? `At most ${plural(test.allowed, 'time')} in your next ${plural(test.games, 'game')}.` : rare ? 'Take this into your games.' : none ? 'No test yet.' : head}
-      eyebrow={none ? `It came up in ${steps.games} of your ${plural(games, 'analysed game')}${rare ? ', too few to set a test' : ''}.` : status === 'passed' ? steps.title : steps.habit}
+      wide={!test}
+      eyebrow={none ? `${steps.habit} It came up in ${steps.games} of your ${plural(games, 'analysed game')}${rare ? ', too few to set a test' : ''}.` : status === 'passed' ? steps.title : steps.habit}
       board={test ? <Test test={test} /> : <GamesStrip timeline={steps.timeline} />}
       actions={
         <Link className="course-btn course-btn-primary" data-main href={base}>

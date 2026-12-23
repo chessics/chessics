@@ -33,6 +33,7 @@ interface TrainingBoardProps {
   locked?: boolean
   onAnnounce?: (text: string) => void
   fixedArrows?: { from: string; to: string }[]
+  introDelay?: number
 }
 
 type Dests = Map<Key, Key[]>
@@ -93,19 +94,21 @@ export default function TrainingBoard({
   locked = false,
   onAnnounce,
   fixedArrows = NO_FIXED,
+  introDelay = 0,
 }: TrainingBoardProps) {
   const elRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cgRef = useRef<any>(null)
   const introPending = useRef(false)
 
-  const latest = useRef({ arrows, selected, onDraw, onSelectArrow, locked, fixedArrows })
-  latest.current = { arrows, selected, onDraw, onSelectArrow, locked, fixedArrows }
+  const latest = useRef({ arrows, selected, onDraw, onSelectArrow, locked, fixedArrows, introDelay })
+  latest.current = { arrows, selected, onDraw, onSelectArrow, locked, fixedArrows, introDelay }
 
   useEffect(() => {
     if (!elRef.current) return
     let cancelled = false
     let frame: number | undefined
+    let wait: number | undefined
     const dests = legalDests(fen) as Dests
     const animation = boardAnimation(MOVE_ANIMATION_MS)
     const lastMove = previousMove ? [previousMove.from as Key, previousMove.to as Key] : undefined
@@ -164,9 +167,13 @@ export default function TrainingBoard({
       if (introPending.current) {
         frame = requestAnimationFrame(() => {
           frame = requestAnimationFrame(() => {
-            if (cancelled) return
-            introPending.current = false
-            snapBack()
+            const play = () => {
+              if (cancelled) return
+              introPending.current = false
+              snapBack()
+            }
+            if (latest.current.introDelay) wait = window.setTimeout(play, latest.current.introDelay)
+            else play()
           })
         })
       }
@@ -175,6 +182,7 @@ export default function TrainingBoard({
     return () => {
       cancelled = true
       if (frame !== undefined) cancelAnimationFrame(frame)
+      window.clearTimeout(wait)
       cgRef.current?.destroy()
       cgRef.current = null
     }

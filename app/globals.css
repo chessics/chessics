@@ -165,6 +165,9 @@ body::after {
   );
   background-size: 25% 25%;
 }
+@media (forced-colors: active) {
+  .cg-wrap { forced-color-adjust: none; }
+}
 
 .board-placeholder {
   background-color: #7a4f28;

@@ -35,5 +35,5 @@ export default async function CoursePage() {
       </p>
     )
   }
-  return <CoursePath path={pathPropsFromBuilt(rows.games, rows.built)} />
+  return <CoursePath path={pathPropsFromBuilt(rows.built)} />
 }

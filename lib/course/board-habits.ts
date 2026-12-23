@@ -70,7 +70,7 @@ function uncovered(move: Move, floor: number): number {
       if (!mateThreat(reply.after)) now = Math.max(now, gainFromCapture(reply, false))
     }
     if (now <= worst) return
-    others ??= new Chess(move.before).moves({ verbose: true }).filter(m => m.lan !== move.lan)
+    others ??= new Chess(move.before).moves({ verbose: true }).filter(m => m.lan !== move.lan && m.captured !== 'k')
     worst = Math.max(worst, now - lostAnyway(square, others))
   })
   return worst
@@ -111,6 +111,20 @@ export function staticExchange(fen: string, square: Square): number {
   return exchange(fen, square, true)
 }
 
+export function exchangeCapture(fen: string, square: Square): Move | null {
+  const best = staticExchange(fen, square)
+  if (best <= 0) return null
+  return capturesOn(new Chess(fen), square).find(move => gainFromCapture(move, true) === best) ?? null
+}
+
+export function captureGain(fen: string, from: Square, to: Square, top = true): number | null {
+  const board = new Chess(fen)
+  const piece = board.get(from)
+  if (!piece || piece.color !== board.turn()) return null
+  const move = board.moves({ square: from, verbose: true }).find(m => m.to === to && m.captured && (!m.promotion || m.promotion === 'q'))
+  return move ? gainFromCapture(move, top) : null
+}
+
 export function losablePieces(fen: string): Set<Square> {
   const board = new Chess(fen)
   const loose = new Set<Square>()
@@ -131,6 +145,16 @@ function replay(row: PlayedRow): Move | null {
   }
 }
 
+export function wonBy(move: Move): number {
+  return (move.captured ? CAPTURE_PIECES[move.captured][1] : 0)
+    + (move.promotion ? CAPTURE_PIECES[move.promotion][1] - 1 : 0)
+}
+
+export function leavesMovedPiece(move: Move): boolean {
+  return move.piece !== 'p' && move.piece !== 'k' && !new Chess(move.after).isGameOver()
+    && staticExchange(move.after, move.to) - wonBy(move) >= 2
+}
+
 export function boardHabit(row: EvaluatedRow, previous?: PlayedRow): BoardHabit | null {
   if (row.eval_before === null || row.eval_after === null) return null
   const color = row.ply_number % 2 === 1 ? 'white' : 'black'
@@ -139,10 +163,9 @@ export function boardHabit(row: EvaluatedRow, previous?: PlayedRow): BoardHabit 
 
   const move = replay(row)
   if (!move || move.color !== (color === 'white' ? 'w' : 'b') || new Chess(move.after).isGameOver()) return null
-  const won = (move.captured ? CAPTURE_PIECES[move.captured][1] : 0)
-    + (move.promotion ? CAPTURE_PIECES[move.promotion][1] - 1 : 0)
+  if (leavesMovedPiece(move)) return 'a piece you just moved'
+  const won = wonBy(move)
   const loose = new Set(Array.from(losablePieces(move.after)).filter(s => staticExchange(move.after, s) - won >= 2))
-  if (loose.has(move.to)) return 'a piece you just moved'
   if (!loose.size || previous?.ply_number !== row.ply_number - 1 || previous.fen_after !== move.before) return null
   if (!replay(previous)) return null
 

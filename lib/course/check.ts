@@ -1,6 +1,5 @@
 import { Chess, type Move, type Square } from 'chess.js'
-import { CAPTURE_PIECES } from '../board/played-capture'
-import { losablePieces, staticExchange } from './board-habits'
+import { losablePieces, staticExchange, wonBy } from './board-habits'
 import type { ChapterKey } from './course'
 import { mateThreat } from './mate-threat'
 
@@ -19,17 +18,13 @@ function play(fen: string, move: { from: string; to: string; promotion?: string 
   }
 }
 
-function wonBy(move: Move): number {
-  return (move.captured ? CAPTURE_PIECES[move.captured][1] : 0) + (move.promotion ? CAPTURE_PIECES[move.promotion][1] - 1 : 0)
-}
-
 function lossOn(move: Move, square: Square): number {
   return staticExchange(move.after, square) - wonBy(move)
 }
 
 const LOOSE = 2
 
-function threatenedBy(fenBefore: string, prevFenBefore: string): Set<Square> {
+export function threatenedBy(fenBefore: string, prevFenBefore: string): Set<Square> {
   const fields = fenBefore.split(' ')
   fields[1] = fields[1] === 'w' ? 'b' : 'w'
   fields[3] = '-'
@@ -56,7 +51,7 @@ export function checkMove({ key, fenBefore, prevFenBefore, move }: CheckInput): 
   const san = played.san
   if (key === 'mate') {
     const threat = mateThreat(played.after)
-    if (!threat) return { repeats: false, sentence: `After ${san} they have no mate in one, and no check that leads to mate on their next move.` }
+    if (!threat) return { repeats: false, sentence: `After ${san} they have no mate in one, and no check that forces it next.` }
     return threat.endsWith('#')
       ? { repeats: true, sentence: `After ${san} they mate with ${threat}.` }
       : { repeats: true, sentence: `After ${san} they can force mate, starting with ${threat}.` }

@@ -1,162 +1,248 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
-import type { PathProps } from '@/lib/course/props'
-import type { CourseGame } from '@/lib/course/course'
-import { Board, caption, GamesStrip, plural, resultWord, shortDate } from './shared'
+import { pathDoor, rawPlaces, readPlaces } from '@/lib/course/place'
+import { CHAPTER_STEPS } from '@/lib/course/steps-names'
+import type { PathChapter, PathCurrent, PathProps } from '@/lib/course/props'
+import { scrollBehavior } from '@/lib/motion'
+import { GameRows, GameStage, how } from './GameBoards'
+import { EXAMPLES } from './path-examples'
+import { Plays, plural } from './shared'
 import './course.css'
+import './path.css'
 
-const REPLAY_MS = 2600
-
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false)
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    setReduced(mq.matches)
-    const on = () => setReduced(mq.matches)
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [])
-  return reduced
+const listen = (changed: () => void) => {
+  window.addEventListener('storage', changed)
+  return () => window.removeEventListener('storage', changed)
 }
+const usePlaces = () => readPlaces(useSyncExternalStore(listen, () => rawPlaces(), () => null))
+
+const DONE = CHAPTER_STEPS.length - 1
 
 export default function CoursePath({ path, base = '/course' }: { path: PathProps; base?: string }) {
   const { current } = path
+  const places = usePlaces()
+  if (!current) return <NothingYet path={path} />
+  const others = path.chapters.filter(c => c.n !== current.n)
+  const next = others.find(c => c.open && (places[c.slug] ?? 0) < DONE) ?? null
   return (
-    <div className="course-root" data-testid="course-path">
-      <div className="course-head course-rise" style={{ ['--i' as string]: 0 }}>
-        <div className="course-eyebrow">Course</div>
-        <h1>Your path</h1>
-        <p>One habit at a time, the costliest first. Your own games fill each chapter.</p>
-      </div>
-      {path.games === 0 ? (
-        <p className="course-say" style={{ marginTop: 28 }}>
-          Chapters are built from your analysed games. <Link href="/games">Analyze some games</Link> to start.
-        </p>
-      ) : (
-        <ol className="course-path">
-          {path.chapters.map((c, i) =>
-            current && c.n === current.n ? (
-              <li key={c.slug} className="course-node is-current course-rise" style={{ ['--i' as string]: i + 1 }}>
-                <span className="course-dot" aria-hidden="true">
-                  {c.n}
-                </span>
-                <div className="course-eyebrow" style={{ paddingTop: 10 }}>
-                  Chapter {c.n} · Work on this now
-                </div>
-                <CurrentCard current={current} games={path.games} base={base} />
-              </li>
-            ) : (
-              <li key={c.slug} className={`course-node course-rise${c.open ? '' : ' is-closed'}`} style={{ ['--i' as string]: i + 1 }}>
-                <span className="course-dot" aria-hidden="true">
-                  {c.n}
-                </span>
-                <div className="course-row">
-                  {c.open ? (
-                    <Link className="course-t" href={`${base}/${c.slug}`} prefetch={false}>
-                      <span className="course-sr">Chapter {c.n}: </span>
-                      {c.title}
-                    </Link>
-                  ) : (
-                    <span className="course-t">
-                      <span className="course-sr">Chapter {c.n}: </span>
-                      {c.title}
-                    </span>
-                  )}
-                  {c.open && <span className="course-s">{plural(c.games, 'game')}</span>}
-                </div>
-                <div className="course-sub">
-                  {c.open ? c.short : (
-                    <>
-                      Not a habit in your games yet. <Link href="/games">Analyze more games</Link>
-                    </>
-                  )}
-                </div>
-              </li>
-            )
-          )}
-        </ol>
+    <div className="course-root path-root" data-testid="course-path">
+      <Now current={current} games={path.games} base={base} at={places[current.slug] ?? 0} next={next} nextAt={next ? places[next.slug] ?? 0 : 0} />
+      {others.length > 0 && (
+        <section className="path-others" aria-labelledby="path-others-title">
+          <h2 id="path-others-title">Also on your path</h2>
+          <ol>
+            {others.map(c => (
+              <Other key={c.slug} chapter={c} base={base} at={places[c.slug] ?? 0} />
+            ))}
+          </ol>
+        </section>
       )}
     </div>
   )
 }
 
-function CurrentCard({ current, games, base }: { current: NonNullable<PathProps['current']>; games: number; base: string }) {
-  const reduced = useReducedMotion()
-  const [paused, setPaused] = useState(false)
-  const [k, setK] = useState(0)
-  const stopped = paused || reduced
-  useEffect(() => {
-    if (stopped || current.replay.length < 2) return
-    const t = window.setInterval(() => setK(n => (n + 1) % current.replay.length), REPLAY_MS)
-    return () => window.clearInterval(t)
-  }, [stopped, current.replay.length])
-  const b = current.replay[k]
+const Mini = ({ at }: { at: number }) => (
+  <span className="path-mini" aria-hidden="true">
+    {CHAPTER_STEPS.map((s, i) => (
+      <i key={s.key} className={i <= at ? 'is-on' : undefined} />
+    ))}
+  </span>
+)
+
+function Other({ chapter: c, base, at }: { chapter: PathChapter; base: string; at: number }) {
+  const words = (
+    <>
+      <span className="path-n" aria-hidden="true">
+        {c.n}
+      </span>
+      <span className="path-habit">
+        <span className="course-sr">Chapter {c.n}: </span>
+        {c.habit}
+      </span>
+    </>
+  )
   return (
-    <section className="course-card" aria-labelledby="course-current-title">
-      <div>
-        <h2 id="course-current-title">{current.title}</h2>
-        <p className="course-claim">{current.short}</p>
-        <Link className="course-btn course-btn-primary" href={`${base}/${current.slug}`}>
-          Start chapter {current.n}
+    <li>
+      {c.open ? (
+        <Link className="path-other" href={`${base}/${c.slug}${at ? `?step=${CHAPTER_STEPS[at].key}` : ''}`} prefetch={false}>
+          {words}
+          <span className="path-side">
+            {at > 0 && <Mini at={at} />}
+            {at >= DONE ? 'Practice done' : at ? `Next: ${CHAPTER_STEPS[at].label}` : plural(c.games, 'game')}
+          </span>
         </Link>
-        <p className="course-steps-line">See it, learn it, practise, then prove it in your games.</p>
-        <div className="course-evidence">
-          <div className="course-tally">
-            <b className="course-num">{current.games}</b>of your {games} analysed games, oldest to newest
-          </div>
-          <GamesStrip timeline={current.timeline} current={b ? current.replayCells[k] : -1} />
-          <details className="course-door">
-            <summary>Which games</summary>
-            <ul>
-              {current.door.map((d, i) => (
-                <li key={i}>
-                  {d.link && d.gameId ? (
-                    <a href={`/games/${d.gameId}/review`}>{doorLine(d)}</a>
-                  ) : (
-                    <span>{`${resultWord(d.result)}: a position to try in the course`}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </details>
-        </div>
-      </div>
-      {b && (
-        <div className="course-replay">
-          <Board
-            fen={b.fen}
-            color={b.color}
-            lift
-            lastMove={b.lastMove}
-            shapes={[{ orig: b.from, dest: b.to, brush: 'mistake' }]}
-            label={`Position before ${b.moveNumber}${b.san}, from ${b.color}'s side. The arrow is your move.`}
-          />
-          <div className="course-capline">
-            <div className="course-cap">{caption(b)}</div>
-            {!reduced && current.replay.length > 1 && (
-              <button className="course-pause" aria-pressed={paused} aria-label={paused ? 'Play the replay' : 'Pause the replay'} onClick={() => setPaused(p => !p)}>
-                {paused ? (
-                  <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
-                    <path d="M4 2 L12 7 L4 12 Z" fill="currentColor" />
-                  </svg>
-                ) : (
-                  <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
-                    <rect x="3" y="2" width="3" height="10" fill="currentColor" />
-                    <rect x="8" y="2" width="3" height="10" fill="currentColor" />
-                  </svg>
-                )}
-              </button>
-            )}
-          </div>
+      ) : (
+        <div className="path-other is-closed">
+          {words}
+          <span className="path-side">Not a habit in your games yet</span>
         </div>
       )}
-    </section>
+    </li>
   )
 }
 
-function doorLine(d: { result: CourseGame['result']; playedAt: string | null; moveNumber: string | null }): string {
-  const date = shortDate(d.playedAt)
-  return `${resultWord(d.result)}${date ? `, ${date}` : ''}${d.moveNumber ? `, move ${d.moveNumber.replace(/\.+$/, '')}` : ''}`
+function NothingYet({ path: { games, chapters } }: { path: PathProps }) {
+  const [k, setK] = useState(0)
+  const [plays, setPlays] = useState(0)
+  const board = useRef<HTMLDivElement>(null)
+  const b = EXAMPLES[chapters[k].slug]
+  const show = (i: number) => {
+    setK(i)
+    setPlays(n => n + 1)
+    board.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
+  }
+  return (
+    <div className="course-root path-root" data-testid="course-path">
+      <section className="path-now is-empty" aria-labelledby="path-title">
+        <div className="path-head">
+          <h1 id="path-title">{games === 0 ? 'Your course starts with your games.' : 'No habit stands out yet.'}</h1>
+          <p className="path-lead">
+            {games === 0
+              ? "Every chapter is played on positions from games you've already played."
+              : games === 1
+                ? 'Your one analysed game is too few to show a mistake that keeps coming back.'
+                : `In your ${games} analysed games, no mistake came back often enough to open a chapter.`}
+          </p>
+          <Link className="course-btn course-btn-primary path-start" href="/games">
+            {games === 0 ? 'Analyze some games' : 'Analyze more games'}
+          </Link>
+        </div>
+        <div className="path-board" ref={board}>
+          <GameStage board={b} plays={plays} example />
+          <p className="path-says" role="status">
+            <span className="path-example">Example</span>{' '}
+            <b>
+              {b.moveNumber}
+              {b.san}
+            </b>{' '}
+            {b.threat?.sentence}
+          </p>
+        </div>
+        <div className="path-body">
+          <h2 id="path-opens">A chapter opens when one of these turns up four times, across at least three games you lost.</h2>
+          <ol className="path-shows" aria-labelledby="path-opens">
+            {chapters.map((c, i) => (
+              <li key={c.slug}>
+                <button type="button" aria-pressed={i === k} onClick={() => show(i)}>
+                  <Plays />
+                  <span className="path-habit">{c.habit}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function mainDoor(current: PathCurrent, at: number, base: string, next: PathChapter | null, nextAt: number): { label: string; href: string } {
+  if (at < DONE) {
+    const door = pathDoor(current, at)
+    return { label: door.label, href: `${base}/${door.href}` }
+  }
+  if (!next) return { label: 'Analyze new games', href: '/games' }
+  return { label: `${nextAt ? 'Continue' : 'Start'} chapter ${next.n}`, href: `${base}/${next.slug}${nextAt ? `?step=${CHAPTER_STEPS[nextAt].key}` : ''}` }
+}
+
+function Now({ current, games, base, at, next, nextAt }: { current: PathCurrent; games: number; base: string; at: number; next: PathChapter | null; nextAt: number }) {
+  const door = mainDoor(current, at, base, next, nextAt)
+  const again = pathDoor(current, at)
+  const [k, setK] = useState(0)
+  const [plays, setPlays] = useState(0)
+  const [all, setAll] = useState(false)
+  const b = current.replay[k]
+  const linked = current.door.filter(d => d.link && d.gameId && !current.replay.some(r => r.gameId === d.gameId)).reverse()
+  const kept = current.door.filter(d => !d.link).length
+  const others = linked.length + kept
+  const board = useRef<HTMLDivElement>(null)
+  const show = (i: number) => {
+    setK(i)
+    setPlays(n => n + 1)
+    board.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
+  }
+  return (
+    <section className={`path-now${b ? '' : ' is-wordy'}`} aria-labelledby="path-title">
+      <div className="path-head">
+        <h1 id="path-title">{current.habit}</h1>
+      </div>
+      {b && (
+        <div className="path-board" ref={board}>
+          <GameStage board={b} plays={plays} />
+          <p className="path-says">
+            <span role="status">
+              <b>
+                {b.moveNumber}
+                {b.san}
+              </b>{' '}
+              {b.threat?.sentence}
+            </span>{' '}
+            <a className="path-open" href={`/games/${b.gameId}/review`}>
+              Open the game
+            </a>
+          </p>
+        </div>
+      )}
+      <div className="path-body">
+        <div className="path-doors">
+          <Link className="course-btn course-btn-primary path-start" href={door.href}>
+            {door.label}
+          </Link>
+          {at >= DONE && (
+            <Link className="course-btn path-start" href={`${base}/${again.href}`}>
+              {again.label}
+            </Link>
+          )}
+        </div>
+        {at >= DONE && (
+          <p className="path-next">
+            {next ? (
+              <>
+                Practice is done here.{' '}
+                <span>
+                  Next: <b>{next.habit}</b>
+                </span>
+              </>
+            ) : (
+              'Practice is done in every open chapter. Take it into your next games.'
+            )}
+          </p>
+        )}
+        <ol key={at} className={`path-track${at >= DONE ? ' is-finished' : ''}`} aria-label="Chapter steps">
+          {CHAPTER_STEPS.map((s, i) => (
+            <li key={s.key} aria-current={i === at ? 'step' : undefined} className={i < at ? 'is-done' : undefined} style={{ ['--p' as string]: i <= at ? 1 : 0, ['--i' as string]: i }}>
+              <Link href={`${base}/${i === 1 ? current.start : `${current.slug}?step=${s.key}`}`} prefetch={false}>
+                {s.label}
+              </Link>
+            </li>
+          ))}
+        </ol>
+        <p className="path-lead">
+          It happened in {current.games} of your {plural(games, 'analysed game')}
+          {current.lossGames > 0 && `, and you lost ${current.lossGames === current.games ? 'all' : current.lossGames} of them`}.
+        </p>
+        {b && <GameRows boards={current.replay} at={k} onShow={show} />}
+        {others > 0 && (
+          <button type="button" className="path-all" aria-expanded={all} aria-controls="path-all-games" onClick={() => setAll(a => !a)}>
+            {all ? 'Show fewer games' : b ? `Show the other ${plural(others, 'game')}` : `Show all ${plural(others, 'game')}`}
+          </button>
+        )}
+        <div id="path-all-games" hidden={!all}>
+          <ul className="path-games" aria-label="Open a game">
+            {linked.map(d => (
+              <li key={d.gameId}>
+                <a href={`/games/${d.gameId}/review`}>
+                  <span className="path-move">Move {d.moveNumber?.replace(/\.+$/, '')}</span>
+                  <span className="path-when">{how(d)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          {kept > 0 && <p className="path-kept">{kept === 1 ? 'One more holds a position' : `${kept} more hold positions`} you&apos;ll play in the course.</p>}
+        </div>
+      </div>
+    </section>
+  )
 }

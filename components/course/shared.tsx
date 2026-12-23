@@ -11,17 +11,6 @@ export function shortDate(at: string | null): string | null {
   return Number.isFinite(d.getTime()) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : null
 }
 
-export function caption(b: { moveNumber: string; san?: string; result: CourseGame['result']; opponent: string | null; playedAt: string | null }) {
-  const date = shortDate(b.playedAt)
-  const against = b.opponent ? ` against ${b.opponent}` : ''
-  return (
-    <>
-      {b.san ? <b>{`${b.moveNumber}${b.san}`}</b> : <b>{`Move ${b.moveNumber.replace(/\.+$/, '')}`}</b>}
-      {` · ${resultWord(b.result)}${against}${date ? ` · ${date}` : ''}`}
-    </>
-  )
-}
-
 export function Board({
   fen,
   color,
@@ -30,6 +19,7 @@ export function Board({
   lift = false,
   label,
   coordinates = true,
+  onReady,
 }: {
   fen: string
   color: 'white' | 'black'
@@ -38,6 +28,7 @@ export function Board({
   lift?: boolean
   label: string
   coordinates?: boolean
+  onReady?: () => void
 }) {
   return (
     <div className={`course-board${lift ? ' course-board-lift' : ''}`} role="img" aria-label={label}>
@@ -48,21 +39,34 @@ export function Board({
         shapes={shapes}
         lastMove={lastMove ? [lastMove.from, lastMove.to] : null}
         coordinates={coordinates}
+        onReady={onReady}
         viewOnly
       />
     </div>
   )
 }
 
+export const Plays = () => (
+  <svg className="course-plays" viewBox="0 0 8 9" aria-hidden="true">
+    <path d="M0 0 L8 4.5 L0 9 Z" />
+  </svg>
+)
+
+export function stripColumns(n: number): number {
+  const fill = (c: number) => (n % c || c) / c
+  return n < 12 ? 12 : [14, 15, 13, 16, 12].reduce((best, c) => (fill(c) > fill(best) ? c : best))
+}
+
 export function GamesStrip({ timeline, current = -1, id }: { timeline: Array<0 | 1 | 2>; current?: number; id?: string }) {
   return (
     <>
-      <div className="course-games" id={id} aria-hidden="true">
+      <div className="course-games" id={id} aria-hidden="true" style={{ ['--cols' as string]: stripColumns(timeline.length) }}>
         {timeline.map((v, i) => (
-          <i key={i} className={[v ? 'hit' : '', v === 2 ? 'loss' : '', i === current ? 'cur' : ''].filter(Boolean).join(' ') || undefined} />
+          <i key={i} style={v ? { ['--i' as string]: i / timeline.length } : undefined} className={[v ? 'hit' : '', v === 2 ? 'loss' : '', i === current ? 'cur' : ''].filter(Boolean).join(' ') || undefined} />
         ))}
       </div>
       <div className="course-legend" aria-hidden="true">
+        <span>One square is one game, oldest first</span>
         <span>
           <i className="is-hit" />
           It came up

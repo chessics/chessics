@@ -39,7 +39,7 @@ export const CHAPTERS: readonly ChapterText[] = [
     slug: 'what-their-last-move-attacks',
     title: 'What their last move attacks',
     short: 'Their move put a piece of yours in danger, and you left it where they could take it.',
-    rule: 'After every move they make, ask: what does that piece attack now?',
+    rule: "After every move they make, ask: what can they take now that they couldn't before?",
     action: 'leave a piece their last move put in danger where they can take it',
   },
   {

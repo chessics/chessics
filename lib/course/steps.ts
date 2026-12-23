@@ -1,6 +1,8 @@
 import type { Color, Game } from '../supabase/types'
 import type { ChapterKey, ChapterSummary, Course, CourseGame, CourseInstance } from './course'
 import { sortGames } from './course'
+import { HABITS } from './habits'
+import { pathBoard, type PathBoard } from './path-boards'
 import { needsGames, proveIt, type ProofHabit } from './prove-it'
 
 export const SEE_IT_BOARDS = 6
@@ -39,15 +41,21 @@ export interface ChapterSteps {
   n: number
   slug: string
   title: string
-  short: string
+  habit: string
   rule: string
   total: number
   games: number
-  seeIt: SeenBoard[]
+  seeIt: PathBoard[]
   tryFirst: TryPosition | null
   practice: TryPosition[]
   timeline: Array<0 | 1 | 2>
-  proof: { status: string; message: string }
+  proof: ProofShown
+}
+
+export interface ProofShown {
+  status: string
+  message: string
+  test?: { games: number; allowed: number; before: number }
 }
 
 const HABIT: Record<ChapterKey, ProofHabit> = {
@@ -72,7 +80,7 @@ function shown(x: CourseInstance): Shown {
   }
 }
 
-const seen = (x: CourseInstance): SeenBoard => ({ ...shown(x), san: x.san, from: x.from, to: x.to })
+export const seen = (x: CourseInstance): SeenBoard => ({ ...shown(x), san: x.san, from: x.from, to: x.to })
 
 function tried(x: CourseInstance, seal: SealTry): TryPosition {
   const s = shown(x)
@@ -169,11 +177,11 @@ export function chapterSteps(
     n: chapter.n,
     slug: chapter.slug,
     title: chapter.title,
-    short: chapter.short,
+    habit: HABITS[key],
     rule: chapter.rule,
     total: chapter.instances.length,
     games: chapter.games,
-    seeIt: seeIt.map(seen),
+    seeIt: seeIt.flatMap(x => pathBoard(x, seen(x)) ?? []),
     tryFirst: tryFirst ? tried(tryFirst, seal) : null,
     practice: practice.map(x => tried(x, seal)),
     timeline: timeline(played, chapter),
@@ -196,7 +204,7 @@ export function proof(
   chapter: ChapterSummary,
   now: number,
   finishedAt: string | null = null
-): { status: string; message: string } {
+): ProofShown {
   const unavailable = { status: 'unavailable', message: needsGames(null) }
   const dated = played.filter(g => g.played_at && Number.isFinite(Date.parse(g.played_at)))
   const counts = new Map<string, number>()
@@ -213,7 +221,8 @@ export function proof(
       triggerGameId: trigger.id,
       practiceFinishedAt: new Date(practiceFinishedAt).toISOString(),
     })
-    return { status: result.status, message: result.message }
+    const first = result.status === 'before' ? result.checks[0] : null
+    return { status: result.status, message: result.message, ...(first ? { test: { games: first.games, allowed: first.allowed, before: Math.round(first.expected) } } : {}) }
   } catch {
     return unavailable
   }

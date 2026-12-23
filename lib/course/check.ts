@@ -19,11 +19,11 @@ function play(fen: string, move: { from: string; to: string; promotion?: string 
   }
 }
 
-function lossOn(move: Move, square: Square): number {
+export function lossOn(move: Move, square: Square): number {
   return staticExchange(move.after, square) - wonBy(move)
 }
 
-const LOOSE = 2
+export const LOOSE = 2
 
 export function threatenedBy(fenBefore: string, prevFenBefore: string): Set<Square> {
   const fields = fenBefore.split(' ')

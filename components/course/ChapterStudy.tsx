@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { CHAPTER_STEPS } from '@/lib/course/steps-names'
 import type { ChapterSteps, ProofShown, TryPosition } from '@/lib/course/steps'
@@ -10,6 +10,7 @@ import { reachStep } from '@/lib/course/place'
 import { practiceStep, sendProgress, UNSAVED_START, type PracticeState, type ProgressTarget } from '@/lib/course/progress-step'
 import { scrollBehavior } from '@/lib/motion'
 import { GameRows, GameStage } from './GameBoards'
+import { FinishPractice, FinishProve, type Sitting } from './Finish'
 import { Board, GamesStrip, Plays, plural } from './shared'
 import { DrawStation, PlayBoard, post, Station, Track, type Stage } from './Station'
 import './chapter.css'
@@ -24,6 +25,7 @@ export default function ChapterStudy({
   progress,
   lesson,
   at = 0,
+  finishUrl,
 }: {
   steps: ChapterSteps
   games: number
@@ -32,8 +34,11 @@ export default function ChapterStudy({
   progress?: ProgressTarget
   lesson?: string
   at?: number
+  finishUrl?: string
 }) {
   const [step, setStep] = useState(at)
+  const [finish, setFinish] = useState(steps.finish)
+  const sitting = useRef<Sitting>({ answered: new Set(), held: 0 })
   const practice = useRef<PracticeState>({ sawPractice: at === 2, recorded: false })
   const [unsaved, setUnsaved] = useState(false)
 
@@ -70,13 +75,31 @@ export default function ChapterStudy({
       <Track label="Chapter steps" steps={STEPS} at={step} back={base} onGo={go} />
       {step === 0 && <SeeIt steps={steps} lesson={lesson} onNext={() => forward(1)} />}
       {step === 1 && (steps.tryFirst ? <Try key="learn" position={steps.tryFirst} checkUrl={checkUrl} hint withRule onNext={() => forward(2)} /> : <NoTryYet rule={steps.rule} onNext={() => forward(2)} />)}
-      {step === 2 && <Practice positions={steps.practice} checkUrl={checkUrl} habit={steps.habit} onEnd={() => reach(3)} onNext={() => forward(3)} />}
-      {step === 3 && <ProveIt steps={steps} games={games} unsaved={unsaved} base={base} />}
+      {finish && finishUrl ? (
+        <>
+          {step === 2 && (
+            <FinishPractice
+              finish={finish}
+              url={finishUrl}
+              base={base}
+              sitting={sitting.current}
+              onEnd={next => {
+                setFinish(next)
+                forward(3)
+              }}
+              onProve={() => go(3)}
+            />
+          )}
+          {step === 3 && <FinishProve steps={steps} finish={finish} url={finishUrl} base={base} sitting={sitting.current} onEnd={setFinish} onPractice={() => go(2)} />}
+        </>
+      ) : null}
+      {step === 2 && !finish && <Practice positions={steps.practice} checkUrl={checkUrl} habit={steps.habit} onEnd={() => reach(3)} onNext={() => forward(3)} />}
+      {step === 3 && !finish && <ProveIt steps={steps} games={games} unsaved={unsaved} base={base} />}
     </div>
   )
 }
 
-function Next({ onNext, children = 'Next' }: { onNext: () => void; children?: string }) {
+export function Next({ onNext, children = 'Next' }: { onNext: () => void; children?: string }) {
   return (
     <button className="course-btn course-btn-primary" data-main onClick={onNext}>
       {children}
@@ -124,8 +147,12 @@ function SeeIt({ steps, lesson, onNext }: { steps: ChapterSteps; lesson?: string
 
 const same = (a: CheckedMove, b: CheckedMove) => a.from === b.from && a.to === b.to && a.san === b.san
 
-function Try({ position, checkUrl, hint, withRule, onAnswer, onNext }: { position: TryPosition; checkUrl: string; hint?: boolean; withRule?: boolean; onAnswer?: (a: CourseAnswer) => void; onNext: () => void }) {
-  const [answer, setAnswer] = useState<CourseAnswer | null>(null)
+export function Try<A extends CourseAnswer>({ position, checkUrl, hint, withRule, foot, onAnswer, onNext }: { position: TryPosition; checkUrl: string; hint?: boolean; withRule?: boolean;  foot?: (a: A) => string | null; onAnswer?: (a: A) => void; onNext: () => void }) {
+  const [answer, setAnswer] = useState<A | null>(null)
+  const seenAt = useRef(0)
+  useEffect(() => {
+    if (!answer) seenAt.current = performance.now()
+  }, [answer])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -133,7 +160,7 @@ function Try({ position, checkUrl, hint, withRule, onAnswer, onNext }: { positio
     async (move: string | null) => {
       setBusy(true)
       setError(null)
-      const r = await post<CourseAnswer>(checkUrl, { ref: position.ref, move })
+      const r = await post<A>(checkUrl, { ref: position.ref, move, ms: Math.round(performance.now() - seenAt.current) })
       setBusy(false)
       if (!r.ok) return setError(r.message)
       setAnswer(r.data)
@@ -150,6 +177,7 @@ function Try({ position, checkUrl, hint, withRule, onAnswer, onNext }: { positio
         answer={answer}
         eyebrow={eyebrow}
         withRule={withRule}
+        foot={attempt === 0 ? foot?.(answer) : null}
         onNext={onNext}
         onBack={() => {
           setAttempt(a => a + 1)
@@ -176,7 +204,7 @@ function Try({ position, checkUrl, hint, withRule, onAnswer, onNext }: { positio
   )
 }
 
-function Answered({ position, answer, eyebrow, withRule, onNext, onBack }: { position: TryPosition; answer: CourseAnswer; eyebrow: string; withRule?: boolean; onNext: () => void; onBack: () => void }) {
+function Answered({ position, answer, eyebrow, withRule, foot, onNext, onBack }: { position: TryPosition; answer: CourseAnswer; eyebrow: string; withRule?: boolean; foot?: string | null; onNext: () => void; onBack: () => void }) {
   const { yours, game } = answer
   const both = yours !== null && !same(yours, game)
   const [shown, setShown] = useState<'yours' | 'game'>(both ? 'yours' : 'game')
@@ -231,6 +259,7 @@ function Answered({ position, answer, eyebrow, withRule, onNext, onBack }: { pos
           {m.note ? <p className="ls-say">{m.note}</p> : null}
           {withRule ? <Rule text={answer.rule} /> : null}
           <Moves answer={answer} shown={shown} onPlay={play} />
+          {foot ? <p className="ls-say">{foot}</p> : null}
         </div>
       ) : null}
     </Station>
@@ -250,7 +279,7 @@ export function Moves({ answer: { yours, game }, shown, onPlay }: { answer: Cour
                 <Plays />
                 {which === 'yours' ? 'Your try' : yours && !both ? 'As played' : 'In the game'}
               </span>
-              <b className={which === 'game' ? 'is-played' : undefined}>
+              <b className={which === 'yours' ? undefined : game.repeats ? 'is-played' : 'is-held'}>
                 {game.moveNumber}
                 {x.san}
               </b>

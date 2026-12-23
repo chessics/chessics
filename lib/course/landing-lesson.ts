@@ -84,6 +84,16 @@ export function pickLesson(instances: readonly CourseInstance[], opener?: { game
 }
 
 export function courseLesson(course: Course, opener?: { gameId: string; ply: number }): LessonPick | null {
+  if (opener) return pick(course, opener)
+  const known = lessons.get(course)
+  if (known !== undefined) return known
+  const found = pick(course)
+  lessons.set(course, found)
+  return found
+}
+const lessons = new WeakMap<Course, LessonPick | null>()
+
+function pick(course: Course, opener?: { gameId: string; ply: number }): LessonPick | null {
   const moved = course.chapters.find(c => c.key === 'moved')
   if (!moved) return null
   const split = courseSplits(course).splits.get('moved')

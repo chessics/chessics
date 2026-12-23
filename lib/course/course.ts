@@ -6,6 +6,7 @@ import { suddenBlunderInstances } from '../diagnosis/out-of-nowhere'
 import { boardHabit } from './board-habits'
 import { mateThreat } from './mate-threat'
 import { takenRightly } from './proven'
+import { collectSaves } from './saves'
 
 export type ChapterKey = 'moved' | 'lastmove' | 'mate'
 
@@ -86,6 +87,7 @@ export interface Course {
   chapters: ChapterSummary[]
   current: ChapterKey | null
   reportShown?: ReadonlyMap<string, number> | null
+  saves?: CourseInstance[]
 }
 
 interface Played {
@@ -121,13 +123,18 @@ export function provenChapter(row: CourseMove, previous: CourseMove | undefined,
   return key && (key === 'mate' || takenRightly(key, row, previous, next, color)) ? key : null
 }
 
-export function collectInstances(games: readonly CourseGame[], moves: readonly CourseMove[]): CourseInstance[] {
+function rowsByGame(moves: readonly CourseMove[]): Map<string, Map<number, CourseMove>> {
   const byGame = new Map<string, Map<number, CourseMove>>()
   for (const m of moves) {
     let rows = byGame.get(m.game_id)
     if (!rows) byGame.set(m.game_id, (rows = new Map()))
     rows.set(m.ply_number, m)
   }
+  return byGame
+}
+
+export function collectInstances(games: readonly CourseGame[], moves: readonly CourseMove[]): CourseInstance[] {
+  const byGame = rowsByGame(moves)
   const out: CourseInstance[] = []
   const seen = new Set<string>()
   for (const game of sortGames(games)) {
@@ -186,6 +193,7 @@ export function firstSuddenPlies(games: readonly CourseGame[], moves: readonly C
 
 export interface CourseOptions {
   withholdReportBoards?: boolean
+  withSaves?: boolean
 }
 
 export function buildCourse(games: readonly CourseGame[], moves: readonly CourseMove[], options: CourseOptions = {}): Course {
@@ -206,12 +214,14 @@ export function buildCourse(games: readonly CourseGame[], moves: readonly Course
       open: inLoss.length >= 4 && lossGames >= 3,
     }
   })
+  const reportShown = options.withholdReportBoards ? firstSuddenPlies(played, moves) : undefined
   return {
     games: played.length,
     losses: played.filter(g => g.result === 'loss').length,
     chapters,
     current: chapters.find(c => c.open)?.key ?? null,
-    ...(options.withholdReportBoards ? { reportShown: firstSuddenPlies(played, moves) } : {}),
+    ...(reportShown ? { reportShown } : {}),
+    ...(options.withSaves ? { saves: collectSaves(sortGames(played), rowsByGame(moves), instances, reportShown) } : {}),
   }
 }
 

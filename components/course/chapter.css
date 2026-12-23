@@ -8,6 +8,7 @@
 .ch-moves button { display: grid; grid-template-columns: 8.2em 6em minmax(0, 1fr); gap: 12px; align-items: baseline; width: 100%; min-height: 52px; padding: 12px 10px; margin: 0; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: 15px; line-height: 1.4; text-align: left; cursor: pointer; transition: background-color 150ms, color 150ms; -webkit-tap-highlight-color: transparent; }
 .ch-moves b { font: 500 15px/1.4 var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); color: var(--text); }
 .ch-moves b.is-played { color: var(--blunder); }
+.ch-moves b.is-held { color: var(--held); }
 .ch-moves .ch-verdict { text-align: right; }
 .ch-moves button[aria-pressed='true'] { background: rgb(var(--accent-rgb) / 0.08); color: var(--text); }
 @media (hover: hover) { .ch-moves button:not([aria-pressed='true']):hover { background: rgb(var(--accent-rgb) / 0.05); color: var(--text); } }

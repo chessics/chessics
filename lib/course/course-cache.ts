@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { recountStore, type RecountStore } from '@/lib/diagnosis/recount-cache'
 import { CHAPTERS, type Course, type CourseGame } from './course'
 
-export const COURSE_RULES_SHA = '2dbf97c6002c3121e77b0cc51cc1ba34a2ce2d151e46f8cba379dec65af2f4f1'
+export const COURSE_RULES_SHA = '74a9a0f18f030d99e175da256f2500b5e16e722733378cdebff3b4f6c969d8c8'
 
 export const COURSE_TTL_S = 7 * 24 * 60 * 60
 export const COURSE_TIMEOUT_MS = 500
@@ -18,9 +18,9 @@ export interface BuiltCourse {
 
 export type FingerprintGame = CourseGame & { analysisId: string | null }
 
-export function courseKey(userId: string, accountId: string | null | undefined, withholdReportBoards: boolean): string {
+export function courseKey(userId: string, accountId: string | null | undefined, withholdReportBoards: boolean, withSaves = false): string {
   const account = accountId === undefined ? 'all' : accountId === null ? 'none' : accountId
-  return `course:${COURSE_RULES_SHA.slice(0, 16)}:${userId}:${account}:${withholdReportBoards ? 'v2' : 'v1'}`
+  return `course:${COURSE_RULES_SHA.slice(0, 16)}:${userId}:${account}:${withholdReportBoards ? 'v2' : 'v1'}${withSaves ? ':saves' : ''}`
 }
 
 export function courseFingerprint(games: readonly FingerprintGame[]): string {
@@ -48,7 +48,7 @@ function isInstance(x: unknown): boolean {
     isStr(r.from) && isStr(r.to) && isStr(r.fenBefore) && isStr(r.fenAfter) && isStr(r.color)
 }
 
-export function parseCachedCourse(raw: unknown, fingerprint: string): BuiltCourse | null {
+export function parseCachedCourse(raw: unknown, fingerprint: string, withSaves = false): BuiltCourse | null {
   let value = raw
   if (isStr(value)) {
     try {
@@ -74,6 +74,7 @@ export function parseCachedCourse(raw: unknown, fingerprint: string): BuiltCours
     if (!Array.isArray(c.reportShown) || !c.reportShown.every((e) => Array.isArray(e) && isStr(e[0]) && isInt(e[1]))) return null
     reportShown = new Map(c.reportShown as Array<[string, number]>)
   }
+  if (withSaves ? !Array.isArray(c.saves) || !c.saves.every(isInstance) : c.saves !== undefined) return null
   if (!Array.isArray(r.analysed) || !r.analysed.every(isStr)) return null
   const course = { ...(c as unknown as Course) }
   delete course.reportShown

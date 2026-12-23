@@ -26,7 +26,7 @@ main:has(> .study-frame) { overflow: visible; }
 .study [data-kind=good] { --kind: color-mix(in srgb, var(--held) 55%, var(--text-muted)); }
 .study [data-kind=lead] { --kind: var(--text); }
 .study [data-kind=inaccuracy] { --kind: var(--inaccuracy); }
-.study [data-kind=mistake] { --kind: var(--mistake); }
+.study :is([data-kind=mistake], [data-kind=miss]) { --kind: var(--mistake); }
 .study [data-kind=blunder] { --kind: var(--blunder); }
 .badge {
   display: inline-grid; place-items: center; flex: none; width: 1.5em; height: 1.5em;
@@ -34,7 +34,9 @@ main:has(> .study-frame) { overflow: visible; }
   font: 800 1em/1 'Geist', sans-serif; letter-spacing: -.04em;
 }
 .badge[data-kind=lead] { color: var(--bg); }
+.badge[data-kind=miss] { background: var(--bg); color: var(--kind); border: 2px solid var(--kind); }
 .badge svg { width: .95em; height: .95em; }
+.badge[data-kind=miss] svg { width: .8em; height: .8em; }
 
 .study-stage { grid-area: board; min-width: 0; }
 .study-board { display: flex; gap: 8px; height: 100%; align-items: flex-start; }
@@ -49,7 +51,7 @@ main:has(> .study-frame) { overflow: visible; }
 .study-squares :is(.orientation-white .ranks :nth-child(odd), .orientation-white .files :nth-child(even), .orientation-black .ranks :nth-child(even), .orientation-black .files :nth-child(odd)) { color: rgb(48 24 8); }
 .study-squares :is(.orientation-white .ranks :nth-child(even), .orientation-white .files :nth-child(odd), .orientation-black .ranks :nth-child(odd), .orientation-black .files :nth-child(even)) { color: rgb(250 236 205); }
 .study-board[data-tone=blunder] square.last-move { background-color: rgb(214 60 60 / .58); }
-.study-board[data-tone=mistake] square.last-move { background-color: rgb(224 120 40 / .6); }
+.study-board:is([data-tone=mistake], [data-tone=miss]) square.last-move { background-color: rgb(224 120 40 / .6); }
 .study-board[data-tone=inaccuracy] square.last-move { background-color: rgb(224 190 60 / .6); }
 .study-board:is([data-tone=chance], [data-tone=excellent], [data-tone=brilliant], [data-tone=good]) square.last-move { background-color: rgb(66 122 214 / .55); }
 .study-stamp { position: absolute; z-index: 3; pointer-events: none; font-size: calc(var(--side) / 33); translate: -44% -56%; }
@@ -83,6 +85,7 @@ main:has(> .study-frame) { overflow: visible; }
   position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; pointer-events: none;
   background: var(--kind); outline: 2px solid var(--bg);
 }
+.line-mark[data-kind=miss] { background: var(--bg); border: 2px solid var(--kind); }
 .line-mark[data-on] { z-index: 1; scale: 1.45; }
 .line-mark[data-thread]::after { content: ''; position: absolute; left: calc(100% + 2px); top: 2.5px; width: 10px; height: 6px; background: var(--kind); clip-path: polygon(0 2px, 6px 2px, 6px 0, 10px 3px, 6px 6px, 6px 4px, 0 4px); }
 .line-slide { fill: none; stroke: var(--text); stroke-width: 3.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -152,7 +155,7 @@ main:has(> .study-frame) { overflow: visible; }
 .sheet-row button { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; font: 500 14px/1 'JetBrains Mono', monospace; letter-spacing: -.02em; }
 .sheet-row button[aria-current] { background: var(--text); color: var(--bg); }
 .sheet-row .badge { font-size: 12px; }
-.sheet-row .badge-theirs { background: none; color: var(--text-muted); }
+.sheet-row .badge-theirs { background: none; border: 0; color: var(--text-muted); }
 .study-stamp .badge-theirs { background: var(--text-muted); color: var(--bg); }
 .sheet-row button[aria-current] .badge-theirs { color: var(--bg); }
 .study .sheet-row button:focus-visible { outline-offset: -2px; }

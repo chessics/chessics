@@ -10,6 +10,7 @@ interface SlideMove {
   eval_before: number | null
   eval_after: number | null
   classification: MoveClassification | null
+  miss?: boolean
 }
 
 interface SlideChain { root_move_ply: number; terminal_blunder_ply: number }
@@ -32,6 +33,7 @@ export function reviewSlides(chains: readonly SlideChain[], moves: readonly Slid
     if (!own(root, color) || !own(end, color) || end <= root || engineChoices.has(root)) return
     if (reviewChainVerdict(c, moves, color) !== 'real') return
     if (!isFault(at.get(root)?.classification) || !isFault(at.get(end)?.classification)) return
+    if (at.get(root)?.miss) return
     const before = user(at.get(root)?.eval_before)
     if (before === null || before < STABLE_CP) return
     for (let ply = root; ply <= end; ply++) {

@@ -1,11 +1,10 @@
 import { ChevronRight } from 'lucide-react'
-import type { GradeGroup, Verdict } from '@/lib/review/moments'
-import type { MoveClassification } from '@/lib/supabase/types'
+import type { GradeGroup, StudyGrade, Verdict } from '@/lib/review/moments'
 import Badge, { type BadgeKind } from './Badge'
 
-export const GRADE_WORDS: Record<MoveClassification, [one: string, many: string]> = {
+export const GRADE_WORDS: Record<StudyGrade, [one: string, many: string]> = {
   brilliant: ['Brilliant', 'Brilliant'], excellent: ['Excellent', 'Excellent'], good: ['Good', 'Good'],
-  inaccuracy: ['Inaccuracy', 'Inaccuracies'], mistake: ['Mistake', 'Mistakes'], blunder: ['Blunder', 'Blunders'],
+  inaccuracy: ['Inaccuracy', 'Inaccuracies'], miss: ['Miss', 'Misses'], mistake: ['Mistake', 'Mistakes'], blunder: ['Blunder', 'Blunders'],
 }
 
 export default function Summary({ said, groups, accuracy, slide = null, onOpen, onPoint, onChoose, onAccuracy }: {

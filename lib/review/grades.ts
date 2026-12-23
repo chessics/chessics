@@ -1,5 +1,6 @@
 import type { MoveClassification } from '@/lib/supabase/types'
 import { MATE_SCORE_CP } from '@/lib/training/grading'
+import { A_PIECE_HUNG, A_ROOK_HUNG, hadMateInOne, leftToTake, type BoardMove } from './board-grade'
 import { winChance } from './win-chance'
 
 export const STUDY_BLUNDER = 20
@@ -42,8 +43,48 @@ export function gradeMove(m: GradableMove): MoveClassification | null {
   return loss < STUDY_EXCELLENT ? 'excellent' : 'good'
 }
 
-export function withGrades<T extends GradableMove>(moves: readonly T[]): T[] {
-  return moves.map(m => ({ ...m, classification: gradeMove(m) }))
+export type Graded<T> = T & {
+  miss?: boolean
+}
+
+function fullLoss(m: GradableMove): number {
+  const side = m.ply_number % 2 === 1 ? 1 : -1
+  return winChance(side * m.eval_before!) - winChance(side * m.eval_after!)
+}
+
+function provenBlunder(m: GradableMove & Partial<BoardMove>, grade: MoveClassification): boolean {
+  const side = m.ply_number % 2 === 1 ? 1 : -1
+  if (side * m.eval_before! <= -DECIDED_CP) return false
+  if (grade === 'mistake' && side * m.eval_after! <= -MATE_SCORE_CP) return true
+  const full = fullLoss(m)
+  if (full < STUDY_MISTAKE) return false
+  const hung = leftToTake(m)
+  return hung >= A_ROOK_HUNG || (hung >= A_PIECE_HUNG && full >= STUDY_BLUNDER)
+}
+
+function isMiss(m: GradableMove & Partial<BoardMove>, theirs: GradableMove | undefined, grade: MoveClassification): boolean {
+  if (m.san.endsWith('#')) return false
+  const side = m.ply_number % 2 === 1 ? 1 : -1
+  const before = side * m.eval_before!
+  const after = side * m.eval_after!
+  if (after <= -MATE_SCORE_CP) return false
+  if (before >= MATE_SCORE_CP && after < MATE_SCORE_CP && !isSerious(grade) && (grade === 'inaccuracy' || hadMateInOne(m))) return true
+  const gift = theirs ? heldLoss(theirs) : null
+  if (gift === null || gift < STUDY_MISTAKE || !isFault(grade) || fullLoss(m) < STUDY_MISTAKE) return false
+  if (held(side * theirs!.eval_before!) - held(after) >= STUDY_INACCURACY) return false
+  return leftToTake(m) < A_PIECE_HUNG
+}
+
+export function withGrades<T extends GradableMove & Partial<BoardMove>>(moves: readonly T[], engineChoices?: ReadonlySet<number>): Graded<T>[] {
+  const byPly = new Map(moves.map(m => [m.ply_number, m]))
+  return moves.map(m => {
+    const grade = gradeMove(m)
+    if (grade === null) return { ...m, classification: null }
+    if (engineChoices?.has(m.ply_number)) return { ...m, classification: isFault(grade) ? 'good' : grade }
+    const theirs = engineChoices?.has(m.ply_number - 1) ? undefined : byPly.get(m.ply_number - 1)
+    if (isMiss(m, theirs, grade)) return { ...m, classification: grade, miss: true }
+    return { ...m, classification: isFault(grade) && grade !== 'blunder' && provenBlunder(m, grade) ? 'blunder' : grade }
+  })
 }
 
 const FAULT = new Set<MoveClassification>(['inaccuracy', 'mistake', 'blunder'])

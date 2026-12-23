@@ -1,4 +1,4 @@
-import { CHAPTERS, chapterOf, type ChapterKey, type ChapterText, type CourseMove } from '../course/course'
+import { CHAPTERS, provenChapter, type ChapterKey, type ChapterText, type CourseMove } from '../course/course'
 import { RECURRING_GAMES, type InstanceFacts } from '../diagnosis/finding'
 
 export interface BoardHabitGroup {
@@ -17,7 +17,8 @@ const rowKey = (gameId: string, ply: number) => `${gameId}:${ply}`
 export function leadLabel(lead: InstanceFacts, rows: ReadonlyMap<string, CourseMove>): ChapterKey | null {
   const row = rows.get(rowKey(lead.gameId, lead.rootPly))
   if (!row || row.san !== lead.rootSan || row.fen_before !== lead.fenBefore) return null
-  return chapterOf(row, rows.get(rowKey(lead.gameId, lead.rootPly - 1)), lead.userColor)
+  const at = (ply: number) => rows.get(rowKey(lead.gameId, ply))
+  return provenChapter(row, at(lead.rootPly - 1), at(lead.rootPly + 1), lead.userColor)
 }
 
 export function boardSplit(leads: readonly InstanceFacts[], moves: readonly CourseMove[] | null): BoardSplit {
@@ -51,5 +52,6 @@ export function leadPlies(leads: readonly Pick<InstanceFacts, 'gameId' | 'rootPl
   return leads.flatMap((i) => [
     { gameId: i.gameId, ply: i.rootPly - 1 },
     { gameId: i.gameId, ply: i.rootPly },
+    { gameId: i.gameId, ply: i.rootPly + 1 },
   ])
 }

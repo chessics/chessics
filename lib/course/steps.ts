@@ -154,7 +154,10 @@ export function courseSplits(course: Course): { splits: Map<ChapterKey, Split>; 
   }
   const splits = new Map<ChapterKey, Split>()
   for (const [key, t] of Array.from(tries)) {
-    splits.set(key, { tryFirst: t.tryFirst, practice: t.practice, seeIt: t.rest.filter(x => !taken.has(x.gameId)).slice(0, t.seeCount) })
+    const fresh = t.rest.filter(x => !taken.has(x.gameId)).slice(0, t.seeCount)
+    const again = new Set([...Array.from(taken), ...fresh.map(x => x.gameId)])
+    const all = course.chapters.find(c => c.key === key)!.instances
+    splits.set(key, { tryFirst: t.tryFirst, practice: t.practice, seeIt: [...fresh, ...(course.reportShown ? oneEach(all, again) : [])].slice(0, Math.max(t.seeCount, SEE_IT_BOARDS)) })
   }
   return { splits, tryGames: taken }
 }

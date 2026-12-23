@@ -201,9 +201,9 @@ function Answered({ position, answer, eyebrow, withRule, onNext, onBack }: { pos
         <PlayBoard
           key={run}
           start={{ fen: position.fen, lastMove: position.lastMove }}
-          frames={framesOf(position.fen, m.reply ? [m.san, m.reply.san] : [m.san])}
+          frames={framesOf(position.fen, [m.san, m.reply?.san, m.then?.san].filter(s => s !== undefined))}
           orientation={position.color}
-          shapes={m.reply ? [{ orig: m.from, dest: m.to, brush: 'mistake' }, { orig: m.reply.from, dest: m.reply.to, brush: 'unchecked' }] : []}
+          shapes={m.reply && m.then ? [{ orig: m.reply.from, dest: m.reply.to, brush: 'unchecked' }, { orig: m.then.from, dest: m.then.to, brush: 'held' }] : m.reply ? [{ orig: m.from, dest: m.to, brush: 'mistake' }, { orig: m.reply.from, dest: m.reply.to, brush: 'unchecked' }] : []}
           text={m.reply ? '' : m.sentence}
           label={m.sentence}
           onStage={s => {
@@ -228,6 +228,7 @@ function Answered({ position, answer, eyebrow, withRule, onNext, onBack }: { pos
           <p className={plain ? 'course-sr' : 'ls-say ch-says is-answer'} role="status">
             {m.sentence}
           </p>
+          {m.note ? <p className="ls-say">{m.note}</p> : null}
           {withRule ? <Rule text={answer.rule} /> : null}
           <Moves answer={answer} shown={shown} onPlay={play} />
         </div>
@@ -253,7 +254,7 @@ export function Moves({ answer: { yours, game }, shown, onPlay }: { answer: Cour
                 {game.moveNumber}
                 {x.san}
               </b>
-              <span className="ch-verdict">{x.reply ? <><span className="course-sr">They play </span><b>{x.reply.san}</b></> : x.verdict}</span>
+              <span className="ch-verdict">{x.reply && !x.then ? <><span className="course-sr">They play </span><b>{x.reply.san}</b></> : x.verdict}</span>
             </button>
           </li>
         )

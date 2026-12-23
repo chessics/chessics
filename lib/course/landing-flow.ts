@@ -44,6 +44,8 @@ export function outcomeFrames(v: LandingView): Frame[] {
   return [at(v), ...(loses(v) ? v.line.map(at) : [])]
 }
 
+const faulted = (v: LandingView) => v.engine === 'costs' || v.engine === 'better'
+
 export function outcomeShapes(v: LandingView): Mark[] {
   const out: Mark[] = []
   if (loses(v) && v.capture) out.push({ orig: v.from, dest: v.to, brush: 'mistake' }, { orig: v.capture.from, dest: v.capture.to, brush: 'unchecked' })
@@ -51,12 +53,12 @@ export function outcomeShapes(v: LandingView): Mark[] {
     out.push({ orig: v.capture.from, dest: v.capture.to, brush: 'unchecked' })
     if (v.recapture) out.push({ orig: v.recapture.from, dest: v.recapture.to, brush: 'alsoHeld' })
   }
-  if (v.landing === 'safe' && !v.elsewhere && !v.mate) out.push({ orig: v.to, brush: 'held' })
+  if (v.landing === 'safe' && !v.elsewhere && !v.mate && !faulted(v)) out.push({ orig: v.to, brush: 'held' })
   if (v.elsewhere && !loses(v)) out.push({ orig: v.elsewhere.capture.from, dest: v.elsewhere.capture.to, brush: 'unchecked' })
   return out
 }
 
-export const stood = (v: LandingView) => (v.landing === 'safe' || v.landing === 'even') && !v.elsewhere && !v.mate
+export const stood = (v: LandingView) => (v.landing === 'safe' || v.landing === 'even') && !v.elsewhere && !v.mate && !faulted(v)
 
 export const roomFor = (piece: string, n: number) => `There ${n === 1 ? 'was one square' : n === 2 ? 'were two squares' : 'were at least three squares'} where they couldn't win the ${piece} at once.`
 
@@ -82,6 +84,9 @@ export const PAWN_DOWN = 'and you come out a pawn down.'
 
 export function landingHeadline(v: LandingView): string {
   if (v.mate && v.landing !== 'loose') return 'They have mate.'
+  if (v.engine === 'good') return 'A good move.'
+  if (v.engine === 'costs') return 'It costs you elsewhere.'
+  if (v.engine === 'better') return 'There was a better move.'
   switch (v.landing) {
     case 'loose':
       return 'They take it.'

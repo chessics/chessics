@@ -6,7 +6,7 @@ import proof from './data/proof.json'
 import wall from './data/wall.json'
 import s from './games.module.css'
 import shared from './story.module.css'
-import { useProgress, useReducedMotion, useReducedFade } from './hooks'
+import { useNear, useProgress, useReducedMotion, useReducedFade } from './hooks'
 import { range, easeOut } from './progress'
 
 const MAX_PLIES = Math.max(...games.map((g) => g.evals.length))
@@ -18,10 +18,6 @@ const xFrac = (ply: number) => ply / (MAX_PLIES - 1)
 
 function stripPath(evals: number[]) {
   return evals.map((cp, i) => `${i ? 'L' : 'M'} ${(xFrac(i) * 1000).toFixed(1)} ${y(cp).toFixed(1)}`).join(' ')
-}
-function stripArea(evals: number[]) {
-  const end = (xFrac(evals.length - 1) * 1000).toFixed(1)
-  return `${stripPath(evals)} L ${end} ${SH / 2} L 0 ${SH / 2} Z`
 }
 
 const LIT = games.map((g, i) => (g.roots.length ? i : -1)).filter((i) => i >= 0)
@@ -74,6 +70,7 @@ export default function GamesSection() {
   const stage = useRef<HTMLDivElement>(null)
   const counter = useRef<HTMLParagraphElement>(null)
   const lines = useRef<Array<HTMLParagraphElement | null>>([])
+  const near = useNear(section, '1600px')
   const reduced = useReducedMotion()
   useReducedFade(section, reduced)
 
@@ -115,6 +112,8 @@ export default function GamesSection() {
         <ol className={s.strips} data-fade="" aria-label="Ten games, each drawn as its evaluation from the player's side">
           {games.map((g, i) => {
             const w = xFrac(g.evals.length - 1)
+            const path = near || i === 0 ? stripPath(g.evals) : null
+            const area = path && `${path} L ${(w * 1000).toFixed(1)} ${SH / 2} L 0 ${SH / 2} Z`
             return (
               <li key={i} className={s.strip} data-lit={LIT.includes(i) || undefined} data-first={i === 0 || undefined} data-row-first={i === 0 || undefined} style={{ ['--i' as string]: i, ['--w' as string]: w }}>
                 <span className={s.stripLabel}>{i === 0 ? 'This game' : `Game ${String(i + 1).padStart(2, '0')}`}</span>
@@ -124,9 +123,9 @@ export default function GamesSection() {
                     <clipPath id={`down-${i}`}><rect x="0" y={SH / 2} width="1000" height={SH / 2} /></clipPath>
                   </defs>
                   <line x1="0" x2={w * 1000} y1={SH / 2} y2={SH / 2} className={s.stripZero} />
-                  <path d={stripArea(g.evals)} clipPath={`url(#up-${i})`} className={s.stripUp} />
-                  <path d={stripArea(g.evals)} clipPath={`url(#down-${i})`} className={s.stripDown} />
-                  <path d={stripPath(g.evals)} className={s.stripLine} vectorEffect="non-scaling-stroke" />
+                  {area && <path d={area} clipPath={`url(#up-${i})`} className={s.stripUp} />}
+                  {area && <path d={area} clipPath={`url(#down-${i})`} className={s.stripDown} />}
+                  {path && <path d={path} className={s.stripLine} vectorEffect="non-scaling-stroke" />}
                 </svg>
                 {g.roots.map((ply) => (
                   <i key={`r${ply}`} className={s.rootTick} style={{ left: `calc(var(--strip-x) + var(--strip-w) * ${xFrac(ply - 1).toFixed(5)})` }} />
@@ -145,7 +144,7 @@ export default function GamesSection() {
             <i key={i} className={s.batchMark} data-red={red || undefined} data-wall-id={red ? proof.order[i] : undefined} style={{ ['--i' as string]: i, ['--n' as string]: BATCH }}>
               <svg viewBox="0 0 100 40" preserveAspectRatio="none">
                 <line x1="0" x2="100" y1="20" y2="20" />
-                {wall[i].line.length > 1 && <polyline points={wallLine(wall[i].line)} vectorEffect="non-scaling-stroke" />}
+                {near && wall[i].line.length > 1 && <polyline points={wallLine(wall[i].line)} vectorEffect="non-scaling-stroke" />}
               </svg>
             </i>
           ))}

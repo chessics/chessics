@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/client'
+import { loadClient, preloadClient } from '@/lib/supabase/lazy-client'
 import { googleSignInEnabled } from '@/lib/auth/google'
 import { loginReviewPath } from '@/lib/auth/next-path'
 import { transferGuestSession } from '@/lib/auth/transfer'
@@ -15,12 +15,22 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
+  async function authClient() {
+    const client = await loadClient()
+    if (!client) {
+      setError('Could not load sign-in. Please try again.')
+      setLoading(false)
+    }
+    return client
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
     setLoading(true)
 
-    const supabase = createClient()
+    const supabase = await authClient()
+    if (!supabase) return
     const { error: authError } = await supabase.auth.signInWithPassword({ email, password })
 
     if (authError) {
@@ -58,7 +68,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onFocus={preloadClient} onSubmit={handleSubmit} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5 text-sm" style={{ color: 'var(--text-muted)' }}>
             Email
           <input
@@ -124,7 +134,8 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={async () => {
-                const supabase = createClient()
+                const supabase = await authClient()
+                if (!supabase) return
                 const callback = new URL('/api/auth/callback', window.location.origin)
                 const next = new URLSearchParams(window.location.search).get('next')
                 if (next) callback.searchParams.set('next', loginReviewPath(next))

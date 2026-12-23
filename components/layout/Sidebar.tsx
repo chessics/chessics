@@ -1,15 +1,14 @@
 import SectionLinks from './SectionLinks'
 import SettingsMenu from './SettingsMenu'
-import type { SwitcherAccount } from '@/components/accounts/AccountSwitcher'
 
 export default function Sidebar({
-  accounts = null,
+  linkedAccounts = false,
   signedIn = false,
   course = false,
 }: {
   signedIn?: boolean
   course?: boolean
-  accounts?: { list: SwitcherAccount[]; activeId: string | null } | null
+  linkedAccounts?: boolean
 }) {
   return (
     <nav
@@ -20,7 +19,7 @@ export default function Sidebar({
     >
       <SectionLinks course={course} />
       <div className="hidden sm:block sm:mt-auto">
-        <SettingsMenu variant="sidebar" linkedAccounts={accounts !== null} signedIn={signedIn} />
+        <SettingsMenu variant="sidebar" linkedAccounts={linkedAccounts} signedIn={signedIn} />
       </div>
     </nav>
   )

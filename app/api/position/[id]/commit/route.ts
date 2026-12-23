@@ -1,7 +1,5 @@
 import { ownedPositions, type StoredPosition } from '@/lib/training/positions-db'
 import { accountScope, scopeAccountId } from '@/lib/accounts/active'
-import { accountGameIds } from '@/lib/accounts/store'
-import { onAccount } from '@/lib/accounts/rules'
 import { NextResponse, type NextRequest } from 'next/server'
 import { loadPositionHistory } from '@/lib/training/position-history'
 import { positionReturn } from '@/lib/training/summary'
@@ -13,7 +11,7 @@ import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
 import { isUnderFloor } from '@/lib/training/timing'
 import { gradeCommit, gradingColumns, gradingFromRow, legalUci, type Grading, type StoredGrading } from '@/lib/training/grading'
 import { createGradingEngine, gradingEngineUrl } from '@/lib/training/grading-engine'
-import { reasonGateEnabled, sharePositionsEnabled, trainingMoveReplayEnabled } from '@/lib/flags'
+import { linkedAccountsEnabled, reasonGateEnabled, sharePositionsEnabled, trainingMoveReplayEnabled } from '@/lib/flags'
 import { isShareable } from '@/lib/share/payload'
 import { checkLimits, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { track } from '@/lib/analytics/track'
@@ -156,9 +154,28 @@ export async function POST(
     )
   }
 
-  const { data: position, error: positionError } = await ownedPositions<StoredPosition>(user.id, '*')
-    .eq('id', params.id)
-    .maybeSingle()
+  const existingColumns =
+    'id, presentation_index, prior_exposures, under_floor, correct, chosen_move, chosen_eval_cp, best_eval_cp, grading_engine, grading_depth'
+  const [{ data: position, error: positionError }, existingRead, { count: sessionCount }, { count: exposureCount }] = await Promise.all([
+    ownedPositions<StoredPosition>(user.id, '*')
+      .eq('id', params.id)
+      .maybeSingle(),
+    supabase
+      .from('interactions')
+      .select(reasonGate ? `${existingColumns}, ${REASON_SELECT}` : existingColumns)
+      .eq('session_id', body.session_id)
+      .eq('position_id', params.id)
+      .maybeSingle(),
+    supabase
+      .from('interactions')
+      .select('id', { count: 'exact', head: true })
+      .eq('session_id', body.session_id),
+    supabase
+      .from('interactions')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .eq('position_id', params.id),
+  ])
 
   if (positionError) {
     return NextResponse.json(
@@ -183,14 +200,7 @@ export async function POST(
 
   const gameMoveUci = sanToUci(position.fen, position.root_move_san)
 
-  const existingColumns =
-    'id, presentation_index, prior_exposures, under_floor, correct, chosen_move, chosen_eval_cp, best_eval_cp, grading_engine, grading_depth'
-  const { data: existing, error: existingError } = (await supabase
-    .from('interactions')
-    .select(reasonGate ? `${existingColumns}, ${REASON_SELECT}` : existingColumns)
-    .eq('session_id', body.session_id)
-    .eq('position_id', params.id)
-    .maybeSingle()) as { data: ExistingInteraction | null; error: { message: string } | null }
+  const { data: existing, error: existingError } = existingRead as { data: ExistingInteraction | null; error: { message: string } | null }
 
   if (existingError) {
     return NextResponse.json(
@@ -208,18 +218,6 @@ export async function POST(
     presentationIndex = existing.presentation_index
     priorExposures = existing.prior_exposures
   } else {
-    const [{ count: sessionCount }, { count: exposureCount }] = await Promise.all([
-      supabase
-        .from('interactions')
-        .select('id', { count: 'exact', head: true })
-        .eq('session_id', body.session_id),
-      supabase
-        .from('interactions')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .eq('position_id', params.id),
-    ])
-
     presentationIndex = sessionCount ?? 0
     priorExposures = exposureCount ?? 0
   }
@@ -250,6 +248,14 @@ export async function POST(
     )
   }
 
+  const tag = shownTag(position)
+  const recurrenceRead = tag && position.span_plies !== 0
+    ? buildRecurrence(supabase, user.id, tag, priorExposures).catch((err) => {
+        console.error('[commit] recurrence:', err)
+        return null
+      })
+    : null
+
   if (!existing) {
     const { error: insertError } = await supabase.from('interactions').insert({
       user_id: user.id,
@@ -278,15 +284,9 @@ export async function POST(
     track('training_commit', { userId: user.id })
   }
 
-  const tag = shownTag(position)
   const [history, recurrence] = await Promise.all([
     loadPositionHistory(supabase, user.id, params.id),
-    tag && position.span_plies !== 0
-      ? buildRecurrence(supabase, user.id, tag, priorExposures).catch((err) => {
-          console.error('[commit] recurrence:', err)
-          return null
-        })
-      : null,
+    recurrenceRead,
   ])
 
   return NextResponse.json(
@@ -329,23 +329,27 @@ async function buildRecurrence(
   tag: string,
   priorExposures: number
 ) {
-  const accountId = scopeAccountId(await accountScope(supabase, userId))
-  const own = accountId ? await accountGameIds(supabase, userId, accountId) : null
-  if (own?.error) throw new Error(`account games: ${own.error.message}`)
-  const [positions, analysed] = await Promise.all([
+  const linked = linkedAccountsEnabled()
+  const [scope, positions, games] = await Promise.all([
+    accountScope(supabase, userId),
     allRows<RecurrenceRow>((from, to) =>
       ownedPositions<RecurrenceRow>(userId, RECURRENCE_SELECT).order('id', { ascending: true }).range(from, to)
     ),
-    allRows<{ id: string }>((from, to) =>
-      onAccount(supabase.from('games').select('id').eq('user_id', userId), accountId).eq('is_analyzed', true).order('id', { ascending: true }).range(from, to)
+    allRows<{ id: string; is_analyzed: boolean; account_id?: string | null }>((from, to) =>
+      supabase.from('games').select(linked ? 'id, is_analyzed, account_id' : 'id, is_analyzed')
+        .eq('user_id', userId).order('id', { ascending: true }).range(from, to)
     ),
   ])
+  const accountId = scopeAccountId(scope)
+  if (accountId !== undefined && games.error) throw new Error(`account games: ${games.error.message}`)
+  const own = games.data.filter(g => accountId === undefined || (accountId !== null && g.account_id === accountId))
+  const ownIds = new Set(own.map(g => g.id))
 
-  const rows = ((positions.data ?? []) as RecurrenceRow[]).filter(r => accountId === undefined || (own?.ids.has(r.game_id) ?? false))
+  const rows = ((positions.data ?? []) as RecurrenceRow[]).filter(r => accountId === undefined || ownIds.has(r.game_id))
   const withTag = gamesWithTag(rows, tag)
 
   const analysedGames = new Set<string>([
-    ...((analysed.data ?? []) as { id: string }[]).map(g => g.id),
+    ...own.filter(g => g.is_analyzed).map(g => g.id),
     ...rows.map(r => r.game_id),
   ])
 

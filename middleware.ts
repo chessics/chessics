@@ -1,10 +1,15 @@
 import { isUuid } from '@/lib/uuid'
 import { loginReviewPath } from '@/lib/auth/next-path'
-import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+const holdsSession = (request: NextRequest) =>
+  request.cookies.getAll().some(({ name }) => /^sb-.+-auth-token(\.\d+)?$/.test(name))
+
 export async function middleware(request: NextRequest) {
+  if (!holdsSession(request)) return answer(request, NextResponse.next({ request }), false)
+
   let supabaseResponse = NextResponse.next({ request })
+  const { createServerClient } = await import('@supabase/ssr')
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -26,7 +31,10 @@ export async function middleware(request: NextRequest) {
   )
 
   const { data: { session } } = await supabase.auth.getSession()
+  return answer(request, supabaseResponse, !!session)
+}
 
+function answer(request: NextRequest, supabaseResponse: NextResponse, session: boolean): NextResponse {
   const { pathname } = request.nextUrl
 
   const batch = /^\/workbench\/batch\/([^/]+)\/?$/.exec(pathname)

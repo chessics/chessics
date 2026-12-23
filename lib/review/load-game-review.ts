@@ -26,6 +26,7 @@ export function splitAnalysis(row: AnalysisWithChains | null): { analysis: GameA
 
 export async function loadGameReview(
   supabase: Awaited<ReturnType<typeof createClient>>, gameId: string, userId: string,
+  verified?: PromiseLike<unknown>,
 ): Promise<GameReviewProps | null> {
   const [gameResult, movesResult, analysisResult] = await Promise.all([
     supabase
@@ -62,6 +63,8 @@ export async function loadGameReview(
         gameId, userId, userColor: (game as Game).user_color, moves,
       }) }
     : {}
+
+  await verified
 
   return {
     ...visibility,

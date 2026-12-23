@@ -26,6 +26,8 @@ export interface CourseRows {
 const GAME_COLUMNS = 'id, platform, played_at, time_control, user_color, opponent_username, result, is_analyzed, game_analyses(created_at, id)'
 const MOVE_COLUMNS = 'game_id, ply_number, san, fen_before, fen_after, eval_before, eval_after, classification'
 
+const MOVES_PER_GAME = 80
+
 type Args = {
   supabase: SupabaseClient
   userId: string
@@ -70,7 +72,10 @@ async function readCourseMoves(supabase: SupabaseClient, ids: readonly string[])
           .order('game_id', { ascending: true })
           .order('ply_number', { ascending: true })
           .order('id', { ascending: true })
-          .range(a, b)
+          .range(a, b),
+        undefined,
+        undefined,
+        chunk.length * MOVES_PER_GAME
       )
     )
   )

@@ -4,19 +4,17 @@ import { createClient } from '@/lib/supabase/server'
 import { allRows } from '@/lib/supabase/row-cap'
 import GamesLibraryClient from '@/components/workbench/GamesLibraryClient'
 import AutoImport from '@/components/workbench/AutoImport'
-import { autoImportEnabled, playerLookupEnabled } from '@/lib/flags'
+import { autoImportEnabled, linkedAccountsEnabled, playerLookupEnabled } from '@/lib/flags'
 import PlayerLookupButton from '@/components/games/PlayerLookupButton'
 import SignedOut from '@/components/layout/SignedOut'
 import { accountScope, scopeAccountId } from '@/lib/accounts/active'
 import AccountSwitcher from '@/components/accounts/AccountSwitcher'
-import { onAccount } from '@/lib/accounts/rules'
 import LoadFailed from '@/components/layout/LoadFailed'
 import { countNoun } from '@/lib/count-noun'
-import { gamesWithAccuracy } from '@/lib/games/read-accuracy'
+import { gamesWithAccuracy, type LibraryGame } from '@/lib/games/read-accuracy'
 import { withAccuracy, type AccuracyEmbed } from '@/lib/games/accuracy'
-import type { Game } from '@/lib/supabase/types'
 
-type GameListRow = Omit<Game, 'pgn'> & AccuracyEmbed
+type GameListRow = LibraryGame & AccuracyEmbed & { account_id?: string | null }
 
 export const metadata: Metadata = { title: 'Games' }
 
@@ -39,25 +37,25 @@ export default async function GamesPage() {
 
   const userId = session.user.id
 
-  const scope = await accountScope(supabase, userId).catch((err) => {
-    console.error('[games] linked accounts:', err)
-    return null
-  })
-  const accountId = scope ? scopeAccountId(scope) : undefined
-  const { data: games, error } = scope === null
-    ? { data: [] as GameListRow[], error: { message: 'linked accounts read failed' } }
-    : await allRows<GameListRow>((from, to) =>
-    onAccount(
-      gamesWithAccuracy(supabase, 'list').eq('user_id', userId),
-      accountId
-    )
-      .order('played_at', { ascending: false })
-      .order('id', { ascending: true })
-      .range(from, to)
-      .returns<GameListRow[]>()
-  )
+  const [scope, read] = await Promise.all([
+    accountScope(supabase, userId).catch((err) => {
+      console.error('[games] linked accounts:', err)
+      return null
+    }),
+    allRows<GameListRow>((from, to) =>
+      gamesWithAccuracy(supabase, 'list', linkedAccountsEnabled()).eq('user_id', userId)
+        .order('played_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to)
+        .returns<GameListRow[]>()
+    ),
+  ])
+  const accountId = scope ? scopeAccountId(scope) : null
+  const error = scope === null ? { message: 'linked accounts read failed' } : read.error
 
-  const flatGames = (games ?? []).map(withAccuracy)
+  const flatGames = read.data
+    .filter((g) => accountId === undefined || (accountId !== null && g.account_id === accountId))
+    .map((g) => { const row = { ...g }; delete row.account_id; return withAccuracy(row) })
   const analysed = flatGames.filter((g) => g.is_analyzed && g.evaluated).length
 
   return (

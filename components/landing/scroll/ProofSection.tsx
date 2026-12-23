@@ -5,7 +5,7 @@ import proof from './data/proof.json'
 import wall from './data/wall.json'
 import s from './proof.module.css'
 import StaticBoard from './StaticBoard'
-import { useMedia, useProgress, useReducedMotion, useReducedFade, tween, UNPINNED_QUERY } from './hooks'
+import { useMedia, useNear, useProgress, useReducedMotion, useReducedFade, tween, UNPINNED_QUERY } from './hooks'
 import { range, easeOut, easeInOut } from './progress'
 import { blunderLater } from './proofCopy'
 
@@ -27,6 +27,7 @@ export default function ProofSection() {
   const flyers = useRef<Array<HTMLDivElement | null>>([])
   const first = useRef<HTMLParagraphElement>(null)
   const title = useRef<HTMLDivElement>(null)
+  const near = useNear(section, '1600px')
   const reduced = useReducedMotion()
   const unpinned = useMedia(UNPINNED_QUERY)
   useReducedFade(section, reduced)
@@ -91,7 +92,7 @@ export default function ProofSection() {
     const copy = document.querySelector<HTMLElement>('[data-games-copy]')
     if (copy) copy.style.opacity = (1 - range(p.enter, 0.05, 0.11)).toFixed(3)
     st?.style.setProperty('--dim', dim.toFixed(4))
-  }, !reduced && !unpinned)
+  }, near && !reduced && !unpinned)
 
   useEffect(() => {
     if (!reduced) return
@@ -149,7 +150,7 @@ export default function ProofSection() {
                 <div className={s.proofStack}>
                   <div className={s.proofBack} aria-hidden="true">
                     <div className={s.proofBackBoard}>
-                      <StaticBoard fen={pre.fen} orientation={b.orientation as 'white' | 'black'} arrows={[{ from: blunder.from, to: blunder.to, kind: 'played' }]} coords heavy />
+                      {near && !reduced && <StaticBoard fen={pre.fen} orientation={b.orientation as 'white' | 'black'} arrows={[{ from: blunder.from, to: blunder.to, kind: 'played' }]} coords heavy />}
                     </div>
                   </div>
                   <div className={s.proofFrame}>
@@ -172,7 +173,7 @@ export default function ProofSection() {
           })}
         </ol>
       </div>
-      {!reduced && !unpinned && (
+      {near && !reduced && !unpinned && (
         <div className={s.flight} aria-hidden="true">
           {FLYING.map((i, n) => {
             const b = proof.boards[i]

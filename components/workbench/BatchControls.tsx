@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { loadClient } from '@/lib/supabase/lazy-client'
 import { ANALYZE_MORE_ID } from '@/lib/diagnosis/verdict'
 import { uuid } from '@/lib/uuid'
 
@@ -37,6 +37,7 @@ export default function BatchControls({
   const router = useRouter()
   const [level, setLevel] = useState(calibrationLevel)
   const [filter, setFilter] = useState<TimeControlFilter>('rapid_blitz')
+  const [saveFailed, setSaveFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [starting, setStarting] = useState<number | null>(null)
   const [saved, setSaved] = useState<{ username: string; platform: 'chess.com' | 'lichess' } | null>(null)
@@ -97,15 +98,23 @@ export default function BatchControls({
       return
     }
     setSaving(true)
-    const supabase = createClient()
-    const { data: { session } } = await supabase.auth.getSession()
-    if (session) {
-      await supabase
+    setSaveFailed(false)
+    try {
+      const supabase = await loadClient()
+      if (!supabase) throw new Error('Client unavailable')
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) throw new Error('Session unavailable')
+      const { error } = await supabase
         .from('profiles')
         .update({ preferred_calibration_override: next })
         .eq('id', session.user.id)
+      if (error) throw error
+    } catch {
+      setLevel(level)
+      setSaveFailed(true)
+    } finally {
+      setSaving(false)
     }
-    setSaving(false)
   }
 
   return (
@@ -139,6 +148,7 @@ export default function BatchControls({
         <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
           This report is written for{' '}
           <span style={{ color: 'var(--text)' }}>{COACHING_LEVELS[level]}</span>
+          {saveFailed && <span role="alert"> Couldn’t save. Please try again.</span>}
           {saving && <span style={{ color: 'var(--text-dim)' }}> (saving…)</span>}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -146,6 +156,7 @@ export default function BatchControls({
             <button
               key={i}
               type="button"
+              disabled={saving}
               onClick={() => changeLevel(i)}
               title={`Write for ${label}`}
               className="px-2.5 py-1.5 text-xs transition-colors hover:bg-[rgb(var(--accent-rgb)/0.18)]"

@@ -5,6 +5,7 @@ import { coachStart, captureTask, type CoachStart } from './landing-coach'
 import type { CaptureTask } from './landing-grade'
 import { landingCheck, play, type Landing, type LandingCheck, type LineMove } from './landing-square'
 import { losablePieces } from './board-habits'
+import { destinationsFrom } from './legal-moves'
 import { NOT_ASKED, readTry, strikes, type TryRead } from './try-engine'
 import type { GradingEngine } from '../training/grading'
 import { courseSplits, moveNumber, tryable, type SealTry, type TryPosition } from './steps'
@@ -38,7 +39,7 @@ function isSafe(fen: string, from: string, to: string): boolean {
 
 function destinations(fen: string, from: string): string[] {
   try {
-    return Array.from(new Set(new Chess(fen).moves({ square: from as Square, verbose: true }).map(m => m.to)))
+    return destinationsFrom(new Chess(fen), from as Square)
   } catch {
     return []
   }

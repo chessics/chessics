@@ -22,6 +22,7 @@ import {
   type TrainingMode,
 } from '@/lib/training/api-types'
 import { nextButtonLabel, planReveal, type RevealKind } from '@/lib/training/reveal'
+import { INTRO_KEY, takeEarlyNext } from '@/lib/training/early-next'
 import { alternativeReplay } from '@/lib/training/replay'
 import { playHref } from '@/lib/play/links'
 import type { Goal } from '@/lib/training/reason'
@@ -53,7 +54,6 @@ type Phase =
   | { name: 'signin' }
   | { name: 'error'; message: string }
 
-const INTRO_KEY = 'chessics_train_intro_seen'
 const COMMIT_NOT_RECORDED = 'The commit was not recorded, so the answer stays hidden.'
 
 function introSeen(): boolean {
@@ -86,7 +86,8 @@ type NextFetch = { kind: 'ok'; body: NextResponse } | { kind: 'signin' } | { kin
 
 async function fetchNext(mode: TrainingMode, s: StoredSession): Promise<NextFetch> {
   try {
-    const res = await fetch(nextUrl(mode, s.id, s.startedAt), { cache: 'no-store' })
+    const url = nextUrl(mode, s.id, s.startedAt)
+    const res = await (takeEarlyNext(url) ?? fetch(url, { cache: 'no-store' }))
     if (res.status === 401) return { kind: 'signin' }
     if (!res.ok) return { kind: 'error' }
     return { kind: 'ok', body: (await res.json()) as NextResponse }
@@ -117,6 +118,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
   const [boardMessage, setBoardMessage] = useState<string | null>(null)
   const [goal, setGoal] = useState<Goal | null>(null)
   const [upcoming, setUpcoming] = useState<NextResponse | null>(null)
+  const asking = useRef<Promise<NextFetch> | null>(null)
   const answered = useRef(false)
   const [showStakes, setShowStakes] = useState(true)
   const [showHelp, setShowHelp] = useState(false)
@@ -160,7 +162,10 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
     setArrows([])
     setSelected(null)
     setUpcoming(null)
-    const r = await fetchNext(mode, s)
+    const early = asking.current
+    asking.current = null
+    let r = early ? await early : await fetchNext(mode, s)
+    if (early && r.kind === 'error') r = await fetchNext(mode, s)
     if (r.kind === 'signin') return setPhase({ name: 'signin' })
     if (r.kind === 'error') return setPhase({ name: 'error', message: 'The next position did not load.' })
     show(r.body)
@@ -195,8 +200,11 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
         const result = (await res.json()) as CommitResponse
         answered.current = true
         markAnswered(sessionStore(), session)
-        const after = await fetchNext(mode, session)
-        setUpcoming(after.kind === 'ok' ? after.body : null)
+        const after = fetchNext(mode, session)
+        asking.current = after
+        after.then(r => {
+          if (asking.current === after && r.kind === 'ok') setUpcoming(r.body)
+        })
         const kind = planReveal(chosen, result)
         const canPlay = kind === 'punish' && result.refutation_line.length > 0 && result.eval_cp !== null
         const shown = { position, commit: result, chosen, kind, watched: false }
@@ -241,12 +249,14 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
   const next = useCallback(() => {
     if (upcoming) {
       setUpcoming(null)
+      asking.current = null
       show(upcoming)
     } else if (session) loadNext(session)
   }, [upcoming, session, show, loadNext])
 
   const restart = () => {
     setUpcoming(null)
+    asking.current = null
     begin(newSession())
   }
 

@@ -2,6 +2,7 @@ import { Chess, type Move, type Square } from 'chess.js'
 import { CAPTURE_PIECES } from '../board/played-capture'
 import { STABLE_CP, toUserEval } from '../chains/stands-alone'
 import type { Move as StoredMove } from '../supabase/types'
+import { bareMoves, movesWhere, type BareMove } from './legal-moves'
 import { mateThreat } from './mate-threat'
 
 type PlayedRow = Pick<StoredMove, 'ply_number' | 'san' | 'fen_before' | 'fen_after'>
@@ -9,7 +10,7 @@ type EvaluatedRow = PlayedRow & Pick<StoredMove, 'eval_before' | 'eval_after'>
 
 export type BoardHabit = 'a piece you just moved' | 'what their last move attacks'
 
-function gainFromCapture(move: Move, top: boolean): number {
+function gainFromCapture(move: BareMove, top: boolean): number {
   const captured = CAPTURE_PIECES[move.captured!][1]
   const promotion = move.promotion ? CAPTURE_PIECES[move.promotion][1] - 1 : 0
   const gain = captured + promotion
@@ -21,10 +22,11 @@ function gainFromCapture(move: Move, top: boolean): number {
 
 const FILES = 'abcdefgh'
 
-function capturesOn(board: Chess, square: Square): Move[] {
+function capturesOn(board: Chess, square: Square): BareMove[] {
   const tf = FILES.indexOf(square[0])
   const tr = Number(square[1])
-  const out: Move[] = []
+  const out: BareMove[] = []
+  const wanted = (m: { to: Square; captured?: string }) => m.to === square && Boolean(m.captured)
   for (const row of board.board()) {
     for (const p of row) {
       if (!p || p.color !== board.turn()) continue
@@ -39,9 +41,7 @@ function capturesOn(board: Chess, square: Square): Move[] {
         : p.type === 'b' ? df === dr && df > 0
         : (df === 0) !== (dr === 0) || (df === dr && df > 0)
       if (!reach) continue
-      for (const move of board.moves({ square: p.square, verbose: true })) {
-        if (move.to === square && move.captured) out.push(move)
-      }
+      out.push(...bareMoves(board, wanted, p.square))
     }
   }
   return out
@@ -58,10 +58,10 @@ function attackedPieces(board: Chess, color: 'w' | 'b'): Square[] {
   return out
 }
 
-function uncovered(move: Move, floor: number): number {
+function uncovered(move: BareMove, floor: number): number {
   const squares = attackedPieces(new Chess(move.after), move.color).filter(square => square !== move.to)
   const board = new Chess(move.after)
-  let others: Move[] | null = null
+  let others: BareMove[] | null = null
   let worst = floor
   squares.forEach(square => {
     if (exchange(move.after, square, false) <= worst) return
@@ -70,13 +70,13 @@ function uncovered(move: Move, floor: number): number {
       if (!mateThreat(reply.after)) now = Math.max(now, gainFromCapture(reply, false))
     }
     if (now <= worst) return
-    others ??= new Chess(move.before).moves({ verbose: true }).filter(m => m.lan !== move.lan && m.captured !== 'k')
+    others ??= bareMoves(new Chess(move.before), m => m.captured !== 'k' && !(m.from === move.from && m.to === move.to && m.promotion === move.promotion))
     worst = Math.max(worst, now - lostAnyway(square, others))
   })
   return worst
 }
 
-function lostAnyway(square: Square, others: Move[]): number {
+function lostAnyway(square: Square, others: readonly BareMove[]): number {
   let least = Infinity
   for (const m of others) {
     least = Math.min(least, exchange(m.after, m.from === square ? m.to : square, false))
@@ -114,14 +114,16 @@ export function staticExchange(fen: string, square: Square): number {
 export function exchangeCapture(fen: string, square: Square): Move | null {
   const best = staticExchange(fen, square)
   if (best <= 0) return null
-  return capturesOn(new Chess(fen), square).find(move => gainFromCapture(move, true) === best) ?? null
+  const board = new Chess(fen)
+  const found = capturesOn(board, square).find(move => gainFromCapture(move, true) === best)
+  return found ? movesWhere(board, m => m.to === square && m.promotion === found.promotion, found.from)[0] ?? null : null
 }
 
 export function captureGain(fen: string, from: Square, to: Square, top = true): number | null {
   const board = new Chess(fen)
   const piece = board.get(from)
   if (!piece || piece.color !== board.turn()) return null
-  const move = board.moves({ square: from, verbose: true }).find(m => m.to === to && m.captured && (!m.promotion || m.promotion === 'q'))
+  const [move] = bareMoves(board, m => m.to === to && Boolean(m.captured) && (!m.promotion || m.promotion === 'q'), from)
   return move ? gainFromCapture(move, top) : null
 }
 

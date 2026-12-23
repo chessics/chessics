@@ -2,6 +2,7 @@ import { Chess, type Move, type PieceSymbol, type Square } from 'chess.js'
 import { CAPTURE_PIECES } from '../board/played-capture'
 import { captureGain, losablePieces, staticExchange, wonBy } from './board-habits'
 import { landingCheck } from './landing-square'
+import { movesWhere } from './legal-moves'
 import { mateThreat } from './mate-threat'
 import { refutation } from './verified-cases'
 import { chapterOf, type CourseGame, type CourseMove } from './course'
@@ -73,7 +74,7 @@ function replay(row: Pick<CourseMove, 'san' | 'fen_before' | 'fen_after'>): Move
 }
 
 function capturesOnto(fen: string, square: Square): Move[] {
-  return new Chess(fen).moves({ verbose: true }).filter(m => m.to === square && m.captured && (!m.promotion || m.promotion === 'q'))
+  return movesWhere(new Chess(fen), m => m.to === square && Boolean(m.captured) && (!m.promotion || m.promotion === 'q'))
 }
 
 function rank<T extends { move: Move; gain: number }>(a: T, b: T): number {

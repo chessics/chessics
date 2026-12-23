@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { allRows, MAX_IDS_PER_REQUEST } from '@/lib/supabase/row-cap'
+import type { ReportGame } from '@/lib/workbench/early-rows'
 import { onAccount } from '@/lib/accounts/rules'
 import { userNameFromGames } from '@/lib/sync/user-from-games'
 import {
@@ -66,6 +67,12 @@ export interface HeadlineGroup {
 const GAME_COLUMNS =
   'id, platform, played_at, time_control, opening_name, user_color, opponent_username, result, user_rating_at_time, opponent_rating_at_time, is_analyzed'
 
+const EARLY_GAME_COLUMNS = `${GAME_COLUMNS}, game_analyses(id)`
+const MOVE_COLUMNS = 'ply_number, eval_before, eval_after, classification'
+type MoveRow = { ply_number: number; eval_before: number | null; eval_after: number | null; classification: string | null }
+const EARLY_RECENT_GAMES = 8
+const EARLY_LOSSES = 70
+
 export interface HomeRows {
   games: HomeGame[]
   moves: Map<string, RecentMove[] | null>
@@ -92,38 +99,77 @@ export async function loadHome(args: {
   return rows && buildHome(rows, args)
 }
 
+type StartedGame = HomeGame & { account_id?: string | null } & Pick<ReportGame, 'game_analyses'>
+
+const heldRows = <T extends { id: string }>(read: PromiseLike<{ data: T[] | null; error: unknown }>): Promise<Map<string, T>> =>
+  Promise.resolve(read).then(
+    ({ data, error }) => new Map(error ? [] : (data ?? []).map((r) => [r.id, r])),
+    () => new Map()
+  )
+
+export function startedGames(started: ReturnType<typeof startHomeReads>): Promise<Map<string, ReportGame>> {
+  return heldRows(started.games)
+}
+
+export function startHomeReads(args: { supabase: SupabaseClient; userId: string; scoped: boolean; accountId?: string | null; now: number }) {
+  const { supabase, userId } = args
+  const training = allRows<{ created_at: string; id: string }>((a, b) =>
+    supabase
+      .from('interactions')
+      .select('id, created_at')
+      .eq('user_id', userId)
+      .gte('created_at', new Date(windowStart(args.now)).toISOString())
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(a, b)
+  )
+  const games = allRows<StartedGame>((a, b) =>
+    onAccount(supabase.from('games').select(args.scoped ? `${EARLY_GAME_COLUMNS}, account_id` : EARLY_GAME_COLUMNS).eq('user_id', userId), args.accountId)
+      .order('played_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(a, b)
+      .returns<StartedGame[]>()
+  )
+  const newest = (columns: string, limit: number) =>
+    onAccount(supabase.from('games').select(columns).eq('user_id', userId), args.accountId)
+      .order('played_at', { ascending: false, nullsFirst: false })
+      .order('id', { ascending: true })
+      .limit(limit)
+  const recentMoves = heldRows(
+    newest(`id, moves(${MOVE_COLUMNS})`, EARLY_RECENT_GAMES)
+      .order('ply_number', { referencedTable: 'moves', ascending: true })
+      .returns<{ id: string; moves: MoveRow[] }[]>()
+  )
+  const lossPgns = heldRows(
+    newest('id, pgn', EARLY_LOSSES)
+      .eq('result', 'loss')
+      .gte('played_at', new Date(windowStart(args.now)).toISOString())
+      .returns<{ id: string; pgn: string }[]>()
+  )
+  training.catch(() => undefined)
+  games.catch(() => undefined)
+  return { training, games, recentMoves, lossPgns }
+}
+
 export async function readHome(args: {
   supabase: SupabaseClient
   userId: string
   accountId: string | null | undefined
   accountName: string | null
   now: number
+  started?: ReturnType<typeof startHomeReads>
 }): Promise<HomeRows | null> {
   const { supabase, userId, accountId, now } = args
   const from = windowStart(now)
-
-  const trainingRead = allRows<{ created_at: string; id: string }>((a, b) =>
-    supabase
-      .from('interactions')
-      .select('id, created_at')
-      .eq('user_id', userId)
-      .gte('created_at', new Date(from).toISOString())
-      .order('created_at', { ascending: true })
-      .order('id', { ascending: true })
-      .range(a, b)
-  )
-  trainingRead.catch(() => undefined)
-  const gamesRead = await allRows<HomeGame>((a, b) =>
-    onAccount(supabase.from('games').select(GAME_COLUMNS).eq('user_id', userId), accountId)
-      .order('played_at', { ascending: false })
-      .order('id', { ascending: true })
-      .range(a, b)
-  )
+  const started = args.started ?? startHomeReads({ supabase, userId, scoped: false, accountId, now })
+  const trainingRead = started.training
+  const gamesRead = await started.games
   if (gamesRead.error) {
     console.error('[home] games:', gamesRead.error.message)
     return null
   }
-  const games = withoutBullet(gamesRead.data)
+  const own = args.started && accountId !== undefined ? gamesRead.data.filter((g) => g.account_id === accountId && accountId !== null) : gamesRead.data
+  const games = withoutBullet(own)
   const recentGames = recentOf(games)
   const losses = lossesOf(games, from)
 
@@ -131,13 +177,12 @@ export async function readHome(args: {
     Promise.all(
       recentGames.map(async (g) => {
         if (!g.is_analyzed) return [g.id, [] as RecentMove[]] as const
-        const { data, error } = await supabase
-          .from('moves')
-          .select('ply_number, eval_before, eval_after, classification')
-          .eq('game_id', g.id)
-          .order('ply_number', { ascending: true })
+        const held = (await started.recentMoves).get(g.id)?.moves
+        const { data, error } = held?.length
+          ? { data: held, error: null }
+          : await supabase.from('moves').select(MOVE_COLUMNS).eq('game_id', g.id).order('ply_number', { ascending: true }).returns<MoveRow[]>()
         if (error) return [g.id, null] as const
-        const moves = (data ?? []).map((m: { ply_number: number; eval_before: number | null; eval_after: number | null; classification: string | null }) => ({
+        const moves = (data ?? []).map((m) => ({
           ply: m.ply_number,
           eval_before: m.eval_before === null ? null : Number(m.eval_before),
           eval_after: m.eval_after === null ? null : Number(m.eval_after),
@@ -146,7 +191,7 @@ export async function readHome(args: {
         return [g.id, moves] as const
       })
     ),
-    readPgns(supabase, losses.map((g) => g.id)),
+    started.lossPgns.then((held) => readPgns(supabase, losses.map((g) => g.id), held)),
     trainingRead,
     args.accountName || recentGames.length === 0
       ? Promise.resolve(null)
@@ -239,8 +284,13 @@ export function buildHome(
   }
 }
 
-async function readPgns(supabase: SupabaseClient, ids: string[]): Promise<Map<string, string> | null> {
+async function readPgns(supabase: SupabaseClient, wanted: string[], held: ReadonlyMap<string, { pgn: string }>): Promise<Map<string, string> | null> {
   const out = new Map<string, string>()
+  const ids = wanted.filter((id) => {
+    const row = held.get(id)
+    if (row) out.set(id, row.pgn)
+    return !row
+  })
   for (let i = 0; i < ids.length; i += MAX_IDS_PER_REQUEST) {
     const { data, error } = await supabase.from('games').select('id, pgn').in('id', ids.slice(i, i + MAX_IDS_PER_REQUEST))
     if (error) return null

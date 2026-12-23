@@ -1,30 +1,19 @@
 import { Chess } from 'chess.js'
+import { forcedMate } from './legal-moves'
+
+const memo = new Map<string, string | null>()
+const MEMO_MAX = 20_000
 
 export function mateThreat(fen: string): string | null {
-  let board: Chess
+  const known = memo.get(fen)
+  if (known !== undefined) return known
+  let threat: string | null
   try {
-    board = new Chess(fen)
+    threat = forcedMate(new Chess(fen))
   } catch {
-    return null
+    threat = null
   }
-  const moves = board.moves()
-  const mate = moves.find(san => san.endsWith('#'))
-  if (mate) return mate
-  for (const san of moves) {
-    if (!san.endsWith('+')) continue
-    board.move(san)
-    const forced = everyReplyAllowsMate(board)
-    board.undo()
-    if (forced) return san
-  }
-  return null
-}
-
-function everyReplyAllowsMate(board: Chess): boolean {
-  return board.moves().every(reply => {
-    board.move(reply)
-    const mates = board.moves().some(next => next.endsWith('#'))
-    board.undo()
-    return mates
-  })
+  if (memo.size >= MEMO_MAX) memo.clear()
+  memo.set(fen, threat)
+  return threat
 }

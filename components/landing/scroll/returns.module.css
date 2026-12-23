@@ -131,3 +131,7 @@
   .words { display: none; }
   .conclusion { display: block; }
 }
+
+@media (prefers-reduced-motion: no-preference) and (min-height: 521px) and (min-width: 1101px), (prefers-reduced-motion: no-preference) and (min-width: 761px) and (max-width: 1100px) and (min-height: 1025px), (prefers-reduced-motion: no-preference) and (max-width: 760px) and (min-height: 701px) {
+  .returnsStage { content-visibility: auto; }
+}

@@ -24,10 +24,17 @@ export default async function AnalyzePage({ searchParams }: { searchParams: { er
   }
 
   const userId = session.user.id
-  const scope = await accountScope(supabase, userId).catch((err) => {
-    console.error('[analyze] linked accounts:', err)
-    return null
-  })
+  const [scope, { data: profile }] = await Promise.all([
+    accountScope(supabase, userId).catch((err) => {
+      console.error('[analyze] linked accounts:', err)
+      return null
+    }),
+    supabase
+      .from('profiles')
+      .select('preferred_calibration_override, calibration_level')
+      .eq('id', userId)
+      .maybeSingle(),
+  ])
 
   let accounts: AnalyzeAccount[] = []
   let activeId: string | null = null
@@ -57,11 +64,6 @@ export default async function AnalyzePage({ searchParams }: { searchParams: { er
     })
   )
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('preferred_calibration_override, calibration_level')
-    .eq('id', userId)
-    .maybeSingle()
   const calibrationLevel =
     (profile?.preferred_calibration_override as number | null | undefined) ??
     (profile?.calibration_level as number | null | undefined) ??

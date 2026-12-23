@@ -1,6 +1,7 @@
 import { Chess, type Move, type Square } from 'chess.js'
 import { CAPTURE_PIECES } from '../board/played-capture'
 import { captureGain, losablePieces, staticExchange, wonBy } from './board-habits'
+import { everyMove, movesWhere } from './legal-moves'
 import { mateThreat } from './mate-threat'
 import { PAWN_DOWN } from './landing-flow'
 import { haulAnswer } from './landing-grade'
@@ -47,7 +48,7 @@ export function play(fen: string, move: { from: string; to: string; promotion?: 
 
 export function capturesOn(fen: string, square: string): Move[] {
   try {
-    return new Chess(fen).moves({ verbose: true }).filter(m => m.to === square && Boolean(m.captured))
+    return movesWhere(new Chess(fen), m => m.to === square && Boolean(m.captured))
   } catch {
     return []
   }
@@ -85,9 +86,8 @@ function onTheBoard(m: Move, c: Weighed): Weighed {
 }
 
 const lostAnyway = (c: Move, square: Square) =>
-  new Chess(c.before)
-    .moves({ verbose: true })
-    .every(o => o.lan === c.lan || staticExchange(o.after, o.from === square ? (o.to as Square) : square) > 0)
+  everyMove(new Chess(c.before), o => !(o.from === c.from && o.to === c.to && o.promotion === c.promotion),
+    o => staticExchange(o.after, o.from === square ? o.to : square) > 0)
 
 function elsewhereOf(m: Move): LandingCheck['elsewhere'] {
   const won = wonBy(m)
@@ -180,9 +180,8 @@ function paidElsewhere(m: Move, exchange: Move[], most: number): Move[] | null {
   for (let n = 1; n <= exchange.length; n += 2) {
     const sofar = exchange.slice(0, n)
     const last = sofar[n - 1]
-    const lines = new Chess(last.after)
-      .moves({ verbose: true })
-      .filter(x => x.captured && x.to !== m.to && (!x.promotion || x.promotion === 'q') && !mateThreat(x.after))
+    const lines = movesWhere(new Chess(last.after), x => Boolean(x.captured) && x.to !== m.to && (!x.promotion || x.promotion === 'q'))
+      .filter(x => !mateThreat(x.after))
       .map(x => [...sofar, x, ...plainLine(x.after, x.to as Square).line])
       .filter(l => cost(m, l) <= most)
       .sort((p, q) => cost(m, p) - cost(m, q) || p.length - q.length || p[n].san.localeCompare(q[n].san))

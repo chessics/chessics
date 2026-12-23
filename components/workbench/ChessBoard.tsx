@@ -12,6 +12,7 @@ export interface BoardShape {
   dest?: string
   brush: string
   hilite?: boolean
+  width?: number
 }
 
 function toDrawShape(s: BoardShape): DrawShape {
@@ -19,7 +20,7 @@ function toDrawShape(s: BoardShape): DrawShape {
     orig: s.orig as Key,
     dest: s.dest as Key | undefined,
     brush: s.brush,
-    ...(s.hilite ? { modifiers: { hilite: true } } : {}),
+    ...(s.hilite || s.width ? { modifiers: { ...(s.hilite ? { hilite: true } : {}), ...(s.width ? { lineWidth: s.width } : {}) } } : {}),
   } as DrawShape
 }
 
@@ -117,6 +118,7 @@ export default function ChessBoard({
     cgRef.current.set({
       fen,
       lastMove: lastMove ? (lastMove as [Key, Key]) : undefined,
+      animation: boardAnimation(200),
       drawable: {
         shapes: shapes.map(toDrawShape),
       },

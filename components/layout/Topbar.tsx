@@ -4,6 +4,7 @@ import SettingsMenu from './SettingsMenu'
 export default function Topbar({ signedIn, linkedAccounts = false }: { signedIn: boolean; linkedAccounts?: boolean }) {
   return (
     <header
+      data-app-bar
       className="flex items-center justify-between gap-3 px-4 sm:px-6 h-14 shrink-0"
       style={{
         background: 'var(--surface)',

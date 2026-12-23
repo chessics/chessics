@@ -5,6 +5,7 @@ import { accountScope, scopeAccountId } from '@/lib/accounts/active'
 import { loadCourse } from '@/lib/course/load'
 import { chapterBySlug } from '@/lib/course/course'
 import { chapterPropsFromBuilt } from '@/lib/course/pages'
+import { stepFrom } from '@/lib/course/steps-names'
 import { chaptersEnabled, courseProgressEnabled, reportV2Enabled } from '@/lib/flags'
 import { progressAccount, readFinishedAt } from '@/lib/course/progress'
 import { createClient } from '@/lib/supabase/server'
@@ -16,7 +17,7 @@ export function generateMetadata({ params }: { params: { chapter: string } }): M
   return { title: chapterBySlug(params.chapter)?.title ?? 'Course' }
 }
 
-export default async function ChapterPage({ params }: { params: { chapter: string } }) {
+export default async function ChapterPage({ params, searchParams }: { params: { chapter: string }; searchParams?: { step?: string } }) {
   if (!chaptersEnabled() || !chapterBySlug(params.chapter)) notFound()
   const supabase = await createClient()
   const {
@@ -57,6 +58,8 @@ export default async function ChapterPage({ params }: { params: { chapter: strin
       steps={props.steps}
       games={props.games}
       checkUrl="/api/course/check"
+      lesson={props.lesson ? '/course/landing-square' : undefined}
+      at={stepFrom(searchParams?.step)}
       progress={progress && account !== undefined && finishedAt === null && stored !== 'failed' ? { url: '/api/course/progress', account } : undefined}
     />
   )

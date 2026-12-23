@@ -1,0 +1,117 @@
+export interface Mark {
+  from: string
+  to: string
+}
+
+type Side = 'white' | 'black'
+
+export function squareAt(x: number, y: number, box: { left: number; top: number; width: number; height: number }, side: Side): string | null {
+  const col = Math.floor(((x - box.left) / box.width) * 8)
+  const row = Math.floor(((y - box.top) / box.height) * 8)
+  if (!(col >= 0 && col < 8 && row >= 0 && row < 8)) return null
+  return side === 'white' ? `${'abcdefgh'[col]}${8 - row}` : `${'abcdefgh'[7 - col]}${row + 1}`
+}
+
+export function toggleMark(marks: readonly Mark[], mark: Mark): Mark[] {
+  const rest = marks.filter(m => m.from !== mark.from || m.to !== mark.to)
+  return rest.length < marks.length ? rest : [...marks, mark]
+}
+
+export function cornerOf(square: string, side: Side): [number, number] {
+  const file = square.charCodeAt(0) - 97
+  const rank = Number(square[1]) - 1
+  return side === 'white' ? [file, 7 - rank] : [7 - file, rank]
+}
+
+const TAIL = 0.32
+const HEAD = 0.44
+const HALF_HEAD = 0.27
+
+export function arrowOf(mark: Mark, side: Side): { shaft: Array<[number, number]>; head: Array<[number, number]> } {
+  const [ax, ay] = cornerOf(mark.from, side).map(n => n + 0.5)
+  const [bx, by] = cornerOf(mark.to, side).map(n => n + 0.5)
+  const wide = Math.abs(bx - ax)
+  const tall = Math.abs(by - ay)
+  const knight = Math.min(wide, tall) === 1 && Math.max(wide, tall) === 2
+  const corner: [number, number] | null = knight ? (wide > tall ? [bx, ay] : [ax, by]) : null
+  const step = (from: [number, number], to: [number, number]): [number, number] => {
+    const d = Math.hypot(to[0] - from[0], to[1] - from[1])
+    return [(to[0] - from[0]) / d, (to[1] - from[1]) / d]
+  }
+  const [ux, uy] = step([ax, ay], corner ?? [bx, by])
+  const [vx, vy] = step(corner ?? [ax, ay], [bx, by])
+  const neck: [number, number] = [bx - vx * HEAD, by - vy * HEAD]
+  return {
+    shaft: [[ax + ux * TAIL, ay + uy * TAIL], ...(corner ? [corner] : []), neck],
+    head: [[bx, by], [neck[0] - vy * HALF_HEAD, neck[1] + vx * HALF_HEAD], [neck[0] + vy * HALF_HEAD, neck[1] - vx * HALF_HEAD]],
+  }
+}
+
+export interface Marks {
+  marks: Mark[]
+  now: Mark | null
+}
+
+const isRight = (e: MouseEvent) => e.button === 2 || (e.button === 0 && e.ctrlKey)
+
+export function listenForMarks({ host, win, box, side, get, put }: {
+  host: Pick<HTMLElement, 'addEventListener' | 'removeEventListener' | 'contains'>
+  win: Pick<Window, 'addEventListener' | 'removeEventListener'>
+  box: () => { left: number; top: number; width: number; height: number }
+  side: Side
+  get: () => Marks
+  put: (next: Marks) => void
+}): () => void {
+  let drawing = false
+  const under = (e: MouseEvent) => squareAt(e.clientX, e.clientY, box(), side)
+
+  const onDown = (e: MouseEvent) => {
+    const square = under(e)
+    if (!square) return
+    if (!isRight(e)) {
+      if (e.button === 0 && get().marks.length) put({ marks: [], now: null })
+      return
+    }
+    if (e.button === 2 && e.buttons & 1) return
+    e.preventDefault()
+    e.stopPropagation()
+    drawing = true
+    put({ marks: get().marks, now: { from: square, to: square } })
+  }
+  const onMove = (e: MouseEvent) => {
+    const { marks, now } = get()
+    if (!drawing || !now) return
+    const to = under(e) ?? now.from
+    if (to !== now.to) put({ marks, now: { from: now.from, to } })
+  }
+  const onUp = (e: MouseEvent) => {
+    if (!drawing) return
+    setTimeout(() => { drawing = false }, 0)
+    const { marks, now } = get()
+    if (!now) return
+    const to = under(e)
+    put({ now: null, marks: to ? toggleMark(marks, { from: now.from, to }) : marks })
+  }
+  const onMenu = (e: MouseEvent) => {
+    if (drawing || (host.contains(e.target as Node) && under(e))) e.preventDefault()
+  }
+
+  host.addEventListener('mousedown', onDown, { capture: true })
+  win.addEventListener('mousemove', onMove)
+  win.addEventListener('mouseup', onUp)
+  win.addEventListener('contextmenu', onMenu)
+  return () => {
+    host.removeEventListener('mousedown', onDown, { capture: true })
+    win.removeEventListener('mousemove', onMove)
+    win.removeEventListener('mouseup', onUp)
+    win.removeEventListener('contextmenu', onMenu)
+  }
+}
+
+export function marksFor(drawn: Marks & { fen: string }, fen: string): Marks {
+  return drawn.fen === fen ? { marks: drawn.marks, now: drawn.now } : { marks: [], now: null }
+}
+
+export function shownMarks({ marks, now }: Marks): Mark[] {
+  return now ? [...marks.filter(m => m.from !== now.from || m.to !== now.to), now] : marks
+}

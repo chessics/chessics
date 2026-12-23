@@ -6,6 +6,7 @@ import type { DrawShape } from 'chessground/draw'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import { Chess } from 'chess.js'
+import BoardMarks from '@/components/board/BoardMarks'
 import { boardAnimation } from '@/lib/motion'
 import {
   arrowFromMove,
@@ -54,6 +55,7 @@ interface PlayBoardProps {
 
 export default function PlayBoard({ fen, orientation, lastMove, canMove, size, onMove, onAnnounce }: PlayBoardProps) {
   const elRef = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cgRef = useRef<any>(null)
   const latest = useRef({ fen, lastMove, canMove, onMove, orientation })
@@ -179,6 +181,7 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, o
 
   return (
     <div
+      ref={boxRef}
       tabIndex={0}
       role="application"
       aria-label="Board. Use the arrow keys to choose a square, Enter to pick up a piece, and Enter again to play it."
@@ -189,6 +192,7 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, o
       style={{ width: size, height: size, position: 'relative', flexShrink: 0 }}
     >
       <div ref={elRef} style={{ width: size, height: size, position: 'relative' }} role="group" aria-label="Play-out board" />
+      <BoardMarks box={boxRef} fen={fen} orientation={orientation} />
     </div>
   )
 }

@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { chaptersEnabled } from '@/lib/flags'
 import { createClient } from '@/lib/supabase/server'
+import { createGradingEngine } from '@/lib/training/grading-engine'
 import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
-import { courseAnswer, type CourseAnswer } from '@/lib/course/answer'
+import { courseAnswerChecked, type CourseAnswer } from '@/lib/course/answer'
 import type { CourseMove } from '@/lib/course/course'
 import { openTry, TRY_REF, tryRefKey } from '@/lib/course/try-ref'
 
 export const dynamic = 'force-dynamic'
+export const maxDuration = 15
 
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/
 
@@ -59,7 +61,7 @@ export async function POST(req: NextRequest) {
   const row = byPly.get(ply)
   if (!row) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE_HEADERS })
 
-  const answer = courseAnswer(row, byPly.get(ply - 1), color, move)
+  const answer = await courseAnswerChecked(row, byPly.get(ply - 1), color, move, createGradingEngine())
   if (answer === 'not_a_chapter_position') return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE_HEADERS })
   if (answer === 'illegal_move') return NextResponse.json({ error: 'illegal_move' }, { status: 400, headers: NO_STORE_HEADERS })
   return NextResponse.json(pick(answer), { headers: NO_STORE_HEADERS })

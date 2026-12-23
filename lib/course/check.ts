@@ -6,6 +6,7 @@ import { mateThreat } from './mate-threat'
 export interface HabitCheck {
   repeats: boolean
   sentence: string
+  square?: string
 }
 
 const NAMES: Record<string, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }
@@ -62,8 +63,8 @@ export function checkMove({ key, fenBefore, prevFenBefore, move }: CheckInput): 
     if (played.piece === 'k') return { repeats: false, sentence: `${san} moves your king, which can't be taken.` }
     const to = played.to as Square
     const loss = lossOn(played, to)
-    if (loss >= LOOSE) return { repeats: true, sentence: `After ${san} they can win material by taking your ${name} on ${to}.` }
-    if (loss >= 1) return { repeats: false, sentence: `After ${san} they can take your ${name} on ${to}, and you come out a pawn down.` }
+    if (loss >= LOOSE) return { repeats: true, sentence: `After ${san} they can win material by taking your ${name} on ${to}.`, square: to }
+    if (loss >= 1) return { repeats: false, sentence: `After ${san} they can take your ${name} on ${to}, and you come out a pawn down.`, square: to }
     return { repeats: false, sentence: `After ${san} they can't win material by taking your ${name} on ${to}.` }
   }
   if (!prevFenBefore) return { repeats: false, sentence: `Their last move isn't stored, so ${san} can't be checked against it.` }
@@ -72,9 +73,9 @@ export function checkMove({ key, fenBefore, prevFenBefore, move }: CheckInput): 
   const left = losses.filter(([, v]) => v >= LOOSE).map(([sq]) => sq).sort()
   if (left.length) {
     const square = left[0]
-    return { repeats: true, sentence: `After ${san} they can still win material by taking your ${pieceOn(played.after, square)} on ${square}, which their last move put in danger.` }
+    return { repeats: true, sentence: `After ${san} they can still win material by taking your ${pieceOn(played.after, square)} on ${square}, which their last move put in danger.`, square }
   }
   const pawn = losses.filter(([, v]) => v >= 1).map(([sq]) => sq).sort()[0]
-  if (pawn) return { repeats: false, sentence: `After ${san} they can take your ${pieceOn(played.after, pawn)} on ${pawn}, which their last move put in danger, and you come out a pawn down.` }
+  if (pawn) return { repeats: false, sentence: `After ${san} they can take your ${pieceOn(played.after, pawn)} on ${pawn}, which their last move put in danger, and you come out a pawn down.`, square: pawn }
   return { repeats: false, sentence: `After ${san} they can't win a piece their last move put in danger.` }
 }

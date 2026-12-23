@@ -1,4 +1,6 @@
 .ch-says { min-height: 3em; margin-bottom: 14px; }
+.ch-says:has(+ .ls-say) { min-height: 0; margin-bottom: 10px; }
+.ch-says + .ls-say { margin-bottom: 18px; }
 .ls-body > .path-games { border-top: 1px solid var(--border); }
 
 .ch-moves { list-style: none; margin: 0 0 18px; padding: 0; border-top: 1px solid var(--border-strong); max-width: 480px; }

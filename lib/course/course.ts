@@ -5,6 +5,7 @@ import { isFiniteCp } from '../eval-cp'
 import { suddenBlunderInstances } from '../diagnosis/out-of-nowhere'
 import { boardHabit } from './board-habits'
 import { mateThreat } from './mate-threat'
+import { takenRightly } from './proven'
 
 export type ChapterKey = 'moved' | 'lastmove' | 'mate'
 
@@ -115,6 +116,11 @@ export function chapterOf(row: CourseMove, previous: CourseMove | undefined, col
   return null
 }
 
+export function provenChapter(row: CourseMove, previous: CourseMove | undefined, next: CourseMove | undefined, color: Color): ChapterKey | null {
+  const key = chapterOf(row, previous, color)
+  return key && (key === 'mate' || takenRightly(key, row, previous, next, color)) ? key : null
+}
+
 export function collectInstances(games: readonly CourseGame[], moves: readonly CourseMove[]): CourseInstance[] {
   const byGame = new Map<string, Map<number, CourseMove>>()
   for (const m of moves) {
@@ -132,7 +138,7 @@ export function collectInstances(games: readonly CourseGame[], moves: readonly C
     for (const row of Array.from(rows.values()).sort((a, b) => a.ply_number - b.ply_number)) {
       if (row.ply_number % 2 !== parity) continue
       const previous = rows.get(row.ply_number - 1)
-      const key = chapterOf(row, previous, game.user_color)
+      const key = provenChapter(row, previous, rows.get(row.ply_number + 1), game.user_color)
       if (!key) continue
       const played = replay(row.fen_before, row.san)!.move
       const prev = previous && previous.fen_after === row.fen_before ? replay(previous.fen_before, previous.san) : null

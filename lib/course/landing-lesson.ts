@@ -5,9 +5,12 @@ import { coachStart, captureTask, type CoachStart } from './landing-coach'
 import type { CaptureTask } from './landing-grade'
 import { landingCheck, play, type Landing, type LandingCheck, type LineMove } from './landing-square'
 import { losablePieces } from './board-habits'
+import { NOT_ASKED, readTry, strikes, type TryRead } from './try-engine'
+import type { GradingEngine } from '../training/grading'
 import { courseSplits, moveNumber, tryable, type SealTry, type TryPosition } from './steps'
 
 export const FADING = 3
+export const LESSON_MIN = 3
 
 export interface LessonPick {
   opener: CourseInstance
@@ -75,8 +78,8 @@ export function pickLesson(instances: readonly CourseInstance[], opener?: { game
     if (!picked.some(p => p.gameId === x.gameId)) picked.push(x)
     return picked.length === FADING + 2
   })
-  if (picked.length < FADING + 2) return null
-  return { opener: picked[0], fading: picked.slice(1, FADING + 1), fresh: picked[FADING + 1] }
+  if (picked.length < LESSON_MIN) return null
+  return { opener: picked[0], fading: picked.slice(1, -1), fresh: picked[picked.length - 1] }
 }
 
 export function courseLesson(course: Course, opener?: { gameId: string; ply: number }): LessonPick | null {
@@ -131,6 +134,8 @@ export interface LandingView {
   takers: string[]
   elsewhere: { square: string; piece: string; capture: LineMove; sentence: string } | null
   mate: string | null
+  engine: 'good' | 'costs' | 'better' | null
+  note: string | null
 }
 
 export interface LandingAnswer {
@@ -160,7 +165,48 @@ function view(c: LandingCheck): LandingView {
     takers: c.takers,
     elsewhere: c.elsewhere ? { square: c.elsewhere.square, piece: c.elsewhere.piece, capture: c.elsewhere.capture, sentence: c.elsewhere.sentence } : null,
     mate: c.mate,
+    engine: null,
+    note: null,
   }
+}
+
+const claims = (v: LandingView) => [
+  ...(v.capture && (v.landing === 'loose' || v.landing === 'pawn-down') ? [v.capture.san] : []),
+  ...(v.elsewhere ? [v.elsewhere.capture.san] : []),
+]
+
+export function landingWithEngine(v: LandingView, read: TryRead | null): LandingView {
+  if (!read || claims(v).some(c => !read.taking[c])) return { ...v, note: NOT_ASKED }
+  let out = v
+  const taking = v.capture && read.taking[v.capture.san]
+  if (v.capture && taking && !taking.right) {
+    const a = taking.answer
+    const then = a ? `you have ${a.san}` : 'it costs them more than it wins'
+    out = {
+      ...out,
+      landing: 'even',
+      sentence: `They can take your ${v.piece} on ${v.to} with ${v.capture.san}, but then ${then}.`,
+      recapture: a,
+      line: a ? [v.capture, a] : [v.capture],
+      wins: `Nothing: then ${then}.`,
+    }
+  } else if (taking && read.good) {
+    out = { ...out, landing: 'even', wins: `${v.wins.replace(/\.$/, '')}, and your move is still good.` }
+  }
+  if (out.elsewhere && (read.good || !read.taking[out.elsewhere.capture.san].right)) out = { ...out, elsewhere: null }
+  if (out.mate) return out
+  if (read.good) return { ...out, engine: 'good' }
+  const told = out.landing === 'loose' || out.landing === 'pawn-down' || out.elsewhere
+  if (!read.costs || !read.reply || told) return out
+  const wins = out.wins === 'Nothing.' ? 'Nothing at once.' : out.wins
+  return strikes(read.reply) ? { ...out, engine: 'costs', wins, note: `They answer with ${read.reply.san}.` } : { ...out, engine: 'better', wins }
+}
+
+export async function landingAnswerChecked(...[row, previous, next, color, move, engine]: [...Parameters<typeof landingAnswer>, GradingEngine]): Promise<LandingAnswer | LandingFailure> {
+  const answer = landingAnswer(row, previous, next, color, move)
+  if (typeof answer === 'string' || !answer.yours || answer.yours.san === answer.game.san) return answer
+  const { yours } = answer
+  return { ...answer, yours: landingWithEngine(yours, await readTry(row.fen_before, yours.san, claims(yours), engine)) }
 }
 
 export type LandingFailure = 'not_a_lesson_position' | 'illegal_move'
@@ -173,7 +219,7 @@ export function landingAnswer(
   move: string | null
 ): LandingAnswer | LandingFailure {
   const game = { id: row.game_id, user_color: color, result: null, played_at: null } as unknown as CourseGame
-  const instance = collectInstances([game], previous ? [previous, row] : [row]).find(x => x.ply === row.ply_number && x.key === 'moved')
+  const instance = collectInstances([game], [previous, row, next].filter(m => m !== undefined)).find(x => x.ply === row.ply_number && x.key === 'moved')
   if (!instance || !usable(instance)) return 'not_a_lesson_position'
   let yours: LandingView | null = null
   if (move !== null) {
@@ -183,7 +229,7 @@ export function landingAnswer(
   }
   const played = landingCheck(row.fen_before, row.san)!
   const after = next && next.fen_before === played.move.fen ? play(next.fen_before, next.san) : null
-  const reply = after && after.to === played.move.to && after.captured ? { from: after.from, to: after.to, san: after.san, fen: after.after } : null
+  const reply = after ? { from: after.from, to: after.to, san: after.san, fen: after.after } : null
   return {
     yours,
     game: { ...view(played), moveNumber: moveNumber(row.ply_number), side: color },

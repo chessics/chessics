@@ -53,7 +53,7 @@ function OutcomeStation({ v, position, eyebrow, focusKey, held = false, names = 
           look={v.who ? [v.to, ...v.takers] : undefined}
           orientation={position.color}
           shapes={outcomeShapes(v) as BoardShape[]}
-          text={`${v.elsewhere?.sentence ?? ''} ${names}`}
+          text={`${v.elsewhere?.sentence ?? ''} ${v.note ?? ''} ${names}`}
           label={`${v.san}. ${v.sentence}`}
           onStage={setStage}
         />
@@ -80,6 +80,7 @@ function OutcomeStation({ v, position, eyebrow, focusKey, held = false, names = 
         <div className="ls-in">
           {v.mate ? <p className="ls-say">{v.mate}</p> : null}
           {v.elsewhere && v.landing !== 'loose' ? <p className="ls-say">{v.elsewhere.sentence}</p> : null}
+          {v.note ? <p className="ls-say">{v.note}</p> : null}
           {children}
         </div>
       ) : null}

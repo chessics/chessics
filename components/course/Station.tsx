@@ -341,6 +341,7 @@ export function Station({
   playing = false,
   refocus = false,
   level: Heading = 'h1',
+  wide = false,
 }: {
   board: ReactNode
   children?: ReactNode
@@ -351,6 +352,7 @@ export function Station({
   playing?: boolean
   refocus?: boolean
   level?: 'h1' | 'h2'
+  wide?: boolean
 }) {
   const h = useRef<HTMLHeadingElement>(null)
   const foot = useRef<HTMLDivElement>(null)
@@ -373,7 +375,7 @@ export function Station({
     return () => window.removeEventListener('keydown', onKey)
   }, [playing])
   return (
-    <div className={`ls-station${board ? '' : ' is-wordy'}`}>
+    <div className={`ls-station${board ? (wide ? ' is-wide' : '') : ' is-wordy'}`}>
       <header className="ls-head">
         <Heading key={focusKey} ref={h} tabIndex={-1} className="ls-in">
           {title}

@@ -32,14 +32,7 @@
 .course-games i { aspect-ratio: 1; background: rgb(var(--accent-rgb) / 0.10); }
 .course-games i.hit { outline: 1.5px solid var(--blunder); outline-offset: -1.5px; background: transparent; }
 .course-games i.hit.loss { background: var(--blunder); }
-.course-games i.cur { outline: 2px solid var(--text); outline-offset: 0; position: relative; z-index: 1; }
-@media (max-width: 520px) { .course-games { grid-template-columns: repeat(25, minmax(0, 1fr)); } }
-.course-legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-muted); margin-top: 10px; flex-wrap: wrap; }
-.course-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; vertical-align: -1px; }
-.course-legend .is-hit { outline: 1.5px solid var(--blunder); outline-offset: -1.5px; }
-.course-legend .is-loss { background: var(--blunder); }
-.course-legend .is-cur { outline: 2px solid var(--text); }
-@media (forced-colors: active) { .course-games i, .course-legend i { forced-color-adjust: none; } }
+@media (forced-colors: active) { .course-games i, .ch-key i { forced-color-adjust: none; } }
 
 .course-stage { max-width: 480px; width: 100%; }
 .course-stage .cg-wrap { overflow: hidden; }

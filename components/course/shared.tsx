@@ -52,36 +52,38 @@ export const Plays = () => (
   </svg>
 )
 
-export function stripColumns(n: number): number {
+export function stripColumns(n: number, least: number): number {
   const fill = (c: number) => (n % c || c) / c
-  return n < 12 ? 12 : [14, 15, 13, 16, 12].reduce((best, c) => (fill(c) > fill(best) ? c : best))
+  let best = least
+  for (let c = least + 1; n >= least && c <= Math.round((least * 4) / 3); c++) if (fill(c) > fill(best)) best = c
+  return best
 }
 
-export function GamesStrip({ timeline, current = -1, id }: { timeline: Array<0 | 1 | 2>; current?: number; id?: string }) {
+export function GamesStrip({ timeline }: { timeline: Array<0 | 1 | 2> }) {
+  const count = (v: 0 | 1 | 2) => timeline.filter(t => t === v).length
+  const kinds = ([['is-loss', 'It happened, and you lost', 2], ['is-hit', 'It happened, and you didn’t lose', 1], ['is-none', 'It didn’t happen', 0]] as const).filter(([, , v]) => count(v))
   return (
     <>
-      <div className="course-games" id={id} aria-hidden="true" style={{ ['--cols' as string]: stripColumns(timeline.length) }}>
+      <p className="course-sr">One square is one game, oldest first.</p>
+      <ul className="ch-key">
+        {kinds.map(([name, says, v]) => (
+          <li key={name}>
+            <i className={name} aria-hidden="true" />
+            <span>
+              {says}: <b>{plural(count(v), 'game')}</b>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="course-games" aria-hidden="true" style={{ ['--cols' as string]: stripColumns(timeline.length, 27), ['--cols-narrow' as string]: stripColumns(timeline.length, 15) }}>
         {timeline.map((v, i) => (
-          <i key={i} style={v ? { ['--i' as string]: i / timeline.length } : undefined} className={[v ? 'hit' : '', v === 2 ? 'loss' : '', i === current ? 'cur' : ''].filter(Boolean).join(' ') || undefined} />
+          <i key={i} style={v ? { ['--i' as string]: i / timeline.length } : undefined} className={v ? `hit${v === 2 ? ' loss' : ''}` : undefined} />
         ))}
       </div>
-      <div className="course-legend" aria-hidden="true">
-        <span>One square is one game, oldest first</span>
-        <span>
-          <i className="is-hit" />
-          It came up
-        </span>
-        <span>
-          <i className="is-loss" />
-          It came up, and you lost
-        </span>
-        {current >= 0 && (
-          <span>
-            <i className="is-cur" />
-            On the board
-          </span>
-        )}
-      </div>
+      <p className="ch-order" aria-hidden="true">
+        <span>Oldest game</span>
+        <span>Newest</span>
+      </p>
     </>
   )
 }

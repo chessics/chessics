@@ -18,9 +18,24 @@
 .ls-station.is-wordy { grid-template-columns: minmax(0, 640px); grid-template-areas: 'head' 'body' 'foot'; grid-template-rows: auto; }
 .ls-station.is-wordy .ls-foot { margin-top: 32px; }
 
-.ls-board .course-games { grid-template-columns: repeat(var(--cols, 14), minmax(0, 1fr)); gap: 4px; max-width: none; }
-.ls-board .course-legend { font-size: 14px; margin-top: 16px; gap: 4px 14px; }
-.ls-board .course-legend span:first-child { flex: 0 0 100%; }
+.ls-station.is-wide { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'head head' 'board board' 'body foot'; grid-template-rows: auto; }
+.is-wide .ls-sub { max-width: none; }
+.is-wide .ls-board { max-width: none; margin-top: 36px; }
+.is-wide .ls-body { padding: 40px 0 0; }
+.is-wide .ls-foot { align-self: end; }
+.is-wide .ch-rule, .is-wide .ch-lead { margin: 0; max-width: none; }
+.is-wide .ch-rule dd { font-size: 30px; }
+
+.ch-key { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 32px; font-size: 17px; line-height: 1.35; }
+.ch-key li { display: flex; align-items: center; gap: 10px; }
+.ch-key b { font-weight: 600; }
+.ch-key i { flex: none; width: 20px; height: 20px; background: rgb(var(--accent-rgb) / 0.10); }
+.ch-key .is-loss { background: var(--blunder); }
+.ch-key .is-hit { background: none; outline: 2px solid var(--blunder); outline-offset: -2px; }
+.ch-order { display: flex; justify-content: space-between; margin: 10px 0 0; font-size: 14px; color: var(--text-muted); }
+
+.ls-board .course-games { grid-template-columns: repeat(var(--cols, 30), minmax(0, 1fr)); gap: 4px; max-width: none; }
+.ls-board .course-games i.hit { outline-width: 2px; outline-offset: -2px; }
 
 .ch-test { display: grid; gap: 44px; }
 .ch-test figure { margin: 0; }
@@ -65,6 +80,13 @@
 }
 
 @media (max-width: 860px) {
+  .ls-station.is-wide { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'board' 'body' 'foot'; grid-template-rows: auto auto 1fr auto; }
+  .is-wide .ls-board { margin-top: 10px; }
+  .is-wide .ls-body { padding: 24px 0 0; }
+  .is-wide .ls-foot { align-self: auto; }
+  .is-wide .ch-rule dd { font-size: 22px; }
+  .ch-key { gap: 8px 20px; font-size: 16px; margin-bottom: 14px; }
+  .ls-board .course-games { grid-template-columns: repeat(var(--cols-narrow, 16), minmax(0, 1fr)); gap: 3px; }
   .ch-says { min-height: 2.9em; margin-bottom: 6px; }
   .ch-says.is-answer { min-height: 0; margin-bottom: 14px; }
   .ch-says.is-answer + .ch-rule { margin-top: 14px; margin-bottom: 14px; }

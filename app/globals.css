@@ -284,11 +284,6 @@ coords.squares:nth-of-type(even) :nth-child(even) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .games-progress-bar::after { display: none; }
-  .games-progress-bar > span { transition: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
@@ -509,7 +504,6 @@ coords.squares:nth-of-type(even) :nth-child(even) {
   cursor: pointer;
 }
 .editorial-secondary:hover { background: rgb(var(--accent-rgb) / 0.07); }
-.games-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 12px; }
 .games-filter {
   padding: 8px 9px;
   color: var(--text-muted);
@@ -519,7 +513,6 @@ coords.squares:nth-of-type(even) :nth-child(even) {
 }
 .games-filter[aria-pressed='true'] { border-color: var(--brass); color: var(--text); }
 .games-row:focus-visible { outline-offset: -2px; }
-.games-review-link { color: var(--brass); font-size: 12px; white-space: nowrap; }
 @media (hover: hover) {
   .games-row:hover, .games-filter:hover { background: rgb(var(--accent-rgb) / 0.07); }
 }
@@ -561,42 +554,6 @@ coords.squares:nth-of-type(even) :nth-child(even) {
   .workbench-pattern:hover {
     background: rgb(var(--accent-rgb) / 0.04);
   }
-}
-
-.games-grid {
-  display: grid;
-  grid-template-columns: 90px 28px 88px minmax(70px, 140px) minmax(0, 1fr) 80px 72px 100px;
-  align-items: center;
-}
-.games-label-short {
-  display: none;
-}
-@media (max-width: 899px) {
-  .games-grid {
-    grid-template-columns: 28px auto auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      'result platform opponent opponent accuracy'
-      'result date date time action'
-      '. opening opening opening opening';
-    column-gap: 4px;
-    row-gap: 4px;
-    padding-left: 12px !important;
-    padding-right: 12px !important;
-  }
-  .games-head {
-    display: none;
-  }
-  .games-cell-result { grid-area: result; align-self: start; }
-  .games-cell-opponent { grid-area: opponent; }
-  .games-cell-accuracy { grid-area: accuracy; justify-self: end; }
-  .games-cell-date { grid-area: date; }
-  .games-cell-platform { grid-area: platform; }
-  .games-cell-time { grid-area: time; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 !important; }
-  .games-cell-action { grid-area: action; justify-self: end; max-width: 9rem; padding: 0 !important; }
-  .games-cell-opening { grid-area: opening; }
-  .games-cell-opening[data-empty] { display: none; }
-  .games-label-full { display: none; }
-  .games-label-short { display: inline; }
 }
 
 .lookup {
@@ -666,16 +623,6 @@ coords.squares:nth-of-type(even) :nth-child(even) {
   text-decoration: none;
   font-size: 13px;
 }
-.lookup-badge {
-  display: inline-block;
-  width: 22px;
-  height: 22px;
-  line-height: 20px;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 700;
-  border: 1px solid;
-}
 .lookup-cell-date, .lookup-cell-time { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-muted); }
 .lookup-cell-color { font-size: 12px; color: var(--text-muted); }
 .lookup-cell-opponent { color: var(--text); overflow-wrap: anywhere; min-width: 0; }
@@ -724,31 +671,6 @@ coords.squares:nth-of-type(even) :nth-child(even) {
   .earlier-report:hover { background: rgb(var(--accent-rgb) / 0.07); }
 }
 .earlier-reports-note { font-size: 12px; color: var(--text-dim); }
-
-.games-cell-progress { grid-column: 1 / -1; padding: 8px 4px 2px; }
-.games-progress-bar { position: relative; height: 3px; overflow: hidden; background: var(--surface-3); }
-.games-progress-bar > span {
-  position: absolute;
-  inset: 0;
-  background: var(--brass);
-  transform-origin: left;
-  transition: transform 600ms cubic-bezier(.23, 1, .32, 1);
-}
-.games-progress-bar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 30%;
-  background: linear-gradient(90deg, transparent, rgb(var(--text-rgb) / 0.35), transparent);
-  animation: games-progress-run 1.6s cubic-bezier(.45, 0, .25, 1) infinite;
-}
-@keyframes games-progress-run {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(340%); }
-}
-.games-progress-text { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
-.games-progress-time { font-family: 'JetBrains Mono', monospace; color: var(--text-dim); }
-.games-progress-leave { color: var(--text-dim); }
 
 @media (pointer: coarse) {
   .review-mistake-steps button { min-height: 44px; }

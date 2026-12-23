@@ -4,84 +4,60 @@ import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { Search, SlidersHorizontal, X } from 'lucide-react'
 import type { LibraryGame } from '@/lib/games/read-accuracy'
-import type { Game } from '@/lib/supabase/types'
 import { DAILY_CAP_CODE, dailyCapMessage, failureMessage } from '@/lib/ratelimit-message'
 import { formatTimeControl } from '@/lib/review/time-control'
 import { countNoun } from '@/lib/count-noun'
 import { createStatusPoller, POLL_INTERVAL_MS } from '@/lib/sync/poll'
 import { elapsedLabel, nextRowJob, rowJobAnnouncement, rowJobLabel, rowJobStep, STATUS_LOST_LABEL, type RowJob } from '@/lib/games/analyze-job'
+import { libraryNews } from '@/lib/games/library-news'
+import { forgetJob, rememberedJobs, rememberJob } from '@/lib/games/remembered-jobs'
 import { openingFamily } from '@/lib/games/player-lookup'
+import { filterGames, libraryGroups, type ColorFilter, type ResultFilter } from '@/lib/games/library'
 import OptionPicker from '@/components/ui/OptionPicker'
+import AnalysisSteps, { analysisStep } from '@/components/games/library/AnalysisSteps'
+import ResultBadge from '@/components/games/library/ResultBadge'
+import RankLoader from '@/components/games/library/RankLoader'
+import ReplayBoard from '@/components/games/library/ReplayBoard'
+import SelectedGame from '@/components/games/library/SelectedGame'
+import SlidingTabs from '@/components/games/library/SlidingTabs'
+import { loadReplays, useReplay } from '@/components/games/library/replays'
+import { useGlide } from '@/components/games/library/use-glide'
+import '@/components/games/library/library.css'
 
 const RETRY_LABEL = "Couldn't queue, retry"
+const problemLine = (label: string) => `${label.replace(/, retry$/, '')}.`.replace('..', '.')
 export const NOT_STANDARD_LABEL = "Variant, can't analyze"
 
-interface GameRow extends LibraryGame {
+export interface GameRow extends LibraryGame {
   evaluated?: boolean
   overall_accuracy?: number | null
 }
 
 interface Props {
   games: GameRow[]
+  newIds?: ReadonlySet<string>
+  now?: number | null
+  notice?: string
+  heading?: (news: React.ReactNode) => React.ReactNode
+  held?: number
+  onShowHeld?: () => void
+  justFilled?: boolean
 }
 
-type ResultFilter = 'all' | 'win' | 'loss' | 'draw'
-type ColorFilter = 'all' | 'white' | 'black'
+const PLATFORM_NAME = { chess_com: 'Chess.com', lichess: 'Lichess', upload: 'Uploaded' } as const
 
-export const RESULT_BADGE = {
-  win: { letter: 'W', word: 'Win', color: 'var(--good)', border: 'var(--good)' },
-  loss: { letter: 'L', word: 'Loss', color: 'var(--text)', border: 'var(--oxblood)' },
-  draw: { letter: 'D', word: 'Draw', color: 'var(--text-muted)', border: 'var(--border-strong)' },
-} as const
+const BOARD_BESIDE = '(min-width: 1100px)'
 
-function ResultBadge({ result }: { result: Game['result'] }) {
-  const s = result ? RESULT_BADGE[result] : null
-  return (
-    <span
-      style={{
-        display: 'inline-block',
-        width: 22,
-        height: 22,
-        lineHeight: '20px',
-        textAlign: 'center',
-        fontSize: 12,
-        fontWeight: 700,
-        color: s?.color ?? 'var(--text-muted)',
-        border: `1px solid ${s?.border ?? 'var(--border-strong)'}`,
-        flexShrink: 0,
-      }}
-    >
-      <span aria-hidden="true">{s?.letter ?? '?'}</span>
-      <span className="sr-only">{s?.word ?? 'Result unknown'}</span>
-    </span>
-  )
-}
+const ANALYZE_NEW_MAX = 5
 
-function PlatformLabel({ platform }: { platform: Game['platform'] }) {
-  const label = platform === 'chess_com' ? 'CC' : platform === 'lichess' ? 'Li' : 'U'
-  const name = platform === 'chess_com' ? 'Chess.com' : platform === 'lichess' ? 'Lichess' : 'Uploaded'
-  return (
-    <span
-      style={{
-        display: 'inline-block',
-        whiteSpace: 'nowrap',
-        fontSize: 12,
-        padding: '1px 5px',
-        background: 'var(--surface-3)',
-        color: 'var(--text-dim)',
-        fontFamily: 'JetBrains Mono, monospace',
-        letterSpacing: '0.05em',
-        flexShrink: 0,
-      }}
-    >
-      <span className="games-label-full">{name}</span>
-      <span className="games-label-short"><span aria-hidden="true">{label}</span><span className="sr-only">{name}</span></span>
-    </span>
-  )
-}
+const RESULTS = [{ value: 'all', label: 'All' }, { value: 'win', label: 'Wins' }, { value: 'loss', label: 'Losses' }, { value: 'draw', label: 'Draws' }] as const
+const COLORS = [{ value: 'all', label: 'Both colors' }, { value: 'white', label: 'White' }, { value: 'black', label: 'Black' }] as const
 
 const ROWS_PER_PAGE = 50
+const REPLAY_BLOCK = 12
+const ROW_STOPS = 'a.games-row, div.games-row :is(a, button)'
 
 function Placeholder({ words }: { words?: string }) {
   return (
@@ -92,37 +68,26 @@ function Placeholder({ words }: { words?: string }) {
   )
 }
 
-function FilterTab({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
+function RowWait({ game, board, children }: { game: GameRow; board: boolean; children: React.ReactNode }) {
+  const replay = useReplay(board ? game.id : null)
+  useEffect(() => {
+    if (board) void loadReplays([game.id])
+  }, [game.id, board])
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className="games-filter"
-    >
+    <div className="games-cell-progress">
+      {board && replay !== null && <ReplayBoard replay={replay ?? null} orientation={game.user_color ?? 'white'} waiting controls={false} />}
       {children}
-    </button>
+    </div>
   )
 }
 
-export default function GamesLibraryClient({ games }: Props) {
+const NONE: ReadonlySet<string> = new Set()
+
+export default function GamesLibraryClient({ games, newIds = NONE, now: today = null, notice = '', heading, held = 0, onShowHeld, justFilled = false }: Props) {
   const timeZone = useDisplayTimeZone()
-  const dates = useMemo(() => new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: '2-digit',
-    timeZone,
-  }), [timeZone])
   const [resultFilter, setResultFilter] = useState<ResultFilter>('all')
   const [colorFilter, setColorFilter] = useState<ColorFilter>('all')
+  const [search, setSearch] = useState('')
   const [familyFilter, setFamilyFilter] = useState<string>('all')
   const families = useMemo(() => {
     const counts = new Map<string, number>()
@@ -134,10 +99,10 @@ export default function GamesLibraryClient({ games }: Props) {
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([family, count]) => ({ family, count }))
   }, [games])
-  const [analyzingId, setAnalyzingId] = useState<string | null>(null)
+  const [queuing, setQueuing] = useState<ReadonlySet<string>>(new Set())
   const [jobs, setJobs] = useState<Map<string, RowJob>>(new Map())
   const timers = useRef<Map<string, ReturnType<typeof setInterval>>>(new Map())
-  const [rowProgress, setRowProgress] = useState<Map<string, { startedAt: number; progress: number | null }>>(new Map())
+  const [rowProgress, setRowProgress] = useState<Map<string, { startedAt: number; progress: number | null; endedAt?: number }>>(new Map())
   const [now, setNow] = useState(() => Date.now())
   const router = useRouter()
   const [failedIds, setFailedIds] = useState<Map<string, string>>(new Map())
@@ -163,21 +128,20 @@ export default function GamesLibraryClient({ games }: Props) {
       pendingFocus.current = null
       return
     }
-    el.focus()
+    el.focus({ preventScroll: true })
     if (el.classList.contains('games-grid')) pendingFocus.current = null
   })
 
-  const filtered = useMemo(() => {
-    return games.filter((g) => {
-      const matchResult =
-        resultFilter === 'all' || g.result === resultFilter
-      const matchColor =
-        colorFilter === 'all' || g.user_color === colorFilter
-      const matchFamily =
-        familyFilter === 'all' || openingFamily(g.opening_name ?? null) === familyFilter
-      return matchResult && matchColor && matchFamily
-    })
-  }, [games, resultFilter, colorFilter, familyFilter])
+  const filtered = useMemo(
+    () => filterGames(games, { result: resultFilter, color: colorFilter, family: familyFilter, search }),
+    [games, resultFilter, colorFilter, familyFilter, search],
+  )
+  const clearFilters = () => {
+    setResultFilter('all')
+    setColorFilter('all')
+    setFamilyFilter('all')
+    setSearch('')
+  }
 
   const [limit, setLimit] = useState(ROWS_PER_PAGE)
   const more = useRef<HTMLButtonElement>(null)
@@ -194,6 +158,77 @@ export default function GamesLibraryClient({ games }: Props) {
     return () => observer.disconnect()
   }, [hasMore, limit])
 
+  const [beside, setBeside] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia?.(BOARD_BESIDE)
+    if (!mq) return
+    const update = () => setBeside(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+  const [pointedId, setPointedId] = useState<string | null>(null)
+  const [keptId, setKeptId] = useState<string | null>(null)
+  const rest = useRef<ReturnType<typeof setTimeout>>()
+  const nextId = useRef<string | null>(null)
+  useEffect(() => () => clearTimeout(rest.current), [])
+  const byId = (id: string | null) => (id ? filtered.find((g) => g.id === id) : undefined)
+  const selected = byId(pointedId) ?? byId(keptId) ?? filtered[0] ?? null
+  const selectedId = selected?.id ?? null
+  const point = (id: string, wait: number) => {
+    clearTimeout(rest.current)
+    if (!beside) return
+    nextId.current = id
+    rest.current = setTimeout(() => setPointedId(id), wait)
+  }
+  const keep = (id: string) => {
+    clearTimeout(rest.current)
+    setKeptId(id)
+    setPointedId(null)
+  }
+  const crossing = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse' || !nextId.current || e.movementX <= Math.abs(e.movementY) * 0.35) return
+    point(nextId.current, 240)
+  }
+  useEffect(() => {
+    if (!beside || !selectedId) return
+    const at = filtered.findIndex((g) => g.id === selectedId)
+    const from = at - (at % REPLAY_BLOCK)
+    void loadReplays(filtered.slice(from, from + 2 * REPLAY_BLOCK).map((g) => g.id))
+  }, [beside, selectedId, filtered])
+
+  const onKeys = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+    if (e.key === 'ArrowRight' && beside) {
+      const play = document.querySelector<HTMLElement>('.lib-side .lib-replay-play')
+      if (!play) return
+      e.preventDefault()
+      return play.focus()
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    const stops = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(ROW_STOPS))
+    const at = stops.indexOf(document.activeElement as HTMLElement)
+    const to = at < 0 ? undefined : stops[at + (e.key === 'ArrowDown' ? 1 : -1)]
+    if (!to) return
+    e.preventDefault()
+    to.focus()
+  }
+
+  const days = useMemo(() => libraryGroups(filtered, timeZone, today), [filtered, timeZone, today])
+  const manySites = useMemo(() => new Set(games.map((g) => g.platform)).size > 1, [games])
+  const list = useRef<HTMLDivElement>(null)
+  useGlide(list, search)
+  const shortDay = useMemo(() => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone }), [timeZone])
+  const [opening, setOpening] = useState(true)
+  useEffect(() => {
+    const t = setTimeout(() => setOpening(false), 900)
+    return () => clearTimeout(t)
+  }, [])
+
+  useEffect(() => {
+    if (notice) setAnnouncement(notice)
+  }, [notice])
+
   useEffect(() => {
     const running = timers.current
     return () => running.forEach((t) => clearInterval(t))
@@ -207,26 +242,54 @@ export default function GamesLibraryClient({ games }: Props) {
     return () => clearInterval(t)
   }, [anyRunning])
 
+  useEffect(() => {
+    const title = document.title
+    const back = () => {
+      if (!document.hidden && document.title !== title) document.title = title
+    }
+    document.addEventListener('visibilitychange', back)
+    return () => document.removeEventListener('visibilitychange', back)
+  }, [])
+
   const stopWatching = (gameId: string) => {
     const t = timers.current.get(gameId)
     if (t) clearInterval(t)
     timers.current.delete(gameId)
   }
 
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(NONE)
+  const settle = (id: string) =>
+    setFresh((was) => {
+      if (!was.has(id)) return was
+      const next = new Set(was)
+      next.delete(id)
+      return next
+    })
+
   const setJob = useCallback(
     (gameId: string, job: RowJob) => {
+      if (job.phase === 'done') {
+        if (document.hidden) document.title = 'Review ready · Chessics'
+        setFresh((was) => new Set(was).add(gameId))
+        setRowProgress((was) => {
+          const p = was.get(gameId)
+          return p ? new Map(was).set(gameId, { ...p, endedAt: Date.now() }) : was
+        })
+      }
       if (job.phase === 'done' && focusedButton.current === gameId) pendingFocus.current = gameId
+      if (job.phase === 'done' || job.phase === 'failed') forgetJob(gameId)
       setJobs((prev) => new Map(prev).set(gameId, job))
       announce(gameId, job)
     },
     [announce]
   )
 
-  const watchJob = (gameId: string, jobId: string) => {
+  const watchJob = (gameId: string, jobId: string, startedAt = Date.now()) => {
     stopWatching(gameId)
     let current: RowJob = { phase: 'starting', jobId }
     setJob(gameId, current)
-    setRowProgress((prev) => new Map(prev).set(gameId, { startedAt: Date.now(), progress: null }))
+    setRowProgress((prev) => new Map(prev).set(gameId, { startedAt, progress: null }))
+    rememberJob(gameId, jobId, startedAt)
     const tick = createStatusPoller<{ status?: unknown; progress?: unknown }>({
       fetchStatus: () => fetch(`/api/sync/status?jobId=${encodeURIComponent(jobId)}`),
       onStatus: (body) => {
@@ -260,8 +323,34 @@ export default function GamesLibraryClient({ games }: Props) {
     timers.current.set(gameId, setInterval(() => void tick(), POLL_INTERVAL_MS))
   }
 
-  const handleAnalyze = async (gameId: string) => {
-    setAnalyzingId(gameId)
+  const [batch, setBatch] = useState<readonly string[]>([])
+
+  useEffect(() => {
+    const under: string[] = []
+    for (const { gameId, jobId, startedAt } of rememberedJobs()) {
+      const game = games.find((g) => g.id === gameId)
+      if (game && !game.is_analyzed) {
+        watchJob(gameId, jobId, startedAt)
+        under.push(gameId)
+      }
+      else if (game) forgetJob(gameId)
+    }
+    if (under.length > 0) setBatch(under)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const sending = useRef(new Set<string>())
+  const follow = (ids: readonly string[]) => {
+    const going = batch.some((id) => sending.current.has(id) || timers.current.has(id))
+    setBatch(going ? [...batch.filter((id) => !ids.includes(id)), ...ids] : ids)
+  }
+  const [limited, setLimited] = useState<string | null>(null)
+  const limitEnds = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => () => clearTimeout(limitEnds.current), [])
+  const handleAnalyze = async (gameId: string, alone = true): Promise<boolean> => {
+    if (sending.current.has(gameId)) return false
+    sending.current.add(gameId)
+    setQueuing((prev) => new Set(prev).add(gameId))
     try {
       const res = await fetch('/api/analyze/game', {
         method: 'POST',
@@ -279,69 +368,156 @@ export default function GamesLibraryClient({ games }: Props) {
           refused = dailyCapMessage(Number(res.headers.get('Retry-After')))
         }
       }
+      const atLimit = res.status === 429
+      setLimited(atLimit ? refused : null)
+      clearTimeout(limitEnds.current)
+      if (atLimit) {
+        const wait = Number(res.headers.get('Retry-After')) || 60
+        limitEnds.current = setTimeout(() => setLimited(null), Math.min(wait, 86_400) * 1000)
+        setBatch((was) => was.filter((id) => id !== gameId))
+      }
       setFailedIds((prev) => {
         const next = new Map(prev)
-        if (refused === null) next.delete(gameId)
+        if (refused === null || (atLimit && !alone)) next.delete(gameId)
         else next.set(gameId, refused)
         return next
       })
       if (refused !== null) announce(gameId, { phase: 'failed', label: refused })
+      return refused === null
     } catch {
       setFailedIds((prev) => new Map(prev).set(gameId, RETRY_LABEL))
       announce(gameId, { phase: 'failed', label: RETRY_LABEL })
+      return false
     } finally {
-      setAnalyzingId(null)
+      sending.current.delete(gameId)
+      setQueuing((prev) => {
+        const next = new Set(prev)
+        next.delete(gameId)
+        return next
+      })
     }
   }
 
-  return (
-    <div>
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
-      <div className="games-filters">
-        <div role="group" aria-label="Filter by result" style={{ display: 'flex', gap: 3 }}>
-          {(['all', 'win', 'loss', 'draw'] as const).map((r) => (
-            <FilterTab
-              key={r}
-              active={resultFilter === r}
-              onClick={() => setResultFilter(r)}
-            >
-              {r === 'all' ? 'All' : r === 'win' ? 'Wins' : r === 'loss' ? 'Losses' : 'Draws'}
-            </FilterTab>
-          ))}
-        </div>
+  const filled = justFilled && jobs.size === 0 && queuing.size === 0 && failedIds.size === 0
+  const waitingNew = games.filter(
+    (g) => (filled || newIds.has(g.id)) && !g.is_analyzed && !batch.includes(g.id) && !jobs.has(g.id) && !failedIds.has(g.id) && !queuing.has(g.id),
+  )
+  const analyzeAll = async (ids: readonly string[]) => {
+    if (ids.length === 0 || ids.some((id) => sending.current.has(id))) return
+    follow(ids)
+    setQueuing((was) => new Set([...Array.from(was), ...ids]))
+    keep(ids[0])
+    for (let i = 0; i < ids.length; i++) {
+      if (await handleAnalyze(ids[i], false)) continue
+      const left = ids.slice(i + 1)
+      setQueuing((was) => new Set(Array.from(was).filter((id) => !left.includes(id))))
+      setBatch((was) => was.filter((id) => !left.includes(id)))
+      return
+    }
+  }
 
-        <div
-          style={{
-            width: 1,
-            height: 20,
-            background: 'var(--border)',
-            margin: '0 4px',
+  const elapsedOf = (id: string) => {
+    const p = rowProgress.get(id)
+    return p ? (p.endedAt ?? now) - p.startedAt : 0
+  }
+
+  const followed = batch.flatMap((id) => {
+    const g = games.find((x) => x.id === id)
+    if (!g) return []
+    const phase = jobs.get(id)?.phase
+    const state = g.is_analyzed || phase === 'done' ? 'ready' : !queuing.has(id) && (failedIds.has(id) || phase === 'failed') ? 'failed' : 'running'
+    return [{ id, opponent: g.opponent_username, state } as const]
+  })
+  const stepOf = (id: string) => {
+    const phase = jobs.get(id)?.phase
+    return phase === 'analyzing' ? analysisStep(rowJobStep(phase, rowProgress.get(id)?.progress ?? null).percent) + 1 : 1
+  }
+  const news = libraryNews({
+    followed,
+    step: followed.length === 1 ? stepOf(followed[0].id) : 1,
+    filled,
+    held,
+    waiting: waitingNew.map((g) => ({ id: g.id, opponent: g.opponent_username })),
+    refused: limited,
+    max: ANALYZE_NEW_MAX,
+  })
+  const newsKind = news?.kind
+  const newsSince = useRef(0)
+  useEffect(() => {
+    newsSince.current = Date.now()
+  }, [newsKind])
+  const pressNews = () => {
+    if (!news || Date.now() - newsSince.current < 500) return
+    if (news.kind === 'held' || (news.kind !== 'ready' && news.ids.some((id) => !byId(id)))) clearFilters()
+    if (news.kind === 'held') onShowHeld?.()
+    if (news.kind === 'offer' || news.kind === 'failed') void analyzeAll(news.ids)
+    if (news.kind === 'ready') router.push(`/games/${news.ids[0]}/review`)
+  }
+  const newsLine = news && (
+    <div className="lib-new" data-kind={news.kind}>
+      <p>{news.kind === 'busy' && <RankLoader />}<span>{news.text}</span></p>
+      {news.label && <button type="button" className="editorial-secondary" aria-disabled={news.kind === 'busy' || undefined} onClick={pressNews}>{news.label}</button>}
+      {news.kind === 'ready' && (
+        <button
+          type="button"
+          className="lib-new-close"
+          aria-label="Dismiss"
+          onClick={() => {
+            setBatch([])
+            document.querySelector<HTMLElement>('.lib-check')?.focus({ preventScroll: true })
           }}
-        />
+        >
+          <X size={15} aria-hidden />
+        </button>
+      )}
+    </div>
+  )
+  const selectedJob = selected ? jobs.get(selected.id) : undefined
+  const selectedProblem = (selected && failedIds.get(selected.id)) ?? (selectedJob?.phase === 'failed' ? selectedJob.label : undefined)
+  const firstWait = beside ? undefined : filtered.find((g) => ['starting', 'analyzing'].includes(jobs.get(g.id)?.phase ?? ''))?.id
 
-        <div role="group" aria-label="Filter by color" style={{ display: 'flex', gap: 3 }}>
-          {(['all', 'white', 'black'] as const).map((c) => (
-            <FilterTab
-              key={c}
-              active={colorFilter === c}
-              onClick={() => setColorFilter(c)}
-            >
-              {c === 'all' ? (
-                'Both colors'
-              ) : (
-                <>
-                  {c === 'white' ? 'White' : 'Black'}
-                </>
-              )}
-            </FilterTab>
-          ))}
-        </div>
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filtersOn = [resultFilter, colorFilter, familyFilter].filter((f) => f !== 'all').length
 
-        {families.length > 0 && (
-          <>
-            <div style={{ width: 1, height: 20, background: 'var(--border)', margin: '0 4px' }} />
+  let index = 0
+  return (
+    <>
+    {heading ? heading(newsLine) : newsLine}
+    <div className="lib-layout" onPointerLeave={() => {
+      clearTimeout(rest.current)
+      if (keptId) setPointedId(null)
+    }}>
+      <p role="status" className="sr-only">{announcement}</p>
+      <div className="lib-main">
+        <div className="lib-filters">
+          <label className="lib-search">
+            <Search size={14} aria-hidden />
+            <span className="sr-only">Search by opponent or opening</span>
+            <input
+              type="text"
+              value={search}
+              placeholder="Opponent or opening"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setSearch('')
+              }}
+            />
+            {search && (
+              <button type="button" aria-label="Clear the search" onClick={() => setSearch('')}>
+                <X size={14} aria-hidden />
+              </button>
+            )}
+          </label>
+          <button type="button" className="lib-filter-toggle" aria-expanded={filtersOpen} aria-controls="lib-filter-set" onClick={() => setFiltersOpen(!filtersOpen)}>
+            <SlidersHorizontal size={14} aria-hidden />
+            Filter{filtersOn > 0 && <span> {filtersOn}<span className="sr-only"> on</span></span>}
+          </button>
+          <div id="lib-filter-set" className="lib-filter-set" data-open={filtersOpen ? '' : undefined}>
+          <SlidingTabs label="Filter by result" value={resultFilter} options={RESULTS} onChange={setResultFilter} />
+          <OptionPicker label="Filter by color" value={colorFilter} emphasised={colorFilter !== 'all'} onChange={setColorFilter} options={COLORS} />
+          {families.length > 0 && (
             <OptionPicker
               label="Filter by opening"
               value={familyFilter}
@@ -352,284 +528,202 @@ export default function GamesLibraryClient({ games }: Props) {
                 ...families.map((f) => ({ value: f.family, label: f.family, detail: String(f.count) })),
               ]}
             />
-          </>
-        )}
-
-        <span
-          style={{
-            marginLeft: 'auto',
-            fontSize: 12,
-            color: 'var(--text-dim)',
-            fontFamily: 'JetBrains Mono, monospace',
-          }}
-        >
-          {countNoun(filtered.length, 'game')}
-        </span>
-      </div>
-
-      {filtered.length === 0 ? (
-        <div
-          style={{
-            padding: '48px 24px',
-            textAlign: 'center',
-            background: 'var(--surface)',
-            border: '1px solid var(--border)',
-          }}
-        >
-          <p style={{ color: 'var(--text-muted)', fontSize: 14 }}>
-            No games match this filter.
-          </p>
+          )}
+          </div>
         </div>
-      ) : (
-        <div
-          style={{
-            borderBlock: '1px solid var(--border)',
-          }}
-        >
-          <div
-            aria-hidden="true"
-            className="games-grid games-head"
-            style={{
-              padding: '8px 16px',
-              borderBottom: '1px solid var(--border)',
-            }}
-          >
-            {['Date', '', '', 'Opponent', 'Opening', 'Time', 'Acc.', ''].map(
-              (h, i) => (
-                <span
-                  key={i}
-                  style={{
-                    fontSize: 12,
-                    letterSpacing: '0.02em',
-                    color: 'var(--text-dim)',
-                    fontWeight: 600,
-                    padding: '0 4px',
-                  }}
-                >
-                  {h}
-                </span>
+
+        {filtered.length === 0 ? (
+          <div className="lib-nothing">
+            <p>No games match.</p>
+            <button type="button" className="editorial-secondary" onClick={clearFilters}>Show all games</button>
+          </div>
+        ) : (
+          <div ref={list} className="lib-list" data-opening={opening ? '' : undefined} onPointerMove={crossing} onKeyDown={onKeys}>
+            <div className="games-grid games-head">
+              <span className="lib-count">{filtered.length < games.length && `${filtered.length} of ${countNoun(games.length, 'game')}`}<span className="lib-keys"> {filtered.length < games.length && '· '}↑ ↓ to move{beside && ', → for the board'}</span></span>
+              <span aria-hidden="true">Time</span>
+              <span aria-hidden="true">Accuracy</span>
+            </div>
+            {days.map((day) => {
+              if (index >= limit) return null
+              return (
+                <section key={day.key} aria-label={day.label}>
+                  <h2 className="lib-day" data-glide={`day ${day.key}`}>
+                    {day.label}
+                    {day.tally && <span>{day.tally}</span>}
+                  </h2>
+                  {day.games.slice(0, limit - index).map((game) => {
+                    const position = index++
+                    const job = jobs.get(game.id)
+                    const clock = formatTimeControl(game.time_control)
+                    const problem = failedIds.get(game.id) ?? (job?.phase === 'failed' ? job.label : undefined)
+                    const isBeingAnalyzed = queuing.has(game.id)
+                    const running = isBeingAnalyzed || job?.phase === 'starting' || job?.phase === 'analyzing'
+                    const rowProps = {
+                      'data-glide': game.id,
+                      'data-selected': beside && game.id === selectedId ? '' : undefined,
+                      'data-kept': beside && game.id === keptId ? '' : undefined,
+                      'data-fresh': game.is_analyzed && fresh.has(game.id) ? '' : undefined,
+                      onAnimationEnd: (e: React.AnimationEvent) => {
+                        if (e.animationName === 'lib-sweep') settle(game.id)
+                      },
+                      style: { '--i': Math.min(position, 12) } as React.CSSProperties,
+                      onPointerEnter: (e: React.PointerEvent) => {
+                        if (e.pointerType === 'mouse') point(game.id, 90)
+                      },
+                      onPointerLeave: () => clearTimeout(rest.current),
+                      onFocus: () => point(game.id, 0),
+                    }
+
+                    const cells = (
+                      <>
+                        <div className="games-cell-result"><ResultBadge result={game.result} /></div>
+
+                        <div className="games-cell-who">
+                          <p className="games-cell-opponent">
+                            {game.opponent_username || <Placeholder words="Opponent unknown" />}
+                            {game.opponent_rating_at_time != null && <span className="lib-rating"> {game.opponent_rating_at_time}</span>}
+                            {newIds.has(game.id) && !game.is_analyzed && job?.phase !== 'done' && <span className="lib-new-tag">New</span>}
+                          </p>
+                          <p className="games-cell-opening">
+                            {[
+                              day.dated && game.played_at ? shortDay.format(Date.parse(game.played_at)) : null,
+                              game.user_color === 'white' ? 'White' : game.user_color === 'black' ? 'Black' : null,
+                              game.opening_name,
+                              manySites || game.platform === 'upload' ? PLATFORM_NAME[game.platform] : null,
+                            ].filter(Boolean).join(' · ')}
+                            {clock && <span className="lib-sub-time"> · {clock}</span>}
+                          </p>
+                        </div>
+
+                        <span className="games-cell-time">{clock}</span>
+
+                        <span className="games-cell-accuracy" data-none={game.overall_accuracy == null ? '' : undefined}>
+                          {game.overall_accuracy != null ? (
+                            <>
+                              {`${game.overall_accuracy.toFixed(0)}%`}
+                              <span className="sr-only"> accuracy</span>
+                            </>
+                          ) : game.is_analyzed && game.evaluated === false ? 'Not analyzed' : null}
+                        </span>
+
+                        <div className="games-cell-action">
+                          {game.is_analyzed ? (
+                            <span className="games-review-link">Review<span aria-hidden="true"> →</span></span>
+                          ) : job?.phase === 'done' ? (
+                            <Link
+                              href={`/games/${game.id}/review`}
+                              prefetch={false}
+                              data-focus-game={game.id}
+                              className="lib-row-button"
+                              data-ready=""
+                            >
+                              Review
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              className="lib-row-button"
+                              onClick={() => {
+                                if (running) return
+                                keep(game.id)
+                                follow([game.id])
+                                void handleAnalyze(game.id)
+                              }}
+                              onFocus={() => {
+                                focusedButton.current = game.id
+                              }}
+                              onBlur={() => {
+                                if (focusedButton.current === game.id) focusedButton.current = null
+                              }}
+                              aria-disabled={running || undefined}
+                              aria-describedby={problem ? `problem-${game.id}` : undefined}
+                            >
+                              {isBeingAnalyzed
+                                ? 'Queuing…'
+                                : job && (job.phase === 'starting' || job.phase === 'analyzing')
+                                  ? rowJobLabel(job)
+                                  : problem && problem !== limited ? 'Try again' : 'Analyze'}
+                              {!running && (
+                                <span className="sr-only"> the game against {game.opponent_username || 'an unknown opponent'}</span>
+                              )}
+                              {beside && game.id !== selectedId && !isBeingAnalyzed && running && <span aria-hidden="true" className="lib-row-elapsed">{elapsedLabel(elapsedOf(game.id))}</span>}
+                            </button>
+                          )}
+                        </div>
+
+                        {problem && !running && <p id={`problem-${game.id}`} className="lib-row-problem">{problemLine(problem)}</p>}
+
+                        {job && (job.phase === 'starting' || job.phase === 'analyzing') && (
+                          beside ? <span className="lib-row-light" aria-hidden="true" /> : (
+                            <RowWait game={game} board={game.id === firstWait}>
+                              <AnalysisSteps job={job} leave={game.id === firstWait} progress={rowProgress.get(game.id)?.progress ?? null} elapsedMs={elapsedOf(game.id)} />
+                            </RowWait>
+                          )
+                        )}
+                      </>
+                    )
+
+                    return game.is_analyzed ? (
+                      <Link
+                        key={game.id}
+                        href={`/games/${game.id}/review`}
+                        prefetch={false}
+                        data-focus-game={game.id}
+                        className="games-grid games-row"
+                        {...rowProps}
+                      >
+                        {cells}
+                      </Link>
+                    ) : (
+                      <div key={game.id} className="games-grid games-row" {...rowProps} onClick={beside ? () => keep(game.id) : undefined}>
+                        {cells}
+                      </div>
+                    )
+                  })}
+                </section>
               )
+            })}
+            {hasMore && (
+              <button ref={more} type="button" className="lib-more" onClick={() => setLimit(limit + ROWS_PER_PAGE)}>
+                Show more games
+              </button>
             )}
           </div>
+        )}
+      </div>
 
-          {filtered.slice(0, limit).map((game, idx) => {
-            const playedAt = game.played_at ? Date.parse(game.played_at) : NaN
-            const job = jobs.get(game.id)
-            const jobFailed = job?.phase === 'failed' ? job.label : undefined
-            const isBeingAnalyzed = analyzingId === game.id
-            const running = isBeingAnalyzed || job?.phase === 'starting' || job?.phase === 'analyzing'
-            const rowStyle: React.CSSProperties = {
-              padding: '10px 16px',
-              borderBottom:
-                idx < filtered.length - 1
-                  ? '1px solid var(--border)'
-                  : 'none',
-            }
-
-            const cells = (
-              <>
-                <span
-                  className="games-cell-date"
-                  style={{
-                    fontSize: 12,
-                    color: 'var(--text-muted)',
-                    padding: '0 4px',
-                    fontFamily: 'JetBrains Mono, monospace',
-                  }}
-                >
-                  {Number.isFinite(playedAt) ? dates.format(playedAt) : <Placeholder />}
-                </span>
-
-                <div className="games-cell-result" style={{ padding: '0 2px' }}>
-                  <ResultBadge result={game.result} />
-                </div>
-
-                <div className="games-cell-platform" style={{ padding: '0 2px' }}>
-                  <PlatformLabel platform={game.platform} />
-                </div>
-
-                <span
-                  className="games-cell-opponent"
-                  style={{
-                    fontSize: 13,
-                    color: 'var(--text)',
-                    padding: '0 4px',
-                    overflowWrap: 'anywhere',
-                    minWidth: 0,
-                  }}
-                >
-                  {game.opponent_username || <Placeholder words="Opponent unknown" />}
-                </span>
-
-                <span
-                  className="games-cell-opening"
-                  data-empty={game.opening_name ? undefined : ''}
-                  style={{
-                    fontSize: 12,
-                    color: 'var(--text-dim)',
-                    padding: '0 4px',
-                    overflowWrap: 'anywhere',
-                    minWidth: 0,
-                  }}
-                >
-                  {game.opening_name ?? <Placeholder />}
-                </span>
-
-                <span
-                  className="games-cell-time"
-                  style={{
-                    fontSize: 11,
-                    color: 'var(--text-dim)',
-                    padding: '0 4px',
-                    fontFamily: 'JetBrains Mono, monospace',
-                  }}
-                >
-                  {formatTimeControl(game.time_control) ?? <Placeholder />}
-                </span>
-
-                <span
-                  className="games-cell-accuracy"
-                  style={{
-                    fontSize: 12,
-                    color:
-                      game.overall_accuracy == null
-                        ? 'var(--text-dim)'
-                        : game.overall_accuracy >= 85
-                          ? 'var(--good)'
-                          : game.overall_accuracy >= 65
-                            ? 'var(--gold)'
-                            : 'var(--mistake)',
-                    padding: '0 4px',
-                    fontFamily: 'JetBrains Mono, monospace',
-                    fontWeight: 500,
-                  }}
-                >
-                  {game.overall_accuracy != null ? (
-                    <>
-                      {`${game.overall_accuracy.toFixed(0)}%`}
-                      <span className="sr-only"> accuracy</span>
-                    </>
-                  ) : game.is_analyzed && game.evaluated === false ? 'Not analyzed' : (
-                    <Placeholder />
-                  )}
-                </span>
-
-                <div className="games-cell-action" style={{ padding: '0 4px' }}>
-                  {game.is_analyzed ? (
-                    <span className="games-review-link">
-                      <span className="games-label-full">View review</span>
-                      <span className="games-label-short">Review</span>
-                      <span aria-hidden="true"> →</span>
-                    </span>
-                  ) : job?.phase === 'done' ? (
-                    <Link
-                      href={`/games/${game.id}/review`}
-                      prefetch={false}
-                      data-focus-game={game.id}
-                      style={{
-                        display: 'inline-block',
-                        padding: '4px 10px',
-                        fontSize: 11,
-                        fontWeight: 500,
-                        color: 'var(--gold)',
-                        border: '1px solid rgb(var(--accent-rgb) / 0.25)',
-                        textDecoration: 'none',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      Review
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!running) void handleAnalyze(game.id)
-                      }}
-                      onFocus={() => {
-                        focusedButton.current = game.id
-                      }}
-                      onBlur={() => {
-                        if (focusedButton.current === game.id) focusedButton.current = null
-                      }}
-                      aria-disabled={running || undefined}
-                      style={{
-                        padding: '4px 10px',
-                        fontSize: 11,
-                        fontWeight: 500,
-                        color: 'var(--text-muted)',
-                        background: 'transparent',
-                        border: running ? '1px solid transparent' : '1px solid var(--border)',
-                        cursor: running ? 'default' : 'pointer',
-                        whiteSpace: failedIds.has(game.id) || jobFailed ? 'normal' : 'nowrap',
-                        transition: 'border-color 0.15s, color 0.15s',
-                      }}
-                      onMouseEnter={(e) => {
-                        if (!running) {
-                          e.currentTarget.style.borderColor = 'var(--gold-dim)'
-                          e.currentTarget.style.color = 'var(--text)'
-                        }
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = running ? 'transparent' : 'var(--border)'
-                        e.currentTarget.style.color = 'var(--text-muted)'
-                      }}
-                    >
-                      {isBeingAnalyzed
-                        ? 'Queuing…'
-                        : job && (job.phase === 'starting' || job.phase === 'analyzing')
-                          ? rowJobLabel(job)
-                          : failedIds.get(game.id) ?? jobFailed ?? 'Analyze'}
-                    </button>
-                  )}
-                </div>
-
-                {job && (job.phase === 'starting' || job.phase === 'analyzing') && (() => {
-                  const step = rowJobStep(job.phase, rowProgress.get(game.id)?.progress ?? null)
-                  const started = rowProgress.get(game.id)?.startedAt ?? now
-                  return (
-                    <div className="games-cell-progress" aria-hidden="true">
-                      <div className="games-progress-bar">
-                        <span style={{ transform: `scaleX(${step.percent / 100})` }} />
-                      </div>
-                      <p className="games-progress-text">
-                        {step.label}… <span className="games-progress-time">{elapsedLabel(now - started)}</span>
-                        <span className="games-progress-leave"> It keeps going if you leave this page.</span>
-                      </p>
-                    </div>
-                  )
-                })()}
-              </>
-            )
-
-            return game.is_analyzed ? (
-              <Link
-                key={game.id}
-                href={`/games/${game.id}/review`}
-                prefetch={false}
-                data-focus-game={game.id}
-                className="games-grid games-row"
-                style={{ ...rowStyle, color: 'inherit', textDecoration: 'none' }}
-              >
-                {cells}
-              </Link>
-            ) : (
-              <div key={game.id} className="games-grid games-row" style={rowStyle}>
-                {cells}
-              </div>
-            )
-          })}
-          {hasMore && (
-            <button
-              ref={more}
-              type="button"
-              className="w-full py-3 text-sm text-gold"
-              onClick={() => setLimit(limit + ROWS_PER_PAGE)}
-            >
-              Show more games
-            </button>
-          )}
-        </div>
-      )}
+      <aside
+        className="lib-side"
+        aria-label="Selected game"
+        onPointerEnter={() => clearTimeout(rest.current)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape' && (e.key !== 'ArrowLeft' || e.target instanceof HTMLInputElement)) return
+          const row = Array.from(list.current?.querySelectorAll<HTMLElement>('[data-glide]') ?? []).find((el) => el.dataset.glide === selectedId)
+          const stop = row?.matches('a') ? row : row?.querySelector<HTMLElement>('a, button')
+          if (stop) e.preventDefault()
+          stop?.focus()
+        }}
+      >
+        {!beside && <div className="lib-side-hold board-placeholder" />}
+        {beside && selected && (
+          <SelectedGame
+            game={selected}
+            job={jobs.get(selected.id)}
+            problem={selectedProblem && selectedProblem !== limited ? problemLine(selectedProblem) : undefined}
+            queuing={queuing.has(selected.id)}
+            progress={rowProgress.get(selected.id)?.progress ?? null}
+            elapsedMs={elapsedOf(selected.id)}
+            fresh={fresh.has(selected.id)}
+            onAnalyze={() => {
+              keep(selected.id)
+              follow([selected.id])
+              void handleAnalyze(selected.id)
+            }}
+          />
+        )}
+      </aside>
     </div>
+    </>
   )
 }

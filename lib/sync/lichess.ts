@@ -1,4 +1,4 @@
-import type { FetchWindow, SyncedGame, TimeControlFilter, WindowFilter, WindowResult } from './chess-com'
+import type { FetchWindow, OnBatch, SyncedGame, TimeControlFilter, WindowFilter, WindowResult } from './chess-com'
 export type { SyncedGame }
 
 interface LichessPlayer {
@@ -167,7 +167,7 @@ function keptGame(line: string, username: string, timeControlFilter: WindowFilte
 export async function fetchLichessWindow(
   username: string,
   w: FetchWindow,
-  { now = Date.now }: { now?: () => number } = {}
+  { now = Date.now, onBatch }: { now?: () => number; onBatch?: OnBatch<LichessSyncedGame> } = {}
 ): Promise<WindowResult<LichessSyncedGame>> {
   const params = new URLSearchParams({ max: String(w.max), pgnInJson: 'true', clocks: 'true', opening: 'true' })
   if (w.after !== null) params.set('since', String(w.after + 1))
@@ -189,11 +189,11 @@ export async function fetchLichessWindow(
         signal: controller.signal,
       })
     } catch {
-      return { games, complete: false }
+      return { games, complete: false, unanswered: true }
     }
     if (res.status === 404) throw Object.assign(new Error('Username not found'), { status: 404 })
     if (res.status === 429) throw Object.assign(new Error('Rate limited, try again shortly'), { status: 429 })
-    if (!res.ok || !res.body) return { games, complete: false }
+    if (!res.ok || !res.body) return { games, complete: false, unanswered: true }
 
     const reader = res.body.getReader()
     const decoder = new TextDecoder()
@@ -206,11 +206,20 @@ export async function fetchLichessWindow(
       const at = Date.parse(kept.played_at)
       if ((w.after === null || at > w.after) && (w.before === null || at < w.before)) games.push(kept)
     }
+    let handed = 0
+    const hand = async (last: boolean) => {
+      const waiting = games.length - handed
+      if (!onBatch || waiting === 0 || (!last && waiting < (handed === 0 ? 10 : 40))) return
+      const run = games.slice(handed)
+      handed = games.length
+      await onBatch(run)
+    }
     for (;;) {
       let chunk: ReadableStreamReadResult<Uint8Array>
       try {
         chunk = await reader.read()
       } catch {
+        await hand(true)
         return { games, complete: false }
       }
       if (chunk.done) break
@@ -218,8 +227,10 @@ export async function fetchLichessWindow(
       const parts = buffer.split('\n')
       buffer = parts.pop() ?? ''
       parts.forEach(take)
+      await hand(false)
     }
     take(buffer)
+    await hand(true)
     return { games, complete: lines < w.max }
   } finally {
     clearTimeout(timer)

@@ -202,7 +202,10 @@ export interface FetchWindow {
 export interface WindowResult<G> {
   games: G[]
   complete: boolean
+  unanswered?: boolean
 }
+
+export type OnBatch<G> = (games: G[]) => Promise<void>
 
 const DAY_MS = 86_400_000
 
@@ -214,19 +217,39 @@ export function archiveMonth(url: string): [number, number] | null {
   return [Date.UTC(y, mo, 1), Date.UTC(y, mo + 1, 1)]
 }
 
+export const RECENT_WINDOW_MS = 40 * DAY_MS
+
+export function monthUrls(username: string, from: number, to: number): string[] {
+  const urls: string[] = []
+  const d = new Date(from)
+  for (let t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); t <= to; ) {
+    const m = new Date(t)
+    const month = String(m.getUTCMonth() + 1).padStart(2, '0')
+    urls.push(`${CHESS_COM_BASE}/${encodeURIComponent(username)}/games/${m.getUTCFullYear()}/${month}`)
+    t = Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1)
+  }
+  return urls
+}
+
 export async function fetchChessComWindow(
   username: string,
   w: FetchWindow,
-  { now = Date.now }: { now?: () => number } = {}
+  { now = Date.now, onBatch }: { now?: () => number; onBatch?: OnBatch<SyncedGame> } = {}
 ): Promise<WindowResult<SyncedGame>> {
-  const archivesRes = await fetchWithRetry(`${CHESS_COM_BASE}/${encodeURIComponent(username)}/games/archives`)
-  if (archivesRes.status === 404) {
-    throw Object.assign(new Error('Username not found'), { status: 404 })
+  let archives: string[]
+  const named = w.order === 'asc' && w.after !== null && now() - w.after < RECENT_WINDOW_MS
+  if (named) {
+    archives = monthUrls(username, (w.after as number) - DAY_MS, now())
+  } else {
+    const archivesRes = await fetchWithRetry(`${CHESS_COM_BASE}/${encodeURIComponent(username)}/games/archives`)
+    if (archivesRes.status === 404) {
+      throw Object.assign(new Error('Username not found'), { status: 404 })
+    }
+    if (archivesRes.status === 429) {
+      throw Object.assign(new Error('Rate limited, try again shortly'), { status: 429 })
+    }
+    archives = ((await archivesRes.json()) as { archives?: string[] }).archives ?? []
   }
-  if (archivesRes.status === 429) {
-    throw Object.assign(new Error('Rate limited, try again shortly'), { status: 429 })
-  }
-  const archives = ((await archivesRes.json()) as { archives?: string[] }).archives ?? []
 
   const months = archives
     .map((url) => ({ url, span: archiveMonth(url) }))
@@ -235,26 +258,29 @@ export async function fetchChessComWindow(
     .sort((a, b) => (w.order === 'asc' ? a.span[0] - b.span[0] : b.span[0] - a.span[0]))
 
   const games: SyncedGame[] = []
+  let files = 0
   for (const { url } of months) {
     if (now() > w.deadline) return { games, complete: false }
     let res: Response
     try {
       res = await fetchWithRetry(url)
     } catch {
-      return { games, complete: false }
+      return { games, complete: false, unanswered: true }
     }
     if (res.status === 404) continue
-    if (!res.ok) return { games, complete: false }
+    if (!res.ok) return { games, complete: false, unanswered: true }
+    files++
     const monthGames = ((await res.json()) as { games?: ChessComGame[] }).games ?? []
     const inWindow = monthGames
       .filter((g) => (w.after === null || g.end_time * 1000 > w.after) && (w.before === null || g.end_time * 1000 < w.before))
       .filter((g) => keepsTimeClass(w.filter, g.time_class))
       .filter((g) => analysableChessComGame(g))
       .sort((a, b) => (w.order === 'asc' ? a.end_time - b.end_time : b.end_time - a.end_time))
-    for (const g of inWindow) {
-      if (games.length >= w.max) return { games, complete: false }
-      games.push(mapChessComGame(g, username))
-    }
+    const fits = inWindow.slice(0, w.max - games.length).map((g) => mapChessComGame(g, username))
+    games.push(...fits)
+    if (fits.length > 0) await onBatch?.(fits)
+    if (fits.length < inWindow.length) return { games, complete: false }
   }
+  if (named && months.length > 0 && files === 0) throw Object.assign(new Error('Username not found'), { status: 404 })
   return { games, complete: true }
 }

@@ -1,8 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { fetchChessComWindow, type FetchWindow, type TimeControlFilter, type WindowResult } from '@/lib/sync/chess-com'
+import { fetchChessComWindow, type FetchWindow, type OnBatch, type TimeControlFilter, type WindowResult } from '@/lib/sync/chess-com'
 import { fetchLichessWindow } from '@/lib/sync/lichess'
 import { OWNER_SAMPLE, ownerName } from '@/lib/sync/owner'
 import { onAccount } from '@/lib/accounts/rules'
+import { GAME_LIST_COLUMNS, type LibraryGame } from '@/lib/games/read-accuracy'
 import { importPlatform, type Bounds, type ImportGame, type ImportResult } from './run'
 
 export type Platform = 'chess_com' | 'lichess'
@@ -21,18 +22,21 @@ const FLOOR_TTL_S = 100 * 86_400
 export const IMPORT_EVERY_S = 3600
 export const recentKey = (userId: string) => `import:recent:${userId}`
 
+export const NEW_GAMES_EVERY_S = 30
+export const newGamesKey = (userId: string) => `import:new:${userId}`
+
 export const INSERT_CHUNK = 100
 
 export class ImportWriteError extends Error {}
 
 export function fetchWindowFor(platform: Platform, username: string) {
-  return (w: FetchWindow): Promise<WindowResult<ImportGame>> =>
-    platform === 'chess_com' ? fetchChessComWindow(username, w) : fetchLichessWindow(username, w)
+  return (w: FetchWindow, onBatch?: OnBatch<ImportGame>): Promise<WindowResult<ImportGame>> =>
+    platform === 'chess_com' ? fetchChessComWindow(username, w, { onBatch }) : fetchLichessWindow(username, w, { onBatch })
 }
 
 export async function accountOwners(supabase: SupabaseClient, userId: string): Promise<Partial<Record<Platform, string>>> {
   const owners: Partial<Record<Platform, string>> = {}
-  for (const platform of PLATFORMS) {
+  await Promise.all(PLATFORMS.map(async (platform) => {
     const { data, error } = await supabase
       .from('games')
       .select('pgn, platform, user_color')
@@ -43,7 +47,7 @@ export async function accountOwners(supabase: SupabaseClient, userId: string): P
     if (error) throw new ImportWriteError(`read owner: ${error.message}`)
     const name = ownerName(Array.isArray(data) ? data : [], platform)
     if (name) owners[platform] = name
-  }
+  }))
   return owners
 }
 
@@ -65,8 +69,7 @@ export async function platformBounds(
     const at = Date.parse((data as Array<{ played_at: string }> | null)?.[0]?.played_at ?? '')
     return Number.isFinite(at) ? at : null
   }
-  const newest = await edge(false)
-  const oldest = await edge(true)
+  const [newest, oldest] = await Promise.all([edge(false), edge(true)])
   return newest === null || oldest === null ? null : { newest, oldest }
 }
 
@@ -90,11 +93,14 @@ export function gameRow(userId: string, g: ImportGame, accountId?: string) {
   }
 }
 
+export type OnStored = (rows: LibraryGame[]) => void
+
 export async function insertNewGames(
   supabase: SupabaseClient,
   userId: string,
   games: ImportGame[],
-  accountId?: string
+  accountId?: string,
+  onStored?: OnStored
 ): Promise<number> {
   let inserted = 0
   for (let i = 0; i < games.length; i += INSERT_CHUNK) {
@@ -104,9 +110,11 @@ export async function insertNewGames(
         onConflict: 'platform,platform_game_id,user_id',
         ignoreDuplicates: true,
       })
-      .select('id')
+      .select(onStored ? GAME_LIST_COLUMNS : 'id')
     if (error) throw new ImportWriteError(`insert games: ${error.message}`)
-    inserted += Array.isArray(data) ? data.length : 0
+    const rows = (Array.isArray(data) ? data : []) as unknown as LibraryGame[]
+    inserted += rows.length
+    if (rows.length > 0) onStored?.(rows)
   }
   return inserted
 }
@@ -120,7 +128,9 @@ export interface AccountImportArgs {
   accountId?: string
   deadline: number
   now?: () => number
-  fetchWindow?: (w: FetchWindow) => Promise<WindowResult<ImportGame>>
+  fetchWindow?: (w: FetchWindow, onBatch?: OnBatch<ImportGame>) => Promise<WindowResult<ImportGame>>
+  onStored?: OnStored
+  newOnly?: boolean
 }
 
 export async function importAccountPlatform(a: AccountImportArgs): Promise<ImportResult> {
@@ -128,7 +138,8 @@ export async function importAccountPlatform(a: AccountImportArgs): Promise<Impor
   return importPlatform({
     fetchWindow: a.fetchWindow ?? fetchWindowFor(a.platform, a.username),
     bounds: () => platformBounds(a.supabase, a.userId, a.platform, a.accountId),
-    insert: (games) => insertNewGames(a.supabase, a.userId, games, a.accountId),
+    insert: (games) => insertNewGames(a.supabase, a.userId, games, a.accountId, a.onStored),
+    newOnly: a.newOnly,
     floorReached: async () => {
       try {
         return (await a.redis.get(key)) !== null
@@ -160,7 +171,7 @@ export async function fetchOlder(
     deadline: a.deadline,
     filter: a.filter,
   })
-  return { inserted: await insertNewGames(a.supabase, a.userId, games, a.accountId), complete }
+  return { inserted: await insertNewGames(a.supabase, a.userId, games, a.accountId, a.onStored), complete }
 }
 
 export async function nextBatchGames(

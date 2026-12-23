@@ -81,11 +81,12 @@ export default function Gallery() {
   }, [])
 
   useEffect(() => {
+    if (still || paused || rest || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     if (document.readyState === 'complete') { setRest(true); return }
     const onLoad = () => setRest(true)
     window.addEventListener('load', onLoad)
     return () => window.removeEventListener('load', onLoad)
-  }, [])
+  }, [still, paused, rest])
 
   useEffect(() => {
     if (still || paused || !rest) return

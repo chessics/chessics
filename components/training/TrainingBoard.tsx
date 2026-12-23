@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { Chessground } from 'chessground'
 import type { Key } from 'chessground/types'
 import type { DrawShape } from 'chessground/draw'
 import 'chessground/assets/chessground.base.css'
@@ -124,7 +125,7 @@ export default function TrainingBoard({
       })
     }
 
-    import('chessground').then(({ Chessground }) => {
+    void Promise.resolve().then(() => {
       if (cancelled || !elRef.current) return
       cgRef.current?.destroy()
       cgRef.current = Chessground(elRef.current, {

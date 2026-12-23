@@ -10,21 +10,28 @@ export interface AccountRows {
   moves: (MoveFacts & { game_id: string })[]
 }
 
-export function pliesNeeded(rows: Pick<AccountRows, 'groups' | 'analyses' | 'chains' | 'positions'>): number[] {
+type NeedRows = Pick<AccountRows, 'groups' | 'analyses' | 'chains' | 'positions'>
+
+export function movesNeeded(rows: NeedRows): { gameId: string; ply: number }[] {
   const terminals = earliestTerminals(rows.analyses, rows.chains)
-  const plies = new Set<number>()
+  const out = new Map<string, { gameId: string; ply: number }>()
+  const need = (gameId: string, ply: number | undefined) => {
+    if (ply !== undefined) out.set(`${gameId}:${ply}`, { gameId, ply })
+  }
   for (const p of rows.positions) {
-    plies.add(p.root_ply)
-    const t = terminals.get(`${p.game_id}:${p.root_ply}`)
-    if (t !== undefined) plies.add(t)
+    need(p.game_id, p.root_ply)
+    need(p.game_id, terminals.get(`${p.game_id}:${p.root_ply}`))
   }
-  for (const g of rows.groups) {
-    plies.add(g.exhibit.rootPly)
-    plies.add(g.exhibit.blunderPly)
-    const t = terminals.get(`${g.exhibit.gameId}:${g.exhibit.rootPly}`)
-    if (t !== undefined) plies.add(t)
+  for (const { exhibit } of rows.groups) {
+    need(exhibit.gameId, exhibit.rootPly)
+    need(exhibit.gameId, exhibit.blunderPly)
+    need(exhibit.gameId, terminals.get(`${exhibit.gameId}:${exhibit.rootPly}`))
   }
-  return Array.from(plies).sort((a, b) => a - b)
+  return Array.from(out.values())
+}
+
+export function pliesNeeded(rows: NeedRows): number[] {
+  return Array.from(new Set(movesNeeded(rows).map((m) => m.ply))).sort((a, b) => a - b)
 }
 
 function earliestTerminals(

@@ -86,3 +86,7 @@
   .gamesCopy { font-size: clamp(34px, 1.9vw, 52px); }
   .stripLabel { font-size: clamp(13px, .7vw, 18px); }
 }
+
+@media (prefers-reduced-motion: no-preference) and (min-height: 521px) and (min-width: 1101px), (prefers-reduced-motion: no-preference) and (min-width: 761px) and (max-width: 1100px) and (min-height: 1025px), (prefers-reduced-motion: no-preference) and (max-width: 760px) and (min-height: 701px) {
+  .gamesStage { content-visibility: auto; }
+}

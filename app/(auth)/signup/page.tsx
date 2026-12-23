@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase/client'
+import { loadClient, preloadClient } from '@/lib/supabase/lazy-client'
 import { googleSignInEnabled } from '@/lib/auth/google'
 import { EMAIL_CONFIRM_REDIRECT_PATH, signUpOutcome } from '@/lib/auth/signup'
 import { GUEST_SESSION_KEY, transferableGuestToken, transferGuestSession } from '@/lib/auth/transfer'
@@ -26,12 +26,22 @@ export default function SignupPage() {
     }
   }, [])
 
+  async function authClient() {
+    const client = await loadClient()
+    if (!client) {
+      setError('Could not load sign-in. Please try again.')
+      setLoading(false)
+    }
+    return client
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
     setLoading(true)
 
-    const supabase = createClient()
+    const supabase = await authClient()
+    if (!supabase) return
     const { data, error: authError } = await supabase.auth.signUp({
       email,
       password,
@@ -100,7 +110,7 @@ export default function SignupPage() {
             </p>
           </div>
         ) : (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onFocus={preloadClient} onSubmit={handleSubmit} className="flex flex-col gap-4">
           <input
             type="email"
             placeholder="Email"
@@ -159,7 +169,8 @@ export default function SignupPage() {
             <button
               type="button"
               onClick={async () => {
-                const supabase = createClient()
+                const supabase = await authClient()
+                if (!supabase) return
                 await supabase.auth.signInWithOAuth({
                   provider: 'google',
                   options: {

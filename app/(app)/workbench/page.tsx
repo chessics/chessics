@@ -3,13 +3,13 @@ import { createClient } from '@/lib/supabase/server'
 import BatchReportSummary from '@/components/workbench/BatchReportSummary'
 import GuestTransferRetry from '@/components/auth/GuestTransferRetry'
 import AutoImport from '@/components/workbench/AutoImport'
-import { autoImportEnabled } from '@/lib/flags'
+import { autoImportEnabled, linkedAccountsEnabled } from '@/lib/flags'
 import SignedOut from '@/components/layout/SignedOut'
 import LoadFailed from '@/components/layout/LoadFailed'
 import { accountScope, scopeAccountId } from '@/lib/accounts/active'
 import { cookies } from 'next/headers'
-import { buildHome, readHome, HOME_SEEN_COOKIE, type HomeData } from '@/lib/home/load'
-import { loadWorkbenchReport } from '@/lib/workbench/load'
+import { buildHome, readHome, startHomeReads, startedGames, HOME_SEEN_COOKIE, type HomeData } from '@/lib/home/load'
+import { loadHomeReport } from '@/lib/workbench/load'
 import HomeView from '@/components/home/HomeView'
 
 export const metadata: Metadata = { title: 'Home' }
@@ -33,11 +33,14 @@ async function readSignedInHome(
   supabase: Awaited<ReturnType<typeof createClient>>, userId: string, verified?: PromiseLike<unknown>,
 ): Promise<HomeReads> {
   const now = Date.now()
-  const scope = await accountScope(supabase, userId).catch((err) => {
+  const scopeRead = accountScope(supabase, userId).catch((err) => {
     console.error('[workbench] linked accounts:', err)
     return null
   })
-  const reportRead = loadWorkbenchReport(supabase, userId, { scope, verified })
+  const started = startHomeReads({ supabase, userId, scoped: linkedAccountsEnabled(), now })
+  const reportRead = loadHomeReport(supabase, userId, { scope: scopeRead, verified, games: startedGames(started) })
+  reportRead.catch(() => undefined)
+  const scope = await scopeRead
   const homeRead =
     scope === null
       ? Promise.resolve(null)
@@ -47,6 +50,7 @@ async function readSignedInHome(
           accountId: scopeAccountId(scope),
           accountName: scope.scoped ? scope.active?.username ?? null : null,
           now,
+          started,
         }).catch((err) => {
           console.error('[workbench] home:', err)
           return null

@@ -1,21 +1,24 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { accuracyForReport, withAccuracy, type GameWithEmbeddedAnalysis } from '@/lib/games/accuracy'
-import { previousReport, readGameAccuracies, readGamesWithAccuracy, verifiedDelta } from '@/lib/games/read-accuracy'
+import { accuracyForReport, withAccuracy } from '@/lib/games/accuracy'
+import {
+  readGameAccuracies, readGamesWithAccuracy, readNameFromGames, startReportHistory, verifiedDelta,
+  type ReportGameRow,
+} from '@/lib/games/read-accuracy'
 import { one } from '@/lib/supabase/embed'
 import { createClient } from '@/lib/supabase/server'
+import { earlyUser } from '@/lib/supabase/early-user'
 import GameStrip from '@/components/report/GameStrip'
 import BatchControls from '@/components/workbench/BatchControls'
 import Diagnosis from '@/components/diagnosis/Diagnosis'
 import SittingLine from '@/components/diagnosis/SittingLine'
 import { PROSE_MEASURE, REPORT_COLUMN } from '@/components/report/column'
 import { headlineGameIds, withoutStripResults } from '@/lib/report/game-strip'
-import { loadBatchDiagnosis } from '@/lib/diagnosis/load'
+import { loadBatchDiagnosis, startDiagnosisReads, suddenBlundersOf } from '@/lib/diagnosis/load'
 import { reportChainFindings, reportFindings } from '@/lib/report/spine'
 import { loadLeadMoves } from '@/lib/report/lead-moves'
 import { chaptersEnabled, reportV2Enabled } from '@/lib/flags'
-import { userNameFromGames } from '@/lib/sync/user-from-games'
 import { ANALYZE_MORE_ID, MORE_GAMES_HINT } from '@/lib/diagnosis/verdict'
 import { checkBatchProse } from '@/lib/prose/check'
 import { countNoun } from '@/lib/count-noun'
@@ -41,12 +44,11 @@ function formatDate(dateStr: string): string {
 export default async function BatchReportPage({ params, searchParams }: BatchPageProps) {
   const supabase = await createClient()
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) notFound()
-  const userId = user.id
+  const { userId, verified, confirmed } = await earlyUser(supabase)
+  if (!userId) notFound()
+  const fatigueRead = loadAccountSittings(supabase, userId)
+  fatigueRead.catch(() => undefined)
+  const previousReport = startReportHistory(supabase, userId)
 
   const [batchResult, profileResult] = await Promise.all([
     supabase
@@ -55,48 +57,71 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
       .eq('id', params.id)
       .eq('user_id', userId)
       .maybeSingle(),
-    supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+    supabase.from('profiles').select('current_rating, chess_com_username, lichess_username, preferred_calibration_override').eq('id', userId).maybeSingle(),
   ])
 
   const batch = batchResult.data as BatchReport | null
   if (!batch) notFound()
-  const fatigueRead = loadAccountSittings(supabase, userId)
   const profile = (profileResult.data ?? null) as Profile | null
 
   const storedGroups = (batch.pattern_groups ?? []) as BatchPatternGroup[]
 
   const gameIds = Array.from(new Set(batch.game_ids ?? []))
-  const gameRows = await readGamesWithAccuracy<GameWithEmbeddedAnalysis & { account_id?: string | null }>(supabase, gameIds, 'all')
+  const diagnosisReads = startDiagnosisReads(supabase, userId, gameIds, verified)
+  const gamesRead = readGamesWithAccuracy<ReportGameRow>(supabase, gameIds, 'report')
+  gamesRead.catch(() => undefined)
+  const previousRead = batch.accuracy_delta === null ? null : previousReport(
+    batch.generated_at, gamesRead.then(rows => rows.find(row => row.id === gameIds[0])?.account_id ?? null))
+  previousRead?.catch(() => undefined)
+  const nameRead = profile?.chess_com_username || profile?.lichess_username ? null : readNameFromGames(supabase, gameIds)
+  nameRead?.catch(() => undefined)
+  if (!(await confirmed)) notFound()
+  const gameRows = await gamesRead
   const gamesById = new Map(gameRows.map(row => [row.id, withAccuracy(row)]))
   const orderedGames = gameIds.flatMap(id => gamesById.get(id) ?? [])
   const accuracy = accuracyForReport(batch, gamesById)
-  let delta: number | null = null
-  if (accuracy !== null && batch.accuracy_delta !== null) {
-    const previous = await previousReport(supabase, userId, gamesById.get(gameIds[0])?.account_id ?? null, batch.generated_at)
-    if (previous) {
-      const priorScores = await readGameAccuracies(supabase, previous.game_ids ?? [])
-      delta = verifiedDelta(accuracy, accuracyForReport(previous, priorScores),
-        batch.overall_accuracy, previous.overall_accuracy, batch.accuracy_delta)
-    }
+  const readDelta = async () => {
+    if (accuracy === null) return null
+    const previous = await previousRead
+    if (!previous) return null
+    const priorScores = await readGameAccuracies(supabase, previous.game_ids ?? [])
+    return verifiedDelta(accuracy, accuracyForReport(previous, priorScores),
+      batch.overall_accuracy, previous.overall_accuracy, batch.accuracy_delta)
   }
   const analyses = gameRows.flatMap(row => {
     const analysis = one(row.game_analyses)
     return analysis?.id ? [{ id: analysis.id, game_id: row.id }] : []
   })
 
-  const { groups, instances, outOfNowhere, chainGames, chainGameIds, suddenBlunders } = await loadBatchDiagnosis(
+  const chainsRead = gameRows.every(row => { const a = one(row.game_analyses); return !a?.id || Array.isArray(a.causal_chains) })
+  const chains = chainsRead
+    ? gameRows.flatMap(row => {
+        const a = one(row.game_analyses)
+        return a?.id ? (a.causal_chains ?? []).map(c => ({ game_analysis_id: a.id as string, ...c })) : []
+      })
+    : undefined
+  const diagnosisGames = orderedGames.flatMap((g) =>
+    g.user_color
+      ? [{ id: g.id, played_at: g.played_at, opponent_username: g.opponent_username, result: g.result, user_color: g.user_color }]
+      : []
+  )
+  const v2 = reportV2Enabled()
+  const leadMovesRead = v2
+    ? diagnosisReads.blunders.then(({ data, error }) => (error ? null : loadLeadMoves(supabase, suddenBlundersOf(diagnosisGames, data))))
+    : Promise.resolve(null)
+
+  const diagnosisRead = loadBatchDiagnosis(
     supabase,
     userId,
     storedGroups,
     gameIds,
-    orderedGames.flatMap((g) =>
-      g.user_color
-        ? [{ id: g.id, played_at: g.played_at, opponent_username: g.opponent_username, result: g.result, user_color: g.user_color }]
-        : []
-    ),
-    analyses
+    diagnosisGames,
+    analyses,
+    verified,
+    { reads: diagnosisReads, chains }
   )
-  const fatigue = await fatigueRead
+  const [diagnosis, delta] = await Promise.all([diagnosisRead, readDelta()])
+  const { groups, instances, outOfNowhere, chainGames, chainGameIds, suddenBlunders } = diagnosis
 
   const syncedRating =
     orderedGames
@@ -104,7 +129,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
       .sort((a, b) => (b.played_at ?? '').localeCompare(a.played_at ?? ''))[0]
       ?.user_rating_at_time ?? profile?.current_rating ?? null
 
-  const fromGames = userNameFromGames(orderedGames)
+  const fromGames = await nameRead
   const platform: 'chess.com' | 'lichess' | null = profile?.chess_com_username
     ? 'chess.com'
     : profile?.lichess_username
@@ -112,7 +137,6 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
       : (fromGames?.platform ?? null)
   const platformUsername = profile?.chess_com_username ?? profile?.lichess_username ?? fromGames?.username ?? null
 
-  const v2 = reportV2Enabled()
   const storedVerdict = storedGroups.find((g) => g.recurring)?.insight ?? batch.claude_narrative?.split(/(?<=[.!?])\s+/)[0] ?? null
   const prose = checkBatchProse({
     storedVerdict,
@@ -129,7 +153,8 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
   const verdict = prose.verdict
   const v2SuddenLead = v2 && !!verdict?.suddenLeads
 
-  const leadMoves = v2 && verdict?.suddenLeads ? await loadLeadMoves(supabase, suddenBlunders) : null
+  const leadMoves = verdict?.suddenLeads ? await leadMovesRead : null
+  const fatigue = await fatigueRead
   const affected = headlineGameIds({
     suddenLeads: !!verdict?.suddenLeads,
     suddenGameIds: suddenBlunders.map((i) => i.gameId),

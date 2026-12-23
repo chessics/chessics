@@ -4,6 +4,7 @@ import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import type { LibraryGame } from '@/lib/games/read-accuracy'
 import type { Game } from '@/lib/supabase/types'
 import { DAILY_CAP_CODE, dailyCapMessage, failureMessage } from '@/lib/ratelimit-message'
 import { formatTimeControl } from '@/lib/review/time-control'
@@ -16,7 +17,7 @@ import OptionPicker from '@/components/ui/OptionPicker'
 const RETRY_LABEL = "Couldn't queue, retry"
 export const NOT_STANDARD_LABEL = "Variant, can't analyze"
 
-interface GameRow extends Omit<Game, 'pgn'> {
+interface GameRow extends LibraryGame {
   evaluated?: boolean
   overall_accuracy?: number | null
 }
@@ -80,15 +81,7 @@ function PlatformLabel({ platform }: { platform: Game['platform'] }) {
   )
 }
 
-function formatDate(iso: string | null, timeZone: string | undefined): string {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: '2-digit',
-    timeZone,
-  })
-}
+const ROWS_PER_PAGE = 50
 
 function Placeholder({ words }: { words?: string }) {
   return (
@@ -122,6 +115,12 @@ function FilterTab({
 
 export default function GamesLibraryClient({ games }: Props) {
   const timeZone = useDisplayTimeZone()
+  const dates = useMemo(() => new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: '2-digit',
+    timeZone,
+  }), [timeZone])
   const [resultFilter, setResultFilter] = useState<ResultFilter>('all')
   const [colorFilter, setColorFilter] = useState<ColorFilter>('all')
   const [familyFilter, setFamilyFilter] = useState<string>('all')
@@ -179,6 +178,21 @@ export default function GamesLibraryClient({ games }: Props) {
       return matchResult && matchColor && matchFamily
     })
   }, [games, resultFilter, colorFilter, familyFilter])
+
+  const [limit, setLimit] = useState(ROWS_PER_PAGE)
+  const more = useRef<HTMLButtonElement>(null)
+  const hasMore = filtered.length > limit
+  useEffect(() => {
+    if (!hasMore || !more.current || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect()
+        setLimit(limit + ROWS_PER_PAGE)
+      }
+    }, { rootMargin: '600px 0px' })
+    observer.observe(more.current)
+    return () => observer.disconnect()
+  }, [hasMore, limit])
 
   useEffect(() => {
     const running = timers.current
@@ -398,7 +412,8 @@ export default function GamesLibraryClient({ games }: Props) {
             )}
           </div>
 
-          {filtered.map((game, idx) => {
+          {filtered.slice(0, limit).map((game, idx) => {
+            const playedAt = game.played_at ? Date.parse(game.played_at) : NaN
             const job = jobs.get(game.id)
             const jobFailed = job?.phase === 'failed' ? job.label : undefined
             const isBeingAnalyzed = analyzingId === game.id
@@ -422,7 +437,7 @@ export default function GamesLibraryClient({ games }: Props) {
                     fontFamily: 'JetBrains Mono, monospace',
                   }}
                 >
-                  {game.played_at ? formatDate(game.played_at, timeZone) : <Placeholder />}
+                  {Number.isFinite(playedAt) ? dates.format(playedAt) : <Placeholder />}
                 </span>
 
                 <div className="games-cell-result" style={{ padding: '0 2px' }}>
@@ -603,6 +618,16 @@ export default function GamesLibraryClient({ games }: Props) {
               </div>
             )
           })}
+          {hasMore && (
+            <button
+              ref={more}
+              type="button"
+              className="w-full py-3 text-sm text-gold"
+              onClick={() => setLimit(limit + ROWS_PER_PAGE)}
+            >
+              Show more games
+            </button>
+          )}
         </div>
       )}
     </div>

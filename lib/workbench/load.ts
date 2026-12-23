@@ -1,11 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { BatchPatternGroup, BatchReport, Game, Trajectory, UserPattern } from '@/lib/supabase/types'
+import type { BatchPatternGroup, BatchReport, Trajectory, UserPattern } from '@/lib/supabase/types'
 import { loadBatchDiagnosis } from '@/lib/diagnosis/load'
-import { one, type OneOrMany } from '@/lib/supabase/embed'
+import { one } from '@/lib/supabase/embed'
+import { linkedAccountsEnabled } from '@/lib/flags'
+import { rowsFor, startAnalyses, startScoredGames, type AnalysisRow, type ReportGame, type ScoredGame } from '@/lib/workbench/early-rows'
 import { parseCachedRecount, readRecount, recountFingerprint, recountStore, saveRecount, type RecountStore } from '@/lib/diagnosis/recount-cache'
 import { trajectoriesWithHistory } from '@/lib/workbench/trajectory'
 import { accountScope, type AccountScope } from '@/lib/accounts/active'
-import { batchReportsForAccount } from '@/lib/accounts/batches'
+import { batchReportsForAccount, listBatchReports, type AccountBatch } from '@/lib/accounts/batches'
 import { accuracyForReport } from '@/lib/games/accuracy'
 import { readGameAccuracies, verifiedDelta } from '@/lib/games/read-accuracy'
 import { earlierReports, headlineReport, trendReports, type ReportRow } from '@/lib/workbench/report-choice'
@@ -24,15 +26,29 @@ export interface WorkbenchReport {
   loadFailed: boolean
 }
 
-export async function loadWorkbenchReport(
-  supabase: SupabaseClient,
-  userId: string,
-  options: {
-    scope?: AccountScope | null
-    store?: RecountStore | null
-    verified?: PromiseLike<unknown>
-  } = {}
+interface ReportOptions {
+  scope?: AccountScope | null | Promise<AccountScope | null>
+  store?: RecountStore | null
+  verified?: PromiseLike<unknown>
+  games?: PromiseLike<ReadonlyMap<string, ReportGame>>
+}
+
+type HomeReport = Pick<WorkbenchReport, 'scope' | 'recounted' | 'loadFailed'> & {
+  latestBatch: Pick<BatchReport, 'id' | 'pattern_groups'> | null
+}
+
+export function loadHomeReport(supabase: SupabaseClient, userId: string, options: ReportOptions): Promise<HomeReport> {
+  return readReport(supabase, userId, options, 'home')
+}
+
+export function loadWorkbenchReport(supabase: SupabaseClient, userId: string, options: ReportOptions = {}) {
+  return readReport(supabase, userId, options, 'reports')
+}
+
+async function readReport(
+  supabase: SupabaseClient, userId: string, options: ReportOptions, page: 'home' | 'reports',
 ): Promise<WorkbenchReport> {
+  const includeHistory = page === 'reports'
   let latestBatch: BatchReport | null = null
   let trajectories: Record<string, Trajectory> = {}
   let allBatches: Array<{ overall_accuracy: number | null; generated_at: string }> = []
@@ -44,63 +60,90 @@ export async function loadWorkbenchReport(
   let suddenGameIds: string[] | null = null
   let loadFailed = false
 
-  const scope =
-    options.scope !== undefined
-      ? options.scope
-      : await accountScope(supabase, userId).catch((err) => {
-          console.error('[workbench] linked accounts:', err)
-          return null
-        })
-
-  let rows: (ReportRow & { game_ids: string[] | null })[] = []
-  let listFailed = false
-  let patternsRead: Promise<{ data: unknown[] | null }> | null = null
-  if (scope === null) {
-    loadFailed = true
-  } else if (scope.scoped) {
-    const own = await batchReportsForAccount(supabase, userId, scope.active?.id ?? null)
-    rows = own.data
-    listFailed = !!own.error
-    if (scope.accounts.length <= 1) {
-      patternsRead = Promise.resolve(supabase.from('user_patterns').select('pattern_type, trajectory, batch_history').eq('user_id', userId))
-    }
-  } else {
-    const patterns = Promise.resolve(supabase.from('user_patterns').select('pattern_type, trajectory, batch_history').eq('user_id', userId))
-    const reportsResult = await supabase
-      .from('batch_reports')
-      .select('id, generated_at, overall_accuracy, game_count, game_ids')
-      .eq('user_id', userId)
-      .order('generated_at', { ascending: false })
-    rows = (reportsResult.data ?? []) as typeof rows
-    listFailed = !!reportsResult.error
-    patternsRead = patterns
-  }
-
-  const lead = scope === null ? null : headlineReport(rows)
-  const trend = trendReports(rows)
-  const leadIndex = lead ? rows.findIndex(r => r.id === lead.id) : -1
-  const before = leadIndex >= 0 ? rows[leadIndex + 1] : undefined
-  const listedIds = lead?.game_ids ?? []
   const store = options.store !== undefined ? options.store : recountStore()
-  const scoreIdsFor = (gameIds: string[]) => [...trend.flatMap(r => r.game_ids ?? []), ...gameIds, ...(before?.game_ids ?? [])]
+  const leadColumns = includeHistory ? '*' : 'id, game_ids, pattern_groups'
+  const scoredGames = includeHistory ? startScoredGames(supabase, userId, linkedAccountsEnabled()) : null
+  const early = {
+    scored: scoredGames ?? Promise.resolve(new Map<string, ScoredGame>()),
+    games: scoredGames ?? options.games ?? Promise.resolve(new Map<string, ReportGame>()),
+    analyses: startAnalyses(supabase, userId),
+    lead: Promise.resolve(
+      supabase.from('batch_reports').select(leadColumns).eq('user_id', userId).gte('game_count', 2)
+        .order('generated_at', { ascending: false }).limit(1).maybeSingle<BatchReport>(),
+    ).catch(() => null),
+  }
+  const recountGames = async (gameIds: string[]): Promise<{ data: ReportGame[] | null; error: unknown }> => {
+    const held = rowsFor<ReportGame>(await early.games, gameIds)
+    return held
+      ? { data: held, error: null }
+      : supabase.from('games').select('id, result, played_at, opponent_username, user_color, is_analyzed, game_analyses(id)').in('id', gameIds).returns<ReportGame[]>()
+  }
+  const recountAnalyses = async (gameIds: string[]): Promise<{ data: AnalysisRow[] | null; error: unknown }> => {
+    const held = rowsFor(await early.analyses, gameIds)
+    return held ? { data: held, error: null } : supabase.from('game_analyses').select('id, game_id').in('game_id', gameIds)
+  }
   const recountReads = (gameIds: string[], batchId: string) => Promise.all([
-    supabase.from('games').select('id, result, played_at, opponent_username, user_color, is_analyzed, game_analyses(id)').in('id', gameIds),
-    supabase.from('game_analyses').select('id, game_id').in('game_id', gameIds),
+    recountGames(gameIds),
+    recountAnalyses(gameIds),
     readRecount(store, batchId),
   ])
+  const leadRow = async (id: string): Promise<{ data: unknown; error: unknown }> => {
+    const held = await early.lead
+    return held?.data?.id === id
+      ? { data: held.data, error: null }
+      : supabase.from('batch_reports').select(leadColumns).eq('id', id).maybeSingle()
+  }
+  const accuracies = async (gameIds: string[]) => readGameAccuracies(supabase, gameIds, await early.scored)
 
-  const [batchResult, patternsResult, firstScores, firstRecount] = await Promise.all([
-    lead
-      ? supabase.from('batch_reports').select('*').eq('id', lead.id).maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    patternsRead ?? Promise.resolve(null),
-    readGameAccuracies(supabase, scoreIdsFor(listedIds)),
-    lead && listedIds.length > 0 ? recountReads(listedIds, lead.id) : Promise.resolve(null),
+  const startLead = (rows: AccountBatch[]) => {
+    const lead = headlineReport(rows)
+    const trend = includeHistory ? trendReports(rows) : []
+    const leadIndex = includeHistory && lead ? rows.findIndex(r => r.id === lead.id) : -1
+    const before = leadIndex >= 0 ? rows[leadIndex + 1] : undefined
+    const listedIds = lead?.game_ids ?? []
+    const scoreIdsFor = (gameIds: string[]) => includeHistory
+      ? [...trend.flatMap(r => r.game_ids ?? []), ...gameIds, ...(before?.game_ids ?? [])]
+      : []
+    const reads = Promise.all([
+      lead
+        ? leadRow(lead.id)
+        : Promise.resolve({ data: null, error: null }),
+      accuracies(scoreIdsFor(listedIds)),
+      lead && listedIds.length > 0 ? recountReads(listedIds, lead.id) : Promise.resolve(null),
+    ])
+    reads.catch(() => undefined)
+    return { rows, lead, trend, before, listedIds, scoreIdsFor, reads }
+  }
+
+  const listRead = listBatchReports(supabase, userId)
+  const guessRead = listRead.then(({ data }) => startLead(data))
+  guessRead.catch(() => undefined)
+  const patternsRead = Promise.resolve(includeHistory
+    ? supabase.from('user_patterns').select('pattern_type, trajectory, batch_history').eq('user_id', userId)
+    : null)
+  patternsRead.catch(() => undefined)
+  const scope = await (options.scope !== undefined
+    ? options.scope
+    : accountScope(supabase, userId).catch((err) => {
+        console.error('[workbench] linked accounts:', err)
+        return null
+      }))
+  const own = scope === null
+    ? { data: [], error: null }
+    : scope.scoped ? await batchReportsForAccount(supabase, userId, scope.active?.id ?? null, listRead, early.games) : await listRead
+  const rows = own.data
+  const listFailed = !!own.error
+  const guess = await guessRead
+  const { lead, trend, before, listedIds, scoreIdsFor, reads } =
+    rows.length === guess.rows.length ? guess : startLead(rows)
+  const [[batchResult, firstScores, firstRecount], patternsResult] = await Promise.all([
+    reads,
+    scope === null || (scope.scoped && scope.accounts.length > 1) ? null : patternsRead,
   ])
 
-  if (scope !== null) loadFailed = listFailed || !!batchResult.error
+  loadFailed = scope === null || listFailed || !!batchResult.error
   latestBatch = (batchResult.data ?? null) as BatchReport | null
-  earlier = earlierReports(rows, lead?.id ?? null)
+  if (includeHistory) earlier = earlierReports(rows, lead?.id ?? null)
   if (patternsResult) {
     trajectories = trajectoriesWithHistory(
       ((patternsResult as { data: unknown[] | null }).data ?? []) as Pick<UserPattern, 'pattern_type' | 'trajectory' | 'batch_history'>[]
@@ -112,12 +155,12 @@ export async function loadWorkbenchReport(
   const [scores, recount] = sameIds
     ? [firstScores, firstRecount]
     : await Promise.all([
-        readGameAccuracies(supabase, scoreIdsFor(ids)),
+        accuracies(scoreIdsFor(ids)),
         latestBatch && ids.length > 0 ? recountReads(ids, latestBatch.id) : Promise.resolve(null),
       ])
   const previous = latestBatch?.accuracy_delta != null ? before : undefined
   allBatches = trend.map(r => ({ generated_at: r.generated_at, overall_accuracy: accuracyForReport(r, scores) }))
-  if (latestBatch) {
+  if (includeHistory && latestBatch) {
     const accuracy = accuracyForReport(latestBatch, scores)
     const delta = previous ? verifiedDelta(accuracy, accuracyForReport(previous, scores),
       latestBatch.overall_accuracy, previous.overall_accuracy, latestBatch.accuracy_delta) : null
@@ -126,12 +169,10 @@ export async function loadWorkbenchReport(
 
   if (latestBatch && ids.length > 0) {
     const [gamesRead, analysesRead, saved] = recount ?? (await recountReads(ids, latestBatch.id))
-    const games = (gamesRead.data ?? []) as Array<
-      Pick<Game, 'id' | 'result' | 'played_at' | 'opponent_username' | 'user_color' | 'is_analyzed'> & { game_analyses?: OneOrMany<{ id: string }> }
-    >
+    const games = gamesRead.data ?? []
     if (!gamesRead.error && gamesRead.data) results = Object.fromEntries(games.map((g) => [g.id, g.result]))
     const diagnosisGames = games.flatMap((g) => (g.user_color ? [{ ...g, user_color: g.user_color }] : []))
-    const analyses = (analysesRead.data ?? []) as Array<{ id: string; game_id: string }>
+    const analyses = analysesRead.data ?? []
     const pairs = (rows: Array<{ id: string | null | undefined; game_id: string }>) => rows.map((a) => `${a.game_id}:${a.id}`).sort().join(',')
     const rowsRead =
       !gamesRead.error && !!gamesRead.data && !analysesRead.error && !!analysesRead.data &&

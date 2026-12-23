@@ -1,16 +1,17 @@
 import { ownedPositions } from '@/lib/training/positions-db'
 import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { earlyUser } from '@/lib/supabase/early-user'
+import { one, type OneOrMany } from '@/lib/supabase/embed'
 import { createServiceClient } from '@/lib/supabase/service'
 import { allRows } from '@/lib/supabase/row-cap'
 import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
 import { previousMove } from '@/lib/training/previous-move'
 import { sessionSummary, type SummaryGame } from '@/lib/training/summary'
-import { reasonGateEnabled, standaloneBlunderPositionsEnabled, trainingHumanOrderEnabled, trainingPoolsEnabled } from '@/lib/flags'
+import { linkedAccountsEnabled, reasonGateEnabled, standaloneBlunderPositionsEnabled, trainingHumanOrderEnabled, trainingPoolsEnabled } from '@/lib/flags'
 import { ROOT_SCORE_MOVE_SELECT, readPositions, rootScoreLookups, rootScores, type RootMoveScoreRow } from '@/lib/training/human-order'
 import { gamesByPliesQueries } from '@/lib/supabase/row-cap'
 import { accountScope, scopeAccountId } from '@/lib/accounts/active'
-import { accountGameIds } from '@/lib/accounts/store'
 import { onAccount } from '@/lib/accounts/rules'
 import {
   clampStartedAt,
@@ -22,6 +23,7 @@ import {
   SESSION_UUID,
   withPreTerminalEvals,
   type MoveEvalRow,
+  type NextStepRow,
   TRAINING_QUEUE_COLUMNS,
   TRAINING_QUEUE_GAME_COLUMNS,
   type QueueSelectRow,
@@ -29,6 +31,8 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
+
+type QueueRow = QueueSelectRow & { games: OneOrMany<{ account_id?: string | null }> }
 
 interface InteractionRow {
   position_id: string
@@ -46,62 +50,83 @@ function json(body: unknown, status = 200) {
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const supabase = await createClient()
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) return json({ error: 'Unauthorized' }, 401)
+  const { userId, verified, confirmed } = await earlyUser(supabase)
+  if (!userId) return json({ error: 'Unauthorized' }, 401)
 
   const url = new URL(request.url)
   const sessionId = url.searchParams.get('session_id') ?? ''
-  if (!SESSION_UUID.test(sessionId)) return json({ error: 'session_id must be a UUID' }, 400)
+  if (!SESSION_UUID.test(sessionId)) {
+    return (await confirmed) ? json({ error: 'session_id must be a UUID' }, 400) : json({ error: 'Unauthorized' }, 401)
+  }
   const startedAt = clampStartedAt(url.searchParams.get('started'), Date.now())
 
-  const [positionsResult, interactionsResult] = await Promise.all([
-    allRows<QueueSelectRow>((from, to) =>
-      ownedPositions(user.id, TRAINING_QUEUE_COLUMNS, TRAINING_QUEUE_GAME_COLUMNS)
-        .eq('games.game_analyses.user_id', user.id)
+  const linked = linkedAccountsEnabled()
+  const [positionsResult, interactionsResult, scope] = await Promise.all([
+    verified.then(() => allRows<QueueRow>((from, to) =>
+      ownedPositions(userId, TRAINING_QUEUE_COLUMNS, linked ? `account_id, ${TRAINING_QUEUE_GAME_COLUMNS}` : TRAINING_QUEUE_GAME_COLUMNS)
+        .eq('games.game_analyses.user_id', userId)
         .order('created_at', { ascending: false })
         .order('root_ply', { ascending: true })
         .order('id', { ascending: true })
         .range(from, to)
-        .returns<QueueSelectRow[]>()
-    ),
+        .returns<QueueRow[]>()
+    )).catch(() => ({ data: [] as QueueRow[], error: { message: 'not confirmed, or threw' } })),
     allRows<InteractionRow>((from, to) =>
       supabase
         .from('interactions')
         .select('position_id, session_id, chosen_move, correct, presentation_index, created_at')
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .order('created_at', { ascending: true })
         .order('id', { ascending: true })
         .range(from, to)
         .returns<InteractionRow[]>()
     ),
+    accountScope(supabase, userId).catch((err) => {
+      console.error('[training/next] linked accounts:', err)
+      return null
+    }),
   ])
+  if (!(await confirmed)) return json({ error: 'Unauthorized' }, 401)
 
-  if (positionsResult.error || interactionsResult.error) {
+  if (positionsResult.error || interactionsResult.error || scope === null) {
     return json({ error: 'Lookup failed' }, 500)
   }
 
-  let accountId: string | null | undefined
-  let accountGames: Set<string> | null = null
-  try {
-    accountId = scopeAccountId(await accountScope(supabase, user.id))
-    if (accountId === null) accountGames = new Set()
-    else if (accountId) {
-      const own = await accountGameIds(supabase, user.id, accountId)
-      if (own.error) return json({ error: 'Lookup failed' }, 500)
-      accountGames = own.ids
-    }
-  } catch (err) {
-    console.error('[training/next] linked accounts:', err)
-    return json({ error: 'Lookup failed' }, 500)
-  }
-
+  const accountId = scopeAccountId(scope)
   const selected = (positionsResult.data ?? [])
+    .filter(row => accountId === undefined || (accountId !== null && one(row.games)?.account_id === accountId))
     .map(fromQueueSelectRow)
-    .filter(row => accountGames === null || accountGames.has(row.game_id))
 
   const queries = preTerminalQueries(preTerminalLookups(selected))
+  const interactions = (interactionsResult.data ?? []).map(i => ({
+    position_id: i.position_id,
+    session_id: i.session_id,
+    chosen_move: i.chosen_move,
+    correct: i.correct,
+    presentation_index: i.presentation_index,
+    at: Date.parse(i.created_at),
+  }))
+  const humanOrder = trainingHumanOrderEnabled()
+  const pools = trainingPoolsEnabled()
+  const plainOptions = {
+    reasonGate: reasonGateEnabled('live'),
+    standaloneBlunders: standaloneBlunderPositionsEnabled(),
+  }
+  const priorMove = (row: NextStepRow | undefined) => row && row.root_ply > 1
+    ? Promise.resolve(supabase.from('moves')
+        .select('game_id, ply_number, fen_before, san')
+        .eq('game_id', row.game_id)
+        .eq('ply_number', row.root_ply - 1))
+    : null
+  let guess: { id: string; read: ReturnType<typeof priorMove> } | null = null
+  if (queries.length > 0 && !humanOrder && !pools) {
+    const likely = nextStepBody(selected, interactions, sessionId, startedAt, plainOptions)
+    if ('position' in likely) {
+      const id = likely.position.position_id
+      guess = { id, read: priorMove(selected.find(r => r.id === id)) }
+      guess.read?.catch(() => undefined)
+    }
+  }
   let rows = selected
   if (queries.length > 0) {
     const results = await Promise.all(
@@ -119,17 +144,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
     rows = withPreTerminalEvals(selected, results.flatMap(r => (r.error ? [] : r.data ?? [])))
   }
-  const interactions = (interactionsResult.data ?? []).map(i => ({
-    position_id: i.position_id,
-    session_id: i.session_id,
-    chosen_move: i.chosen_move,
-    correct: i.correct,
-    presentation_index: i.presentation_index,
-    at: Date.parse(i.created_at),
-  }))
 
-  const humanOrder = trainingHumanOrderEnabled()
-  const pools = trainingPoolsEnabled()
   let humanScores: ReturnType<typeof rootScores> | undefined
   let scoresRead: Set<string> | undefined
   if (humanOrder || pools) {
@@ -142,7 +157,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           reader
             .from('moves')
             .select(ROOT_SCORE_MOVE_SELECT)
-            .eq('games.user_id', user.id)
+            .eq('games.user_id', userId)
             .in('game_id', q.gameIds)
             .in('ply_number', q.plies)
             .returns<RootMoveScoreRow[]>()
@@ -163,8 +178,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   const options = {
-    reasonGate: reasonGateEnabled('live'),
-    standaloneBlunders: standaloneBlunderPositionsEnabled(),
+    ...plainOptions,
     humanScores,
     scoresRead,
     humanOrder,
@@ -178,10 +192,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if ('position' in body) {
     const row = rows.find(candidate => candidate.id === body.position.position_id)
     if (!row || row.root_ply <= 1) return json(body)
-    const { data, error } = await supabase.from('moves')
-      .select('game_id, ply_number, fen_before, san')
-      .eq('game_id', row.game_id)
-      .eq('ply_number', row.root_ply - 1)
+    const { data, error } = (await (guess?.id === row.id && guess.read ? guess.read : priorMove(row)))!
     const prior = !error && data?.find(move => move.game_id === row.game_id && move.ply_number === row.root_ply - 1)
     const context = prior ? previousMove(body.position.fen, prior) : null
     return json(context ? { position: { ...body.position, previous_move: context } } : body)
@@ -189,7 +200,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!interactions.some(i => i.session_id === sessionId)) return json(body)
 
   const { data: games, error: gamesError } = await allRows<SummaryGame>((from, to) =>
-    onAccount(supabase.from('games').select('id, played_at, result').eq('user_id', user.id), accountId)
+    onAccount(supabase.from('games').select('id, played_at, result').eq('user_id', userId), accountId)
       .order('played_at', { ascending: false })
       .order('id', { ascending: true })
       .range(from, to)

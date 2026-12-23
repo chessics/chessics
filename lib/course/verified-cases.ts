@@ -1,6 +1,7 @@
 import { Chess, type Move, type Square } from 'chess.js'
 import { CAPTURE_PIECES } from '../board/played-capture'
 import { staticExchange } from './board-habits'
+import { movesWhere } from './legal-moves'
 import { mateThreat } from './mate-threat'
 
 export type Doubt = 'mate' | 'promotion' | 'exchange'
@@ -12,8 +13,7 @@ const value = (m: Move) => (m.captured ? CAPTURE_PIECES[m.captured][1] : 0)
 
 export function plainLine(fen: string, square: Square): { net: number; line: Move[] } {
   let top: { net: number; line: Move[] } = { net: 0, line: [] }
-  for (const m of new Chess(fen).moves({ verbose: true })) {
-    if (m.to !== square || !m.captured) continue
+  for (const m of movesWhere(new Chess(fen), x => x.to === square && Boolean(x.captured))) {
     const reply = plainLine(m.after, square)
     const net = value(m) - reply.net
     if (net > top.net) top = { net, line: [m, ...reply.line] }
@@ -25,8 +25,7 @@ export const plainExchange = (fen: string, square: Square) => plainLine(fen, squ
 
 function promotionBack(fen: string): { net: number; move: Move | null } {
   let best: { net: number; move: Move | null } = { net: 0, move: null }
-  for (const m of new Chess(fen).moves({ verbose: true })) {
-    if (!m.promotion) continue
+  for (const m of movesWhere(new Chess(fen), x => Boolean(x.promotion))) {
     const net = value(m) - plainExchange(m.after, m.to as Square)
     if (net > best.net) best = { net, move: m }
   }
@@ -56,8 +55,7 @@ export function explainDoubt(fenBefore: string, move: { from: string; to: string
   if (rule !== plain.net - won >= LOOSE) return { doubt: 'exchange', line: plain.line }
   if (!rule) return null
 
-  const winning = new Chess(played.after).moves({ verbose: true })
-    .filter(m => m.to === to && m.captured)
+  const winning = movesWhere(new Chess(played.after), m => m.to === to && Boolean(m.captured))
     .map(m => ({ m, gain: value(m) - plainExchange(m.after, to) }))
     .filter(({ gain }) => gain - won >= LOOSE)
   let mate: DoubtDetail | null = null

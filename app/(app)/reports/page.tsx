@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
+import { earlyUser } from '@/lib/supabase/early-user'
 import BatchReportSummary from '@/components/workbench/BatchReportSummary'
 import SignedOut from '@/components/layout/SignedOut'
 import LoadFailed from '@/components/layout/LoadFailed'
@@ -11,11 +12,10 @@ export const metadata: Metadata = { title: 'Reports' }
 
 export default async function ReportsPage() {
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  const report = user ? await loadWorkbenchReport(supabase, user.id) : null
+  const { userId, verified, confirmed } = await earlyUser(supabase)
+  const reportRead = userId ? loadWorkbenchReport(supabase, userId, { verified }) : null
+  reportRead?.catch(() => undefined)
+  const report = (await confirmed) ? await reportRead : null
 
   return (
     <div className="flex flex-col gap-6 max-w-screen-xl mx-auto w-full">
@@ -24,7 +24,7 @@ export default async function ReportsPage() {
           Reports
         </h1>
       </div>
-      {!user || !report ? (
+      {!report ? (
         <SignedOut line="Sign in to see your report." />
       ) : report.loadFailed ? (
         <LoadFailed what="Your report" href="/reports" />

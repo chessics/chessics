@@ -4,6 +4,7 @@ import { pgnHeader } from '@/lib/clock'
 import { toUserEval } from '@/lib/chains/stands-alone'
 import { atLeastAboutEqual, isMateStanding, standing, standingClause, THEY_HAVE_MATE, YOU_HAVE_MATE } from '@/lib/training/reveal'
 import { costFact, followEnd, materialFact, pieceWon, takes, type Fact, type FactMove } from './board-fact'
+import { hadMateInOne } from './board-grade'
 import { DECIDED_CP, isFault, isSerious, STUDY_INACCURACY } from './grades'
 import type { Slide } from './slide'
 import type { KeyMoment } from './key-moment'
@@ -15,12 +16,14 @@ export interface StudyMove extends FactMove {
   eval_before: number | null
   eval_after: number | null
   classification: MoveClassification | null
+  miss?: boolean
 }
 
 export const MOST_MOMENTS = 5
 const MOST_GOOD = 2
 const KEPT_DROP = 2
 const CLEARLY_WORSE = -150
+const A_BIT = 50
 
 export const isOwn = (ply: number, color: Color | null) => color !== null && ply % 2 === (color === 'white' ? 1 : 0)
 export const moveLabel = (ply: number, san: string) => `${Math.ceil(ply / 2)}${ply % 2 ? '. ' : '…'}${san}`
@@ -65,7 +68,7 @@ export function keyPlies(moves: readonly StudyMove[], color: Color | null, momen
   const byPly = new Map(moves.map(m => [m.ply_number, m]))
   const of = (ply: number) => read(byPly.get(ply), color)
   const own = moves.filter(m => isOwn(m.ply_number, color)).map(m => of(m.ply_number)).filter((r): r is Read => r !== null)
-  const faults = own.filter(r => isSerious(r.move.classification)).sort((a, b) => b.drop - a.drop || a.move.ply_number - b.move.ply_number)
+  const faults = own.filter(r => isSerious(r.move.classification) || r.move.miss).sort((a, b) => b.drop - a.drop || a.move.ply_number - b.move.ply_number)
   const good = own
     .filter(r => chanceTaken(r, of(r.move.ply_number - 1)))
     .sort((a, b) => of(b.move.ply_number - 1)!.drop - of(a.move.ply_number - 1)!.drop)
@@ -84,7 +87,10 @@ export function keyPlies(moves: readonly StudyMove[], color: Color | null, momen
   return Array.from(picked).sort((a, b) => a - b)
 }
 
-export type MarkKind = MoveClassification | 'chance' | 'lead'
+export type StudyGrade = MoveClassification | 'miss'
+export const gradeOf = (m: StudyMove): StudyGrade | null => m.miss ? 'miss' : m.classification
+
+export type MarkKind = StudyGrade | 'chance' | 'lead'
 
 export interface Reading {
   ply: number
@@ -96,10 +102,11 @@ export interface Reading {
   slide?: { role: 'root' | 'end'; other: number }
 }
 
-const GRADE: Record<MoveClassification, string> = {
+const GRADE: Record<StudyGrade, string> = {
+  miss: 'Miss',
   brilliant: 'Brilliant', excellent: 'Excellent', good: 'Good', inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder',
 }
-const A_GRADE: Partial<Record<MoveClassification, string>> = { inaccuracy: 'an inaccuracy', mistake: 'a mistake', blunder: 'a blunder' }
+const A_GRADE: Partial<Record<StudyGrade, string>> = { miss: 'a miss', inaccuracy: 'an inaccuracy', mistake: 'a mistake', blunder: 'a blunder' }
 
 function changeSentence(r: Read, own: boolean, fact: Fact | null, then: string | null): string {
   const before = standing(r.before)
@@ -126,6 +133,15 @@ function changeSentence(r: Read, own: boolean, fact: Fact | null, then: string |
   return `You went from ${before} to ${after}.`
 }
 const cap = (text: string) => text[0].toUpperCase() + text.slice(1)
+
+function missSentence(r: Read, theirs: Read | null): string | null {
+  if (hadMateInOne(r.move)) return 'You had mate in one.'
+  if (!theirs || !isSerious(theirs.move.classification)) return null
+  const had = standing(r.before)
+  if (had === YOU_HAVE_MATE) return `${theirs.move.san} gave you a forced mate, and this let it go.`
+  if (!atLeastAboutEqual(r.before) || had === 'about equal') return `${theirs.move.san} gave you a way back, and this let it go.`
+  return `${theirs.move.san} left you ${had}, and this let ${standing(r.after) === had || r.after >= A_BIT ? 'some of it' : 'it'} go.`
+}
 
 function deadDraw(fen: string): 'stalemate' | 'material' | null {
   try {
@@ -169,7 +185,7 @@ function readPlain(moves: readonly StudyMove[], ply: number, color: Color | null
   const own = isOwn(ply, color)
   const r = read(move, color)
   const theirs = read(moves.find(m => m.ply_number === ply - 1), color)
-  const kind = move.classification
+  const kind = gradeOf(move)
   const base: Reading = { ply, san: move.san, own, kind, label: kind ? GRADE[kind] : '', sentence: null }
   if (move.san.endsWith('#')) return { ...base, label: 'Checkmate', sentence: own ? 'You mated them.' : 'They mated you.' }
   const drawn = move === moves[moves.length - 1] ? deadDraw(move.fen_after) : null
@@ -187,7 +203,9 @@ function readPlain(moves: readonly StudyMove[], ply: number, color: Color | null
   if (own && chanceMissed(r, theirs)) {
     return { ...base, sentence: `${theirs!.move.san} let you back in, ${fact && fact.when !== 'also' ? `but ${fact.clause}` : 'and this gave it away'}.` }
   }
-  const slip = theirs && A_GRADE[theirs.move.classification!]
+  if (own && move.miss) return { ...base, sentence: reviewStanding(missSentence(r, theirs) ?? changeSentence(r, own, null, null)) }
+  const theirGrade = theirs && gradeOf(theirs.move)
+  const slip = theirGrade && A_GRADE[theirGrade]
   if (own && slip && chanceTaken(r, theirs)) {
     const now = standing(r.after)
     const won = pieceWon(moves, ply, color!)
@@ -250,8 +268,11 @@ export function verdict(input: {
       return about(turn, name => held ? `You ${held} until ${name}.` : `After ${name} you were never level again.`)
     }
   }
-  const costly = moves.filter(m => isOwn(m.ply_number, color)).map(m => read(m, color))
-    .reduce<Read | null>((worst, r) => r && isSerious(r.move.classification) && (!worst || r.drop > worst.drop) ? r : worst, null)
+  const worst = (miss: boolean) => moves.filter(m => isOwn(m.ply_number, color) && !!m.miss === miss).map(m => read(m, color))
+    .reduce<Read | null>((most, r) => r && isSerious(r.move.classification) && (!most || r.drop > most.drop) ? r : most, null)
+  const costly = worst(false)
+  const missed = costly ? null : worst(true)
+  if (missed) return about(missed.move.ply_number, name => `Your best chance went by at ${name}.`)
   if (costly) {
     const held = result !== 'win' && heldUntil(moves, color, costly.move.ply_number)
     if (held) return about(costly.move.ply_number, name => `You ${held} until ${name}.`)
@@ -295,14 +316,14 @@ export function moveMarks(moves: readonly StudyMove[], color: Color | null, mome
 }
 const GOOD = new Set<MarkKind>(['brilliant', 'excellent', 'good'])
 
-export interface GradeGroup { grade: MoveClassification; plies: number[] }
+export interface GradeGroup { grade: StudyGrade; plies: number[] }
 
-const GRADE_ORDER: MoveClassification[] = ['brilliant', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder']
+const GRADE_ORDER: StudyGrade[] = ['brilliant', 'excellent', 'good', 'inaccuracy', 'miss', 'mistake', 'blunder']
 
 export function gradeGroups(moves: readonly StudyMove[], color: Color | null): GradeGroup[] {
   const own = moves.filter(m => m.classification && isOwn(m.ply_number, color))
   if (!own.length) return []
   return GRADE_ORDER
-    .map(grade => ({ grade, plies: own.filter(m => m.classification === grade).map(m => m.ply_number) }))
-    .filter(g => g.grade !== 'brilliant' || g.plies.length > 0)
+    .map(grade => ({ grade, plies: own.filter(m => gradeOf(m) === grade).map(m => m.ply_number) }))
+    .filter(g => (g.grade !== 'brilliant' && g.grade !== 'miss') || g.plies.length > 0)
 }

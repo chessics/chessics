@@ -1,4 +1,4 @@
-import { ArrowUp, Check, Star } from 'lucide-react'
+import { ArrowUp, Check, Circle, Star } from 'lucide-react'
 import type { MarkKind } from '@/lib/review/moments'
 
 export type BadgeKind = MarkKind
@@ -8,6 +8,7 @@ const GLYPH: Record<BadgeKind, React.ReactNode> = {
   excellent: <Star fill="currentColor" strokeWidth={0} />,
   good: <Check strokeWidth={3.5} />,
   lead: <ArrowUp strokeWidth={3.5} />,
+  miss: <Circle strokeWidth={4} />,
   inaccuracy: '?!', mistake: '?', blunder: '??',
 }
 

@@ -37,6 +37,13 @@ Chessics is built on the open-source software below. Each keeps its own license.
 | [FastAPI](https://github.com/fastapi/fastapi) 0.162.0 and [Uvicorn](https://github.com/encode/uvicorn) 0.54.0 | MIT and BSD-3-Clause | The move service's web server |
 | [PyTorch](https://github.com/pytorch/pytorch) (CPU build, through Maia-2) | BSD-3-Clause | Runs the Maia-2 model inside the move service |
 
+## Chess engine
+
+Stockfish 19 grades training answers on the site: the small WebAssembly build from
+[Stockfish.js](https://github.com/nmrugg/stockfish.js) 19.0.2 by Nathan Rugg and Chess.com, LLC, based on
+[Stockfish](https://github.com/official-stockfish/Stockfish) by T. Romstad, M. Costalba, J. Kiiski, G. Linscott and
+other contributors. GPL-3.0; the files are unchanged, in `vendor/stockfish` with the full license.
+
 ## Images
 
 The landing page shows three pictures of chess players, all in the public domain:
@@ -57,8 +64,7 @@ The puzzles shown while an analysis runs come from the [Lichess puzzle database]
 ## Services
 
 Supabase (database and accounts), Upstash (Redis), Vercel (the site, and Web Analytics for anonymous visit counts), Railway (the analysis
-worker), [chess-api.com](https://chess-api.com) (Stockfish evaluations used to grade training
-answers), and Anthropic's Claude (narratives, as above). Games are imported from Chess.com's
+worker), and Anthropic's Claude (narratives, as above). Games are imported from Chess.com's
 public API.
 
 ## Development tools

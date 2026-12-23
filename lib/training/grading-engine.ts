@@ -1,6 +1,8 @@
+import { stockfish, type Stockfish } from '../engine/stockfish'
 import { MATE_CP, MIN_GRADING_DEPTH, SHALLOW_GRADING_DEPTH, type EngineEval, type GradingEngine } from './grading'
 
-export const DEFAULT_GRADING_ENGINE_URL = 'https://chess-api.com/v1'
+export const OWN_ENGINE = 'Stockfish 19 lite'
+export const OWN_MOVETIME_MS = 900
 
 export const GRADING_DEPTHS = [18, 14, 12] as const
 export const GRADING_THINKING_MS = 100
@@ -8,8 +10,8 @@ export const GRADING_THINKING_MS = 100
 export const GRADING_BUDGET_MS = 4500
 export const GRADING_REQUEST_TIMEOUT_MS = 2000
 
-export function gradingEngineUrl(): string {
-  return process.env.GRADING_ENGINE_URL?.trim() || DEFAULT_GRADING_ENGINE_URL
+export function gradingEngineUrl(): string | null {
+  return process.env.GRADING_ENGINE_URL?.trim() || null
 }
 
 function num(v: unknown): number | null {
@@ -55,12 +57,24 @@ function pvOf(d: Record<string, unknown>): string[] | null {
 }
 
 export function createGradingEngine(
-  url: string = gradingEngineUrl(),
+  url: string | null = gradingEngineUrl(),
   fetchImpl: typeof fetch = fetch,
   now: () => number = Date.now,
-  budgetMs: number = GRADING_BUDGET_MS
+  budgetMs: number = GRADING_BUDGET_MS,
+  own: () => Stockfish = stockfish
 ): GradingEngine {
   const deadline = now() + budgetMs
+
+  if (url === null) {
+    return {
+      label: OWN_ENGINE,
+      evaluate: async fen => {
+        const timeoutMs = deadline - now()
+        if (timeoutMs <= 0) return null
+        return parseEngineResponse(await own().search(fen, { depth: GRADING_DEPTHS[0], movetimeMs: OWN_MOVETIME_MS, timeoutMs }))
+      },
+    }
+  }
 
   const once = async (fen: string, depth: number): Promise<EngineEval | null> => {
     const remaining = deadline - now()

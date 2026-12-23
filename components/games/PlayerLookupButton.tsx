@@ -45,7 +45,7 @@ export default function PlayerLookupButton() {
     <>
       <button type="button" className="editorial-secondary" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <Search size={14} aria-hidden />
-        Look up a player
+        <span className="lookup-open-text">Look up a player</span>
       </button>
       {mounted &&
         createPortal(

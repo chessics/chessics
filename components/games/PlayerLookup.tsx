@@ -19,7 +19,7 @@ import {
   type LookupPlatform,
   type Speed,
 } from '@/lib/games/player-lookup'
-import { RESULT_BADGE } from '@/components/workbench/GamesLibraryClient'
+import ResultBadge from './library/ResultBadge'
 import { CHESS_USERNAME_FIELD, chessUsernameText } from '@/lib/forms/chess-username-field'
 
 export interface LookupResult {
@@ -67,16 +67,6 @@ function formatDate(iso: string): string {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })
 }
 
-function Badge({ result }: { result: LookedUpGame['result'] }) {
-  const s = RESULT_BADGE[result]
-  return (
-    <span className="lookup-badge" style={{ color: s.color, borderColor: s.border }}>
-      <span aria-hidden="true">{s.letter}</span>
-      <span className="sr-only">{s.word}</span>
-    </span>
-  )
-}
-
 export function PlayerGamesList({
   result,
   games = result.games,
@@ -105,7 +95,7 @@ export function PlayerGamesList({
         >
           <span className="lookup-cell-date">{formatDate(g.played_at)}</span>
           <span className="lookup-cell-result">
-            <Badge result={g.result} />
+            <ResultBadge result={g.result} />
           </span>
           <span className="lookup-cell-color">{g.color === 'white' ? 'White' : 'Black'}</span>
           <span className="lookup-cell-opponent">

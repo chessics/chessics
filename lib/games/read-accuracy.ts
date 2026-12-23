@@ -7,7 +7,7 @@ import { withAccuracy, type AccuracyEmbed, type GameAccuracy } from './accuracy'
 
 const listFields = [
   'id', 'platform', 'played_at', 'time_control', 'opening_name',
-  'user_color', 'opponent_username', 'result', 'is_analyzed',
+  'user_color', 'opponent_username', 'opponent_rating_at_time', 'result', 'is_analyzed',
 ] as const
 export type LibraryGame = Pick<Game, typeof listFields[number]>
 export const GAME_LIST_COLUMNS = listFields.join(', ')

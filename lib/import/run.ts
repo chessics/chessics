@@ -1,4 +1,4 @@
-import type { FetchWindow, SyncedGame, TimeControlFilter, WindowResult } from '@/lib/sync/chess-com'
+import type { FetchWindow, OnBatch, SyncedGame, TimeControlFilter, WindowResult } from '@/lib/sync/chess-com'
 import type { LichessSyncedGame } from '@/lib/sync/lichess'
 
 export type ImportGame = SyncedGame | LichessSyncedGame
@@ -30,7 +30,7 @@ export function importPasses(bounds: Bounds | null, now: number, floorReached: b
 }
 
 export interface ImportDeps {
-  fetchWindow: (w: FetchWindow) => Promise<WindowResult<ImportGame>>
+  fetchWindow: (w: FetchWindow, onBatch?: OnBatch<ImportGame>) => Promise<WindowResult<ImportGame>>
   bounds: () => Promise<Bounds | null>
   insert: (games: ImportGame[]) => Promise<number>
   floorReached: () => Promise<boolean>
@@ -39,19 +39,22 @@ export interface ImportDeps {
   deadline: number
   max?: number
   filter?: TimeControlFilter
+  newOnly?: boolean
 }
 
 export interface ImportResult {
   inserted: number
   fetched: number
   cut: boolean
+  unanswered?: boolean
 }
 
 export async function importPlatform(d: ImportDeps): Promise<ImportResult> {
   const max = d.max ?? IMPORT_MAX_PER_PLATFORM
   const filter = d.filter ?? 'rapid_blitz'
   const bounds = await d.bounds()
-  const floor = bounds !== null && (await d.floorReached())
+  const newOnly = d.newOnly === true && bounds !== null
+  const floor = bounds !== null && (newOnly || (await d.floorReached()))
   const result: ImportResult = { inserted: 0, fetched: 0, cut: false }
 
   for (const pass of importPasses(bounds, d.now(), floor)) {
@@ -60,10 +63,19 @@ export async function importPlatform(d: ImportDeps): Promise<ImportResult> {
       result.cut = true
       break
     }
-    const { games, complete } = await d.fetchWindow({ ...pass.window, max: left, deadline: d.deadline, filter })
+    let stored = 0
+    const store = async (run: ImportGame[]) => {
+      stored += run.length
+      result.inserted += await d.insert(run)
+    }
+    const { games, complete, unanswered } = await d.fetchWindow({ ...pass.window, max: left, deadline: d.deadline, filter }, store)
     result.fetched += games.length
-    result.inserted += await d.insert(games)
+    if (stored < games.length) await store(games.slice(stored))
     if (!complete) result.cut = true
+    if (unanswered) {
+      result.unanswered = true
+      break
+    }
     if (complete && pass.kind !== 'up') await d.markFloorReached()
   }
   if (bounds && bounds.oldest <= d.now() - IMPORT_WINDOW_MS && !floor) await d.markFloorReached()

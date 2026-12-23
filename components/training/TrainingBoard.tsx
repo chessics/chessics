@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Chessground } from 'chessground'
 import type { Key } from 'chessground/types'
 import type { DrawShape } from 'chessground/draw'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
+import { Chessground } from 'chessground'
+import BoardMarks from '@/components/board/BoardMarks'
 import { boardAnimation } from '@/lib/motion'
 import type { PreviousMove } from '@/lib/training/previous-move'
 import {
@@ -98,6 +99,7 @@ export default function TrainingBoard({
   introDelay = 0,
 }: TrainingBoardProps) {
   const elRef = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cgRef = useRef<any>(null)
   const introPending = useRef(false)
@@ -257,6 +259,7 @@ export default function TrainingBoard({
 
   return (
     <div
+      ref={boxRef}
       tabIndex={0}
       role="application"
       aria-label="Board. Use the arrow keys to choose a square, Enter to pick up a piece, and Enter again to draw your move."
@@ -277,6 +280,7 @@ export default function TrainingBoard({
         }
         data-locked={locked ? 'true' : undefined}
       />
+      <BoardMarks box={boxRef} fen={fen} orientation={orientation} />
     </div>
   )
 }

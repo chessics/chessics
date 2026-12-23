@@ -5,6 +5,7 @@ import type { Key } from 'chessground/types'
 import type { DrawShape } from 'chessground/draw'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
+import BoardMarks from '@/components/board/BoardMarks'
 import { boardAnimation } from '@/lib/motion'
 
 export interface BoardShape {
@@ -61,12 +62,15 @@ export default function ChessBoard({
   useEffect(() => {
     if (!elRef.current) return
     let cancelled = false
+    const own = document.createElement('div')
+    own.style.cssText = 'position:relative;width:100%;height:100%'
+    elRef.current.appendChild(own)
 
     import('chessground').then(({ Chessground }) => {
       if (cancelled || !elRef.current) return
 
       cgRef.current?.destroy()
-      cgRef.current = Chessground(elRef.current, {
+      cgRef.current = Chessground(own, {
         fen: latestFen.current,
         orientation,
         coordinates,
@@ -80,7 +84,7 @@ export default function ChessBoard({
           ? (latestLastMove.current as [Key, Key])
           : undefined,
         drawable: {
-          enabled: true,
+          enabled: false,
           eraseOnClick: false,
           brushes: {
             green:  { key: 'green',  color: '#15781B', opacity: 0.8, lineWidth: 10 },
@@ -110,6 +114,7 @@ export default function ChessBoard({
       cancelled = true
       cgRef.current?.destroy()
       cgRef.current = null
+      own.remove()
     }
   }, [orientation]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -130,15 +135,18 @@ export default function ChessBoard({
   }, [size])
 
   return (
-    <div
-      ref={elRef}
-      style={{
-        width: size,
-        height: size,
-        display: 'block',
-        position: 'relative',
-        flexShrink: 0,
-      }}
-    />
+    <>
+      <div
+        ref={elRef}
+        style={{
+          width: size,
+          height: size,
+          display: 'block',
+          position: 'relative',
+          flexShrink: 0,
+        }}
+      />
+      <BoardMarks box={elRef} fen={fen} orientation={orientation} />
+    </>
   )
 }

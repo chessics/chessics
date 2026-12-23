@@ -6,6 +6,7 @@ import type { DrawShape } from 'chessground/draw'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import { Chess } from 'chess.js'
+import BoardMarks from '@/components/board/BoardMarks'
 import { boardAnimation, prefersReducedMotion } from '@/lib/motion'
 import {
   arrowFromMove,
@@ -62,6 +63,7 @@ interface PuzzleBoardProps {
 
 export default function PuzzleBoard({ state, size, onMove, onAnnounce }: PuzzleBoardProps) {
   const elRef = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cgRef = useRef<any>(null)
   const orientation = state.puzzle.side
@@ -193,6 +195,7 @@ export default function PuzzleBoard({ state, size, onMove, onAnnounce }: PuzzleB
 
   return (
     <div
+      ref={boxRef}
       tabIndex={0}
       role="application"
       aria-label="Puzzle board. Use the arrow keys to choose a square, Enter to pick up a piece, and Enter again to play it."
@@ -203,6 +206,7 @@ export default function PuzzleBoard({ state, size, onMove, onAnnounce }: PuzzleB
       style={{ width: size, height: size, position: 'relative', flexShrink: 0 }}
     >
       <div ref={elRef} style={{ width: size, height: size, position: 'relative' }} role="group" aria-label="Puzzle board" />
+      <BoardMarks box={boxRef} fen={state.fen} orientation={state.puzzle.side} />
     </div>
   )
 }

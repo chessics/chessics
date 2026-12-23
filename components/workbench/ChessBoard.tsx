@@ -1,12 +1,16 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { Key } from 'chessground/types'
 import type { DrawShape } from 'chessground/draw'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import BoardMarks from '@/components/board/BoardMarks'
 import { boardAnimation } from '@/lib/motion'
+import { withGround } from '@/lib/board/ground'
+import { enterArrows, type ArrowEntrance } from '@/lib/board/arrow-motion'
+
+const useBoardEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 export interface BoardShape {
   orig: string
@@ -14,6 +18,8 @@ export interface BoardShape {
   brush: string
   hilite?: boolean
   width?: number
+  enter?: ArrowEntrance
+  wait?: number
 }
 
 function toDrawShape(s: BoardShape): DrawShape {
@@ -26,6 +32,7 @@ function toDrawShape(s: BoardShape): DrawShape {
 }
 
 interface ChessBoardProps {
+  from?: string
   fen: string
   orientation?: 'white' | 'black'
   lastMove?: [string, string] | null
@@ -38,6 +45,7 @@ interface ChessBoardProps {
 
 export default function ChessBoard({
   fen,
+  from,
   orientation = 'white',
   lastMove = null,
   shapes = [],
@@ -49,8 +57,10 @@ export default function ChessBoard({
   const elRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cgRef = useRef<any>(null)
+  const drawn = useRef<BoardShape[] | null>(null)
 
   const latestFen = useRef(fen)
+  const startFen = useRef(from)
   const latestLastMove = useRef(lastMove)
   const latestShapes = useRef(shapes)
   latestFen.current = fen
@@ -59,19 +69,20 @@ export default function ChessBoard({
   const latestOnReady = useRef(onReady)
   latestOnReady.current = onReady
 
-  useEffect(() => {
+  useBoardEffect(() => {
     if (!elRef.current) return
     let cancelled = false
     const own = document.createElement('div')
     own.style.cssText = 'position:relative;width:100%;height:100%'
     elRef.current.appendChild(own)
+    let stopArrows = () => {}
 
-    import('chessground').then(({ Chessground }) => {
+    withGround(({ Chessground }) => {
       if (cancelled || !elRef.current) return
 
       cgRef.current?.destroy()
       cgRef.current = Chessground(own, {
-        fen: latestFen.current,
+        fen: startFen.current ?? latestFen.current,
         orientation,
         coordinates,
         viewOnly,
@@ -107,11 +118,15 @@ export default function ChessBoard({
         },
       })
       cgRef.current?.redrawAll()
+      stopArrows = enterArrows(elRef.current, latestShapes.current)
+      if (startFen.current) cgRef.current?.set({ fen: latestFen.current })
+      startFen.current = undefined
       latestOnReady.current?.()
     })
 
     return () => {
       cancelled = true
+      stopArrows()
       cgRef.current?.destroy()
       cgRef.current = null
       own.remove()
@@ -128,9 +143,16 @@ export default function ChessBoard({
         shapes: shapes.map(toDrawShape),
       },
     })
+    const before = drawn.current
+    drawn.current = shapes
+    if (!elRef.current || !before) return
+    return enterArrows(elRef.current, shapes.filter(s => !before.some(b => b.orig === s.orig && b.dest === s.dest && b.brush === s.brush)))
   }, [fen, lastMove, shapes])
 
+  const drawnSize = useRef(size)
   useEffect(() => {
+    if (drawnSize.current === size) return
+    drawnSize.current = size
     cgRef.current?.redrawAll()
   }, [size])
 

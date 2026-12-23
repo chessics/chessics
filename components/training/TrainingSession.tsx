@@ -3,15 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { useBoardSize } from './useBoardSize'
-import { showTrainingAnswer } from './showTrainingAnswer'
+import { showTrainingAnswer, showTrainingBoard } from './showTrainingAnswer'
 import { X } from 'lucide-react'
 import TrainingBoard, { type DrawnArrow } from './TrainingBoard'
 import LosingBranch from './LosingBranch'
+import { keepAboveFoot } from './keepAboveFoot'
+import { selectedAfterRemoval } from '@/lib/training/brief'
 import CounterfactualReplay from './CounterfactualReplay'
 import Reveal from './Reveal'
 import TrainingIntro, { IntroSteps } from './TrainingIntro'
 import SignedOutTraining from './SignedOutTraining'
 import SessionEnd from './SessionEnd'
+import PieceMark, { pieceOn } from './PieceMark'
 import type { SessionSummary } from '@/lib/training/summary'
 import type { PublicPosition } from '@/lib/training/position-payload'
 import {
@@ -39,17 +42,18 @@ import {
   type StoredSession,
 } from '@/lib/training/session-store'
 import './training.css'
+import './train-stage.css'
 import { failureMessage } from '@/lib/ratelimit-message'
 import { uuid } from '@/lib/uuid'
 
 type Phase =
   | { name: 'loading' }
   | { name: 'board'; position: PublicPosition }
-  | { name: 'committing'; position: PublicPosition }
+  | { name: 'committing'; position: PublicPosition; show?: boolean }
   | { name: 'intro' }
-  | { name: 'punish'; position: PublicPosition; commit: CommitResponse; chosen: string | null; kind: RevealKind; watched: boolean }
-  | { name: 'reveal'; position: PublicPosition; commit: CommitResponse; chosen: string | null; kind: RevealKind; watched: boolean }
-  | { name: 'threat' | 'alternative' | 'counterfactual'; position: PublicPosition; commit: CommitResponse; chosen: string | null; kind: RevealKind; watched: boolean }
+  | { name: 'punish'; position: PublicPosition; commit: CommitResponse; chosen: string | null; kind: RevealKind; watched: boolean; seen?: boolean; from?: string }
+  | { name: 'reveal'; position: PublicPosition; commit: CommitResponse; chosen: string | null; kind: RevealKind; watched: boolean; seen?: boolean; from?: string }
+  | { name: 'threat' | 'alternative' | 'counterfactual'; position: PublicPosition; commit: CommitResponse; chosen: string | null; kind: RevealKind; watched: boolean; seen?: boolean; from?: string }
   | { name: 'done'; openLoop: string; summary?: SessionSummary }
   | { name: 'signin' }
   | { name: 'error'; message: string }
@@ -122,12 +126,15 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
   const answered = useRef(false)
   const [showStakes, setShowStakes] = useState(true)
   const [showHelp, setShowHelp] = useState(false)
+  const [pointed, setPointed] = useState<number | null>(null)
+  const [unsaved, setUnsaved] = useState<PublicPosition | null>(null)
   const startedAt = useRef(0)
   const wrapRef = useRef<HTMLDivElement>(null)
   const size = useBoardSize(wrapRef, 'above-bar')
 
   useEffect(() => {
     if (phase.name === 'reveal') showTrainingAnswer(wrapRef.current)
+    else if (phase.name !== 'committing' && phase.name !== 'intro' && phase.name !== 'loading') showTrainingBoard(wrapRef.current)
   }, [phase.name])
 
   const begin = (s: StoredSession) => {
@@ -151,6 +158,8 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
     setSelected(null)
     setBoardMessage(null)
     setGoal(null)
+    setUnsaved(null)
+    setShowHelp(false)
     if ('done' in body) return setPhase({ name: 'done', openLoop: body.open_loop, summary: body.summary })
     startedAt.current = performance.now()
     setShowStakes(!answered.current)
@@ -177,11 +186,13 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
 
   const commit = useCallback(
     async (chosen: string | null) => {
-      if (phase.name !== 'board' || !session) return
-      const position = phase.position
+      const position = phase.name === 'board' ? phase.position : phase.name === 'error' ? unsaved : null
+      if (!position || !session) return
       const timeToCommit = Math.round(performance.now() - startedAt.current)
       setBoardMessage(null)
-      setPhase({ name: 'committing', position })
+      setUnsaved(position)
+      setShowHelp(false)
+      setPhase({ name: 'committing', position, show: chosen === null })
       try {
         const res = await fetch(commitUrl(mode, position.position_id), {
           method: 'POST',
@@ -198,6 +209,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
         if (res.status === 401) return setPhase({ name: 'signin' })
         if (!res.ok) return setPhase({ name: 'error', message: failureMessage(res.status, COMMIT_NOT_RECORDED) })
         const result = (await res.json()) as CommitResponse
+        setUnsaved(null)
         answered.current = true
         markAnswered(sessionStore(), session)
         const after = fetchNext(mode, session)
@@ -213,7 +225,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
         setPhase({ name: 'error', message: COMMIT_NOT_RECORDED })
       }
     },
-    [phase, session, mode, arrows, goal]
+    [phase, session, mode, arrows, goal, unsaved]
   )
 
   const needsReason = (phase.name === 'board' || phase.name === 'committing') && phase.position.ask_reason === true && goal === null
@@ -221,6 +233,11 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
   useEffect(() => {
     if (phase.name !== 'board') return
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.repeat && !needsReason && selected !== null && arrows[selected]) {
+        e.preventDefault()
+        commit(arrowUci(arrows[selected]))
+        return
+      }
       if (e.key !== 'Enter' || e.repeat || needsReason || keyBelongsToControl(e.target)) return
       if (selected !== null && arrows[selected]) {
         e.preventDefault()
@@ -232,6 +249,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
   }, [phase.name, selected, arrows, commit, needsReason])
 
   const onDraw = (a: DrawnArrow) => {
+    setShowHelp(false)
     const existing = arrows.findIndex(p => p.from === a.from && p.to === a.to)
     if (existing >= 0) {
       setSelected(existing)
@@ -241,9 +259,15 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
     setSelected(arrows.length)
   }
 
+  useEffect(() => {
+    if (selected !== null) keepAboveFoot(wrapRef.current?.querySelector<HTMLElement>('.training-candidates .is-chosen'))
+  }, [selected])
+
   const removeArrow = (i: number) => {
-    setArrows(prev => prev.filter((_, j) => j !== i))
-    setSelected(sel => (sel === null || sel === i ? null : sel > i ? sel - 1 : sel))
+    setPointed(null)
+    setArrows(arrows.filter((_, j) => j !== i))
+    setSelected(selectedAfterRemoval(arrows.length, selected, i))
+    refocus.current = onKeyboard.current
   }
 
   const next = useCallback(() => {
@@ -261,111 +285,160 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
   }
 
   const orientation = (p: PublicPosition) => p.side_to_move
-  const answering = phase.name === 'board' || phase.name === 'committing'
+  const answering = phase.name === 'board' || phase.name === 'committing' ? phase.position : phase.name === 'error' ? unsaved : null
+  const committing = phase.name === 'committing'
+  const showing = phase.name === 'committing' && phase.show === true
+  const chosen = selected !== null ? arrows[selected] : undefined
   const alternative = phase.name === 'reveal' || phase.name === 'alternative'
     ? alternativeReplay(phase.commit, phase.chosen)
     : null
-  const onPosition = answering || phase.name === 'punish' || phase.name === 'reveal' || phase.name === 'threat' || phase.name === 'alternative' || phase.name === 'counterfactual'
   const titleRef = useFocusWhenLost<HTMLHeadingElement>(phase.name === 'board' ? phase.position.position_id : null)
 
+  const onKeyboard = useRef(false)
+  const refocus = useRef(false)
+  useEffect(() => {
+    const key = () => (onKeyboard.current = true)
+    const pointer = () => (onKeyboard.current = false)
+    window.addEventListener('keydown', key, true)
+    window.addEventListener('pointerdown', pointer, true)
+    return () => {
+      window.removeEventListener('keydown', key, true)
+      window.removeEventListener('pointerdown', pointer, true)
+    }
+  }, [])
+  useEffect(() => {
+    if (!refocus.current) return
+    refocus.current = false
+    wrapRef.current?.querySelector<HTMLElement>('.training-candidates .is-chosen .training-candidate, .training-grid:not(:has(.training-candidates)) [data-keyboard-board]')?.focus({ preventScroll: true })
+  }, [arrows])
+
+  const boardUp = phase.name === 'board' && !phase.position.ask_reason ? phase.position.position_id : null
+  useEffect(() => {
+    if (boardUp && onKeyboard.current) wrapRef.current?.querySelector<HTMLElement>('[data-keyboard-board]')?.focus({ preventScroll: true })
+  }, [boardUp])
+
   return (
-    <div ref={wrapRef} className="training-root training-session">
+    <div ref={wrapRef} className="training-root training-session" style={{ '--board': `${size}px` } as React.CSSProperties}>
       <p className="sr-only" aria-live="polite" data-testid="training-announcement">
         {phase.name === 'board' && boardMessage ? boardMessage : announcement(phase)}
       </p>
-      {onPosition && (
-        <header className="training-header">
-          <div className="training-header-row">
-            <h1
-              ref={titleRef}
-              tabIndex={-1}
-              className="training-title focus-landing"
-              style={{ visibility: answering ? 'visible' : 'hidden' }}
-              aria-hidden={!answering}
-            >
-              Your move.
-            </h1>
-            <button className="training-btn training-btn-quiet" onClick={() => setShowHelp(v => !v)} aria-expanded={showHelp}>
-              {showHelp ? 'Hide help' : 'How it works'}
-            </button>
-          </div>
-          {showHelp && (
-            <div className="training-help">
-              <IntroSteps />
-            </div>
-          )}
-          {showStakes && (
-            <p className="training-stakes">
-              Positions from your own games. In each one the engine had you ahead, and your next move started a slide.
-            </p>
-          )}
-        </header>
-      )}
-
       {answering && (
-        <>
-          <div className="training-grid">
-            <TrainingBoard
-              key={phase.position.position_id}
-              fen={phase.position.fen}
-              previousMove={phase.position.previous_move}
-              orientation={orientation(phase.position)}
-              arrows={arrows}
-              selected={selected}
-              onDraw={onDraw}
-              onSelectArrow={setSelected}
-              size={size}
-              locked={needsReason}
-              onAnnounce={setBoardMessage}
-            />
-            <div className="training-panel">
-              {phase.position.previous_move && (
-                <p className="training-hint">Opponent’s last move: {phase.position.previous_move.san}</p>
+        <div className="training-grid" data-stage="answer" data-committing={showing ? 'show' : committing ? 'move' : undefined}>
+          <TrainingBoard
+            key={answering.position_id}
+            fen={answering.fen}
+            previousMove={answering.previous_move}
+            orientation={orientation(answering)}
+            arrows={arrows}
+            selected={pointed !== null && arrows[pointed] ? pointed : selected}
+            onDraw={onDraw}
+            onSelectArrow={setSelected}
+            size={size}
+            locked={needsReason}
+            onConfirm={() => {
+              if (phase.name === 'board' && !needsReason && selected !== null && arrows[selected]) commit(arrowUci(arrows[selected]))
+            }}
+            onAnnounce={setBoardMessage}
+          />
+          <div className="training-panel" key={`panel-${answering.position_id}`}>
+            <header className="training-ask">
+              <h1
+                ref={titleRef}
+                tabIndex={-1}
+                className="training-title focus-landing"
+              >
+                Your move.
+              </h1>
+              <button
+                className="training-btn training-btn-quiet training-help-toggle"
+                disabled={committing}
+                onClick={() => setShowHelp(v => !v)}
+                aria-expanded={showHelp}
+                aria-label={showHelp ? 'Hide help' : 'How it works'}
+                aria-controls={showHelp ? 'training-help' : undefined}
+              >
+                <span className="label-wide">{showHelp ? 'Hide help' : 'How it works'}</span>
+                <span className="training-help-mark" aria-hidden>?</span>
+              </button>
+              <p className="training-side">
+                <PieceMark piece="k" color={answering.side_to_move} />
+                <span>
+                  You’re {answering.side_to_move === 'white' ? 'White' : 'Black'}.
+                  {answering.previous_move && <span className="training-previous"> They played <span className="training-san">{answering.previous_move.san}</span>.</span>}
+                </span>
+              </p>
+              {showStakes && (
+                <p className="training-stakes">
+                  From your own games, just before the slide.
+                </p>
               )}
-              {phase.position.ask_reason && (
-                <ReasonChips
-                  positionId={phase.position.position_id}
-                  goal={goal}
-                  disabled={phase.name === 'committing'}
-                  onPick={setGoal}
-                />
-              )}
-              {needsReason ? null : arrows.length === 0 ? (
-                <div className="training-instructions">
-                  <p className="training-instructions-main">Find a move that holds.</p>
-                  <p className="training-hint">
-                    Drag a piece to draw an arrow. It snaps back, so you can try a few. Pick one, then press Commit.
-                  </p>
-                </div>
-              ) : (
-                <ul className="training-candidates" aria-label="Candidate moves">
-                  {arrows.map((a, i) => (
-                    <li key={`${a.from}${a.to}`} className={i === selected ? 'is-chosen' : undefined}>
-                      <button className="training-candidate" onClick={() => setSelected(i)} aria-pressed={i === selected}>
-                        {arrowSan(phase.position.fen, a)}
-                      </button>
-                      <button className="training-remove" onClick={() => removeArrow(i)} aria-label={`Remove ${arrowSan(phase.position.fen, a)}`}>
-                        <X size={14} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="training-actions">
-                <button
-                  className="training-btn training-btn-primary"
-                  disabled={selected === null || phase.name === 'committing'}
-                  onClick={() => selected !== null && commit(arrowUci(arrows[selected]))}
-                >
-                  {phase.name === 'committing' ? 'Committing' : 'Commit'}
-                </button>
-                <button className="training-btn training-btn-quiet" disabled={phase.name === 'committing'} onClick={() => commit(null)}>
-                  Just show me
-                </button>
+            </header>
+
+            {showHelp ? (
+              <div className="training-tray" id="training-help">
+                <IntroSteps />
               </div>
+            ) : (
+              <div className="training-tray">
+                {answering.ask_reason && (
+                  <ReasonChips
+                    positionId={answering.position_id}
+                    goal={goal}
+                    disabled={committing}
+                    onPick={setGoal}
+                  />
+                )}
+                {needsReason ? null : arrows.length === 0 ? (
+                  <div className="training-instructions">
+                    <p className="training-instructions-main">Find a move that holds.</p>
+                    {showStakes && <p className="training-hint">Drag a piece to draw your move.</p>}
+                  </div>
+                ) : (
+                  <>
+                    <ul className="training-candidates" aria-label="Candidate moves">
+                      {arrows.map((a, i) => {
+                        const mark = pieceOn(answering.fen, a.from)
+                        const san = arrowSan(answering.fen, a)
+                        return (
+                          <li
+                            key={`${a.from}${a.to}`}
+                            className={i === selected ? 'is-chosen' : undefined}
+                            onPointerEnter={e => e.pointerType === 'mouse' && setPointed(i)}
+                            onPointerLeave={() => setPointed(null)}
+                          >
+                            <button className="training-candidate" disabled={committing} onClick={() => setSelected(i)} aria-pressed={i === selected}>
+                              {mark && <PieceMark {...mark} />}
+                              {san}
+                            </button>
+                            <button className="training-remove" disabled={committing} onClick={() => removeArrow(i)} aria-label={`Remove ${san}`}>
+                              <X size={16} aria-hidden />
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
+
+            <div className="training-actions">
+              {phase.name === 'error' && <p className="training-problem">{phase.message}</p>}
+              <button
+                className="training-btn training-btn-primary"
+                disabled={!chosen || committing}
+                aria-keyshortcuts="Enter Control+Enter Meta+Enter"
+                onClick={() => chosen && commit(arrowUci(chosen))}
+              >
+                <span>{committing && !showing ? 'Committing' : 'Commit'}</span>
+                {chosen && <span className="training-btn-move">{arrowSan(answering.fen, chosen)}</span>}
+              </button>
+              <button className="training-btn training-btn-quiet training-show" disabled={committing} onClick={() => commit(null)}>
+                Just show me
+              </button>
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {phase.name === 'punish' && (
@@ -379,7 +452,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
             startEvalCp={phase.commit.eval_cp ?? 0}
             size={size}
             context={phase.kind === 'punish' && !phase.watched ? 'same-move' : 'watch'}
-            onDone={() => setPhase({ ...phase, name: 'reveal', watched: true })}
+            onDone={from => setPhase({ ...phase, name: 'reveal', watched: true, from })}
           />
         </div>
       )}
@@ -391,16 +464,19 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
           kind={phase.kind}
           commit={phase.commit}
           chosenMove={phase.chosen}
+          stage
           size={size}
           onNext={next}
           watched={phase.watched}
+          seen={phase.seen}
+          from={phase.from}
           nextLabel={nextButtonLabel(upcoming)}
-          onWatch={() => setPhase({ ...phase, name: 'punish' })}
-          onWatchAlternative={alternative ? () => setPhase({ ...phase, name: 'alternative' }) : undefined}
-          onThreat={() => setPhase({ ...phase, name: 'threat' })}
+          onWatch={() => setPhase({ ...phase, name: 'punish', seen: true })}
+          onWatchAlternative={alternative ? () => setPhase({ ...phase, name: 'alternative', seen: true }) : undefined}
+          onThreat={() => setPhase({ ...phase, name: 'threat', seen: true })}
           playHref={revealPlayHref(mode, phase.commit)}
           share={phase.commit.shareable ? { mode, positionId: phase.position.position_id } : null}
-          onCounterfactual={phase.commit.counterfactual ? () => setPhase({ ...phase, name: 'counterfactual' }) : undefined}
+          onCounterfactual={phase.commit.counterfactual ? () => setPhase({ ...phase, name: 'counterfactual', seen: true }) : undefined}
         />
       )}
 
@@ -422,7 +498,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
             evals={[]}
             size={size}
             context="alternative"
-            onDone={() => setPhase({ ...phase, name: 'reveal' })}
+            onDone={from => setPhase({ ...phase, name: 'reveal', from })}
           />
         </div>
       )}
@@ -438,20 +514,27 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
             startEvalCp={phase.commit.reason.checks.evals.before?.cp ?? phase.commit.eval_cp ?? 0}
             size={size}
             context="threat"
-            onDone={() => setPhase({ ...phase, name: 'reveal' })}
+            onDone={from => setPhase({ ...phase, name: 'reveal', from })}
           />
         </div>
       )}
 
-      {phase.name === 'intro' && <TrainingIntro onStart={startFromIntro} />}
+      {phase.name === 'intro' && <TrainingIntro onStart={startFromIntro} size={size} />}
 
-      {phase.name === 'loading' && <p className="training-hint training-loading">Setting up the board</p>}
+      {phase.name === 'loading' && (
+        <div className="training-grid">
+          <div className="board-placeholder training-loading-board" aria-hidden />
+          <div className="training-panel">
+            <p className="training-hint training-loading">Setting up the board</p>
+          </div>
+        </div>
+      )}
 
-      {phase.name === 'done' && <SessionEnd openLoop={phase.openLoop} summary={phase.summary} onAgain={restart} />}
+      {phase.name === 'done' && <SessionEnd openLoop={phase.openLoop} summary={phase.summary} onAgain={restart} size={size} />}
 
-      {phase.name === 'signin' && <SignedOutTraining />}
+      {phase.name === 'signin' && <SignedOutTraining size={size} />}
 
-      {phase.name === 'error' && (
+      {phase.name === 'error' && !answering && (
         <div className="training-done">
           <p className="training-open-loop">{phase.message}</p>
           <div className="training-actions">

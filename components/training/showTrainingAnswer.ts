@@ -18,3 +18,11 @@ export function showTrainingAnswer(root: HTMLElement | null) {
     next.scrollIntoView({ block: 'end', inline: 'nearest' })
   }
 }
+
+export function showTrainingBoard(root: HTMLElement | null) {
+  if (!root || root.clientWidth >= 700) return
+  const grid = root.querySelector<HTMLElement>('.training-grid')
+  if (!grid) return
+  const inset = parseFloat(window.getComputedStyle(grid).scrollMarginTop) || 0
+  if (Math.abs(grid.getBoundingClientRect().top - inset) > 1) grid.scrollIntoView({ block: 'start', inline: 'nearest' })
+}

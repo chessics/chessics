@@ -293,6 +293,10 @@ coords.squares:nth-of-type(even) :nth-child(even) {
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
+  .cg-wrap,
+  .cg-wrap * {
+    transition-property: none !important;
+  }
 }
 
 .review-layout {

@@ -14,16 +14,20 @@ import {
   squaresNamed,
   type RevealKind,
 } from '@/lib/training/reveal'
+import { bestMoveAside, briefLines, briefReason } from '@/lib/training/brief'
+import { shorterLast } from '@/lib/board/arrow-motion'
 import { withLitSquares } from '@/lib/board/squares'
 import { returnLabel } from '@/lib/training/summary'
 import { tagLabel } from '@/lib/training/session'
 import { GOAL_LABEL, reasonWords, type CheckStatus, type GoalCheck } from '@/lib/training/reason'
 import { keyBelongsToControl } from '@/lib/training/shortcut'
+import { scrollBehavior } from '@/lib/motion'
 import ShareButton from './ShareButton'
 import type { ShareMode } from '@/lib/share/api-types'
 
 interface RevealProps {
   children?: ReactNode
+  stage?: boolean
   fen: string
   orientation: 'white' | 'black'
   kind: RevealKind
@@ -33,6 +37,8 @@ interface RevealProps {
   chosenMove: string | null
   size: number
   watched: boolean
+  seen?: boolean
+  from?: string
   nextLabel: string
   onNext: () => void
   onWatch: () => void
@@ -71,6 +77,17 @@ function sanAfter(fen: string, first: string, reply: string): string | null {
   }
 }
 
+function keyLabel(label: string, standing: string | null): ReactNode {
+  const [name, note] = label.replace(/\)$/, '').split(' (')
+  const aside = standing ?? note
+  return aside ? <>{name} <small>{aside.replace(' by the engine', '')}</small></> : name
+}
+
+function entrance(own: boolean, afterReplay: boolean): Pick<BoardShape, 'enter' | 'wait'> {
+  if (own) return afterReplay ? {} : { enter: 'ink' }
+  return afterReplay ? { enter: 'draw', wait: 250 } : { enter: 'draw' }
+}
+
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
@@ -86,20 +103,31 @@ function checkWords(c: GoalCheck): string {
   return `${words[c.status]}${numbers}`
 }
 
-export default function Reveal({ fen, orientation, kind, commit, showGameMove = false, awaitingReply = false, chosenMove, size, watched, nextLabel, onNext, onWatch, onThreat, onWatchAlternative, playHref = null, share = null, onCounterfactual, children }: RevealProps) {
+export default function Reveal({ fen, orientation, kind, commit, showGameMove = false, awaitingReply = false, chosenMove, size, watched, seen = false, from, nextLabel, onNext, onWatch, onThreat, onWatchAlternative, playHref = null, share = null, onCounterfactual, stage = false, children }: RevealProps) {
   const chosenSan = sanOf(fen, chosenMove)
   const consequence = immediateGameConsequence(fen, commit.root_move_uci, commit.refutation_line)
-  const moveLines = revealLines(kind, commit, chosenSan, awaitingReply ? `In your game you played ${commit.root_move_san}.` : consequence)
+  const moveLines = (stage ? briefLines : revealLines)(kind, commit, chosenSan, awaitingReply ? `In your game you played ${commit.root_move_san}.` : consequence)
+  const quotes = (text: string) => (stage ? text.replace(/'/g, '’') : text)
+  const watchLabel = stage ? 'See your game' : 'See what happened in your game'
+  const bestAside = bestMoveAside(kind, commit, chosenSan)
   const reason = commit.reason ?? null
   const sameMove = chosenMove !== null && commit.best_move !== null && chosenMove.slice(0, 4) === commit.best_move.slice(0, 4)
-  const reasonText = reason ? reasonWords(reason, chosenSan, commit.best_move_san, sameMove) : null
+  const said = reason ? reasonWords(reason, chosenSan, commit.best_move_san, sameMove) : null
+  const reasonText = said && stage ? { ...said, lines: briefReason(said.lines) } : said
   const threat = reason?.checks?.threat ?? null
   const threatSan = threat && chosenMove ? sanAfter(fen, chosenMove, threat.move) : null
   const lines = [...(reasonText?.lines ?? []), ...moveLines]
 
   const verdictRef = useFocusWhenLost<HTMLParagraphElement>(commit.position_id)
   const arrows = revealArrows(kind, commit, chosenMove, showGameMove)
-  const arrowShapes: BoardShape[] = arrows.map(a => ({ orig: a.from, dest: a.to, brush: BRUSH[a.role], hilite: true }))
+  const arrowShapes: BoardShape[] = shorterLast(arrows).map(a => ({
+    orig: a.from,
+    dest: a.to,
+    brush: BRUSH[a.role],
+    hilite: true,
+    ...(stage ? { width: a.role === 'held' ? 12 : 10 } : {}),
+    ...(stage && !seen ? entrance(chosenMove?.slice(0, 4) === `${a.from}${a.to}`, watched) : {}),
+  }))
 
   const shapes = withLitSquares(arrowShapes, squaresNamed(lines.join(' ')))
 
@@ -127,31 +155,35 @@ export default function Reveal({ fen, orientation, kind, commit, showGameMove = 
   const g = commit.grading
   const signed = (cp: number) => `${cp > 0 ? '+' : ''}${cp} cp`
 
+  const reasonBlock = reasonText?.declared && reasonText.lines.length > 0 && (
+      <div className="training-reason">
+        <p className="training-reason-declared">{reasonText.declared}</p>
+        {reasonText.lines.map(line => (
+          <p key={line} className="training-sentence">{quotes(line)}</p>
+        ))}
+      </div>
+    )
+
+  const returns = commit.next_return && <p className="training-hint training-return">{quotes(returnLabel(commit.next_return))}</p>
+
   return (
-    <div className="training-grid">
-      <ChessBoard fen={fen} orientation={orientation} shapes={shapes} size={size} />
+    <div className="training-grid" data-stage="reveal">
+      <ChessBoard fen={fen} from={from} orientation={orientation} shapes={shapes} size={size} />
 
       <div className="training-panel training-reveal-panel">
         <p ref={verdictRef} tabIndex={-1} className={`training-verdict training-verdict-${kind} focus-landing`}>
-          {revealVerdict(kind)}
+          {quotes(revealVerdict(kind))}
         </p>
 
-        {commit.next_return && <p className="training-hint">{returnLabel(commit.next_return)}</p>}
+        {!stage && returns}
 
-        {reasonText?.declared && (
-          <div className="training-reason">
-            <p className="training-reason-declared">{reasonText.declared}</p>
-            {reasonText.lines.map(line => (
-              <p key={line} className="training-sentence">{line}</p>
-            ))}
-          </div>
-        )}
+        {!stage && reasonBlock}
 
         <ul className="training-key" aria-label="What the arrows mean">
           {arrows.map(a => (
             <li key={a.role}>
               <span className={`training-swatch training-swatch-${a.role}`} aria-hidden />
-              <span className="training-key-label">{ARROW_KEY[a.role]}</span>
+              <span className="training-key-label">{stage ? keyLabel(ARROW_KEY[a.role], a.role === 'held' ? bestAside : null) : ARROW_KEY[a.role]}</span>
               <span className="training-key-move">{sanFor(a.role)}</span>
             </li>
           ))}
@@ -159,22 +191,28 @@ export default function Reveal({ fen, orientation, kind, commit, showGameMove = 
 
         <div className="training-lines">
           {moveLines.map(line => (
-            <p key={line} className="training-sentence">{line}</p>
+            <p key={line} className="training-sentence">{quotes(line)}</p>
           ))}
         </div>
 
+        {stage && reasonBlock}
+
         {!consequence && r && r.games_analysed > 0 && (
           <p className="training-recurrence">
-            {capitalise(tagLabel(r.tag))}: the same kind of slip shows up in {r.games_with_tag} of your {r.games_analysed} games.
-            {r.exposure_ordinal > 1 && ` You've seen this position ${r.exposure_ordinal} times now.`}
+            {stage
+              ? `${capitalise(tagLabel(r.tag))}: ${r.games_with_tag} of your ${r.games_analysed} games.`
+              : `${capitalise(tagLabel(r.tag))}: the same kind of slip shows up in ${r.games_with_tag} of your ${r.games_analysed} games.`}
+            {!stage && r.exposure_ordinal > 1 && ` You've seen this position ${r.exposure_ordinal} times now.`}
           </p>
         )}
+
+        {stage && returns}
 
         <div className="training-actions">
           {watchFirst ? (
             <>
               <button className="training-btn training-btn-primary" onClick={onWatch}>
-                See what happened in your game
+                {watchLabel}
               </button>
               <button className="training-btn training-btn-quiet" data-training-next onClick={onNext}>
                 {nextLabel}
@@ -187,11 +225,15 @@ export default function Reveal({ fen, orientation, kind, commit, showGameMove = 
               </button>
               {hasLine && (
                 <button className="training-btn training-btn-quiet" onClick={onWatch}>
-                  {watched ? 'Watch again' : 'See what happened in your game'}
+                  {watched ? 'Watch again' : watchLabel}
                 </button>
               )}
             </>
           )}
+        </div>
+
+        {(onWatchAlternative || threat || playHref || onCounterfactual || share) && (
+        <div className="training-more">
           {onWatchAlternative && chosenSan && (
             <button className="training-btn training-btn-quiet" onClick={onWatchAlternative}>
               See the reply to {chosenSan}
@@ -214,8 +256,14 @@ export default function Reveal({ fen, orientation, kind, commit, showGameMove = 
           )}
           {share && <ShareButton mode={share.mode} positionId={share.positionId} />}
         </div>
+        )}
 
-        <details className="training-receipt">
+        <details
+          className="training-receipt"
+          onToggle={e => {
+            if (stage && e.currentTarget.open) e.currentTarget.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
+          }}
+        >
           <summary>Receipt</summary>
           <dl>
             <dt>Engine</dt>

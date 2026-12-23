@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react'
-import ChessBoard from '@/components/workbench/ChessBoard'
+import ChessBoard, { type BoardShape } from '@/components/workbench/ChessBoard'
 import EvalBar from './EvalBar'
 import { buildReplay, replayStatus } from '@/lib/training/replay'
+import { newStanding } from '@/lib/training/brief'
 import { standingClause, standingDirection } from '@/lib/training/reveal'
 import { useFocusWhenLost } from './focus'
 import { keyBelongsToControl } from '@/lib/training/shortcut'
+import { keepAboveFoot } from './keepAboveFoot'
 
 interface LosingBranchProps {
   fen: string
@@ -19,7 +21,7 @@ interface LosingBranchProps {
   rootEvalCp?: number
   size: number
   context: 'same-move' | 'watch' | 'threat' | 'alternative'
-  onDone: () => void
+  onDone: (fen: string) => void
 }
 
 const REPLAY_COPY = {
@@ -36,7 +38,7 @@ const tone = standingDirection
 
 function statusWords(word: string): string {
   const clause = standingClause(word, 'present')
-  return clause.charAt(0).toUpperCase() + clause.slice(1)
+  return (clause.charAt(0).toUpperCase() + clause.slice(1)).replace(/'/g, '’')
 }
 
 export default function LosingBranch({
@@ -65,8 +67,8 @@ export default function LosingBranch({
   const finish = useCallback(() => {
     if (doneRef.current) return
     doneRef.current = true
-    onDone()
-  }, [onDone])
+    onDone(frames[index].fen)
+  }, [onDone, frames, index])
 
   useEffect(() => {
     if (!playing) return
@@ -77,6 +79,11 @@ export default function LosingBranch({
     const t = setTimeout(() => setIndex(i => Math.min(i + 1, last)), index === 0 ? HOLD_START_MS : STEP_MS)
     return () => clearTimeout(t)
   }, [index, playing, last])
+
+  const currentRef = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    keepAboveFoot(currentRef.current)
+  }, [index])
 
   const step = (d: number) => {
     setPlaying(false)
@@ -109,9 +116,19 @@ export default function LosingBranch({
   const now = status.standing
 
   const ownMove = context === 'threat' || context === 'alternative'
-  const shapes =
-    index === 1 && frame.lastMove
-      ? [{ orig: frame.lastMove[0], dest: frame.lastMove[1], brush: ownMove ? 'unchecked' : 'mistake', hilite: true }]
+  const rootMove = frames[1]?.lastMove
+  const shapes: BoardShape[] =
+    index <= 1 && rootMove
+      ? [
+          {
+            orig: rootMove[0],
+            dest: rootMove[1],
+            brush: ownMove ? 'unchecked' : 'mistake',
+            hilite: true,
+            width: 10,
+            ...(context === 'same-move' && index === 0 ? { enter: 'ink' as const } : {}),
+          },
+        ]
       : []
 
   return (
@@ -132,40 +149,41 @@ export default function LosingBranch({
         </div>
 
         <div className="replay-status">
-          <span className="replay-status-label">{status.label}</span>
+          <span className="replay-status-label">
+            {status.label.replace(' your move', '')}
+            {status.label.endsWith(' your move') && <span className="label-wide"> your move</span>}
+          </span>
           <span className={`replay-status-word is-${tone(now)}`}>{statusWords(now)}</span>
         </div>
 
         <ol className="replay-moves" aria-live="polite">
           {frames.slice(1, index + 1).map((f, i) => (
-            <li key={i} className={i + 1 === index ? 'is-current' : undefined}>
+            <li key={i} ref={i + 1 === index ? currentRef : undefined} className={i + 1 === index ? 'is-current' : undefined}>
               <span className="replay-san">
                 {f.ply!.label} {f.ply!.san}
               </span>
               <span className={`replay-who is-${f.ply!.mover}`}>{f.ply!.mover === 'you' ? 'you' : 'opponent'}</span>
               <span className="replay-after">
                 {f.ply!.event && <span className="replay-event">{f.ply!.event}</span>}
-                {f.ply!.standing && <span className={`replay-standing is-${tone(f.ply!.standing)}`}>{f.ply!.standing}</span>}
+                {newStanding(frames, i + 1) && <span className={`replay-standing is-${tone(f.ply!.standing!)}`}>{f.ply!.standing}</span>}
               </span>
             </li>
           ))}
-          {index === 0 && <li className="replay-waiting">{ownMove ? 'Your move is next.' : 'Your game move is next.'}</li>}
+          {index === 0 && ownMove && <li className="replay-waiting">Your move is next.</li>}
         </ol>
 
-        <div className="replay-controls">
-          <button className="replay-icon" onClick={() => step(-1)} disabled={index === 0} aria-label="Previous move">
-            <ChevronLeft size={18} />
-          </button>
-          <button className="replay-icon" onClick={togglePlay} aria-label={index >= last ? 'Replay' : playing ? 'Pause' : 'Play'}>
-            {index >= last ? <RotateCcw size={16} /> : playing ? <Pause size={16} /> : <Play size={16} />}
-          </button>
-          <button className="replay-icon" onClick={() => step(1)} disabled={index >= last} aria-label="Next move">
-            <ChevronRight size={18} />
-          </button>
-          <span className="replay-keys">← → to step, space to pause</span>
-        </div>
-
         <div className="training-actions">
+          <div className="replay-controls">
+            <button className="replay-icon" onClick={() => step(-1)} disabled={index === 0} aria-label="Previous move" aria-keyshortcuts="ArrowLeft" title="Back (←)">
+              <ChevronLeft size={18} />
+            </button>
+            <button className="replay-icon" onClick={togglePlay} aria-label={index >= last ? 'Replay' : playing ? 'Pause' : 'Play'} aria-keyshortcuts="Space" title={playing ? 'Pause (space)' : 'Play (space)'}>
+              {index >= last ? <RotateCcw size={16} /> : playing ? <Pause size={16} /> : <Play size={16} />}
+            </button>
+            <button className="replay-icon" onClick={() => step(1)} disabled={index >= last} aria-label="Next move" aria-keyshortcuts="ArrowRight" title="Forward (→)">
+              <ChevronRight size={18} />
+            </button>
+          </div>
           <button
             className={`training-btn ${index >= last ? 'training-btn-primary' : ''}`}
             onClick={finish}
@@ -174,7 +192,7 @@ export default function LosingBranch({
               ? 'Back to the answer'
               : index >= last
                 ? 'See the answer'
-                : 'Skip to the answer'}
+                : <span>Skip<span className="label-wide"> to the answer</span></span>}
           </button>
         </div>
       </div>

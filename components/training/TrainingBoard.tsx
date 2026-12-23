@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Key } from 'chessground/types'
 import type { DrawShape } from 'chessground/draw'
 import 'chessground/assets/chessground.base.css'
@@ -8,6 +8,7 @@ import 'chessground/assets/chessground.cburnett.css'
 import { Chessground } from 'chessground'
 import BoardMarks from '@/components/board/BoardMarks'
 import { boardAnimation } from '@/lib/motion'
+import { enterArrows } from '@/lib/board/arrow-motion'
 import type { PreviousMove } from '@/lib/training/previous-move'
 import {
   arrowFromMove,
@@ -33,6 +34,7 @@ interface TrainingBoardProps {
   onSelectArrow: (index: number) => void
   size: number
   locked?: boolean
+  onConfirm?: () => void
   onAnnounce?: (text: string) => void
   fixedArrows?: { from: string; to: string }[]
   introDelay?: number
@@ -42,6 +44,8 @@ type Dests = Map<Key, Key[]>
 
 const NO_FIXED: { from: string; to: string }[] = []
 
+const useBoardEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
 const MOVE_ANIMATION_MS = 220
 const SNAP_BACK_SETTLE_MS = MOVE_ANIMATION_MS + 60
 
@@ -50,8 +54,8 @@ const BRUSHES = {
   red: { key: 'red', color: '#882020', opacity: 0.8, lineWidth: 10 },
   blue: { key: 'blue', color: '#003088', opacity: 0.8, lineWidth: 10 },
   yellow: { key: 'yellow', color: '#e68f00', opacity: 0.8, lineWidth: 10 },
-  pencil: { key: 'pencil', color: '#e8e0d0', opacity: 0.45, lineWidth: 9 },
-  pencil_chosen: { key: 'pencil_chosen', color: '#e8e0d0', opacity: 0.9, lineWidth: 15 },
+  pencil: { key: 'pencil', color: '#f3ede2', opacity: 0.6, lineWidth: 8 },
+  pencil_chosen: { key: 'pencil_chosen', color: '#f3ede2', opacity: 1, lineWidth: 12 },
   played: { key: 'played', color: '#d6344f', opacity: 0.85, lineWidth: 12 },
 }
 
@@ -70,6 +74,7 @@ function toShapes(
     orig: a.from as Key,
     dest: a.to as Key,
     brush: i === selected ? 'pencil_chosen' : 'pencil',
+    modifiers: { hilite: true as const },
   })))
   if (cursor) shapes.push({ orig: cursor as Key, customSvg: { html: CURSOR_SVG } })
   return shapes
@@ -94,6 +99,7 @@ export default function TrainingBoard({
   onSelectArrow,
   size,
   locked = false,
+  onConfirm,
   onAnnounce,
   fixedArrows = NO_FIXED,
   introDelay = 0,
@@ -103,11 +109,12 @@ export default function TrainingBoard({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cgRef = useRef<any>(null)
   const introPending = useRef(false)
+  const seen = useRef<DrawnArrow[]>(arrows)
 
   const latest = useRef({ arrows, selected, onDraw, onSelectArrow, locked, fixedArrows, introDelay })
   latest.current = { arrows, selected, onDraw, onSelectArrow, locked, fixedArrows, introDelay }
 
-  useEffect(() => {
+  useBoardEffect(() => {
     if (!elRef.current) return
     let cancelled = false
     let frame: number | undefined
@@ -127,7 +134,7 @@ export default function TrainingBoard({
       })
     }
 
-    void Promise.resolve().then(() => {
+    const build = () => {
       if (cancelled || !elRef.current) return
       cgRef.current?.destroy()
       cgRef.current = Chessground(elRef.current, {
@@ -180,7 +187,8 @@ export default function TrainingBoard({
           })
         })
       }
-    })
+    }
+    build()
 
     return () => {
       cancelled = true
@@ -201,6 +209,12 @@ export default function TrainingBoard({
   const shownCursor = locked ? null : cursor
   useEffect(() => {
     cgRef.current?.setAutoShapes(toShapes(arrows, selected, shownCursor, fixedArrows))
+    const before = seen.current
+    seen.current = arrows
+    const added = arrows.filter(a => !before.some(b => b.from === a.from && b.to === a.to))
+    if (added.length && elRef.current) {
+      enterArrows(elRef.current, added.map(a => ({ orig: a.from, dest: a.to, enter: 'draw' as const })), { duration: 200 })
+    }
   }, [arrows, selected, shownCursor, fixedArrows])
 
   useEffect(() => {
@@ -242,6 +256,13 @@ export default function TrainingBoard({
       e.stopPropagation()
       return
     }
+    const chosen = selected === null ? null : arrows[selected]
+    if (e.key === 'Enter' && !e.repeat && !locked && onConfirm && chosen && keyState().picked === null && keyState().cursor === chosen.to) {
+      e.preventDefault()
+      e.stopPropagation()
+      onConfirm()
+      return
+    }
     const out = boardKey(keyState(), e.key, { fen, orientation, movingSide: turnColor, locked })
     if (!out.handled) return
     e.preventDefault()
@@ -254,7 +275,7 @@ export default function TrainingBoard({
       cgSelect(out.draw.from)
       cgRef.current?.selectSquare(out.draw.to as Key)
     }
-    if (out.say) onAnnounce?.(out.say)
+    if (out.say) onAnnounce?.(out.draw && onConfirm ? `${out.say} Enter again to commit.` : out.say)
   }
 
   return (

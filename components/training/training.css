@@ -255,6 +255,17 @@
   align-items: center;
 }
 
+.training-more {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.training-actions > .replay-controls {
+  flex: 1 0 100%;
+}
+
 .training-btn {
   font-family: 'Geist', sans-serif;
   font-size: 15px;
@@ -513,53 +524,6 @@
 
 .stakes-bar.is-trained.is-win {
   background: var(--text);
-}
-
-.stakes-mark {
-  position: absolute;
-  left: 50%;
-  bottom: -10px;
-  width: 4px;
-  height: 4px;
-  transform: translateX(-50%);
-  background: var(--text-muted);
-}
-
-.stakes-legend {
-  margin: 8px 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  font-size: 14px;
-  color: var(--text-muted);
-}
-
-.stakes-key {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-left: 6px;
-}
-
-.stakes-key:first-child {
-  margin-left: 0;
-}
-
-.stakes-key.is-loss {
-  background: var(--oxblood);
-}
-
-.stakes-key.is-draw {
-  background: var(--gold);
-}
-
-.stakes-key.is-win {
-  background: var(--text);
-}
-
-.stakes-legend-note {
-  flex-basis: 100%;
 }
 
 .replay-board {

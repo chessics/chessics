@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createGradingEngine } from '@/lib/training/grading-engine'
 import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
 import { courseAnswerChecked, type CourseAnswer } from '@/lib/course/answer'
-import type { CourseMove } from '@/lib/course/course'
+import { readTryRows } from '@/lib/course/try-rows'
 import { openTry, TRY_REF, tryRefKey } from '@/lib/course/try-ref'
 
 export const dynamic = 'force-dynamic'
@@ -41,27 +41,12 @@ export async function POST(req: NextRequest) {
   if (!target) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE_HEADERS })
   const { gameId, ply } = target
 
-  const game = await supabase.from('games').select('id, user_color').eq('id', gameId).eq('user_id', user.id).maybeSingle()
-  if (game.error) return NextResponse.json({ error: 'read_failed' }, { status: 500, headers: NO_STORE_HEADERS })
-  const color = (game.data as { user_color: 'white' | 'black' | null } | null)?.user_color
-  if (!color) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE_HEADERS })
+  const read = await readTryRows(supabase, user.id, gameId, ply)
+  if (read === 'failed') return NextResponse.json({ error: 'read_failed' }, { status: 500, headers: NO_STORE_HEADERS })
+  if (!read) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE_HEADERS })
+  const { row, previous, color } = read
 
-  const rows = await supabase
-    .from('moves')
-    .select('game_id, ply_number, san, fen_before, fen_after, eval_before, eval_after')
-    .eq('game_id', gameId)
-    .in('ply_number', [ply - 1, ply])
-  if (rows.error) return NextResponse.json({ error: 'read_failed' }, { status: 500, headers: NO_STORE_HEADERS })
-  const byPly = new Map(
-    ((rows.data ?? []) as CourseMove[]).map(m => [
-      m.ply_number,
-      { ...m, eval_before: m.eval_before === null ? null : Number(m.eval_before), eval_after: m.eval_after === null ? null : Number(m.eval_after) },
-    ])
-  )
-  const row = byPly.get(ply)
-  if (!row) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE_HEADERS })
-
-  const answer = await courseAnswerChecked(row, byPly.get(ply - 1), color, move, createGradingEngine())
+  const answer = await courseAnswerChecked(row, previous, color, move, createGradingEngine())
   if (answer === 'not_a_chapter_position') return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE_HEADERS })
   if (answer === 'illegal_move') return NextResponse.json({ error: 'illegal_move' }, { status: 400, headers: NO_STORE_HEADERS })
   return NextResponse.json(pick(answer), { headers: NO_STORE_HEADERS })

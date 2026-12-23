@@ -4,7 +4,8 @@ import LandingSquareStudy from '@/components/course/LandingSquareStudy'
 import { accountScope, scopeAccountId } from '@/lib/accounts/active'
 import { loadCourse } from '@/lib/course/load'
 import { courseLesson, lessonProps } from '@/lib/course/landing-lesson'
-import { chaptersEnabled, reportV2Enabled } from '@/lib/flags'
+import { progressAccount } from '@/lib/course/progress'
+import { chaptersEnabled, courseCheckEnabled, reportV2Enabled } from '@/lib/flags'
 import { createClient } from '@/lib/supabase/server'
 import { sealTry, tryRefKey } from '@/lib/course/try-ref'
 
@@ -21,7 +22,8 @@ export default async function LandingSquarePage() {
   } = await supabase.auth.getUser()
   if (!user) redirect('/course')
   const scope = await accountScope(supabase, user.id).catch(() => null)
-  const rows = scope ? await loadCourse({ supabase, userId: user.id, accountId: scopeAccountId(scope), withholdReportBoards: reportV2Enabled() }) : null
+  const check = courseCheckEnabled() && scope !== null && progressAccount(scopeAccountId(scope)) !== undefined
+  const rows = scope ? await loadCourse({ supabase, userId: user.id, accountId: scopeAccountId(scope), withholdReportBoards: reportV2Enabled(), withSaves: check }) : null
   const key = tryRefKey()
   if (!rows || !key) {
     return (

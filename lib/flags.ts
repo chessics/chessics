@@ -7,6 +7,7 @@ export const FLAGS = {
   progressPage: false,
   chapters: false,
   courseProgress: false,
+  courseCheck: false,
   reviewMoveWhy: false,
   reviewTryFirst: false,
   reviewTheirReply: false,
@@ -121,6 +122,10 @@ export function chaptersEnabled(env: Record<string, string | undefined> = proces
 
 export function courseProgressEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return chaptersEnabled(env) && (env.COURSE_PROGRESS === 'on' || FLAGS.courseProgress)
+}
+
+export function courseCheckEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return chaptersEnabled(env) && (env.COURSE_CHECK === 'on' || FLAGS.courseCheck)
 }
 
 export function reportV2Enabled(env: Record<string, string | undefined> = process.env): boolean {

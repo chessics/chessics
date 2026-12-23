@@ -1,4 +1,5 @@
 import { buildCourse, chapterBySlug, type Course, type CourseGame, type CourseMove, type CourseOptions } from './course'
+import { finishOf, placeOf, type SealFinish, type TryRow } from './finish'
 import { courseLesson, lessonGames } from './landing-lesson'
 import { pathProps, type PathProps } from './props'
 import { chapterSteps, type ChapterSteps, type SealTry } from './steps'
@@ -17,8 +18,16 @@ export interface Built {
   analysed: readonly string[]
 }
 
-export function pathPropsFromBuilt(built: Built): PathProps {
-  return pathProps(built.course)
+export function pathPropsFromBuilt(built: Built, tries?: { rows: readonly TryRow[]; now: number }): PathProps {
+  const path = pathProps(built.course)
+  if (!tries) return path
+  const place = Object.fromEntries(built.course.chapters.filter(c => c.open).map(c => [c.slug, placeOf(built.course, c.key, tries.rows, tries.now)]))
+  return { ...path, places: place }
+}
+
+export interface FinishInput {
+  rows: readonly TryRow[]
+  seal: SealFinish
 }
 
 export interface ChapterPage {
@@ -33,11 +42,12 @@ export function chapterPageProps(
   now: number,
   finishedAt: string | null,
   seal: SealTry,
-  options: CourseOptions = {}
+  options: CourseOptions = {},
+  finish?: FinishInput
 ): ChapterPage | null {
   if (!chapterBySlug(slug)) return null
   const built = { course: buildCourse(rows.games, rows.moves, options), analysed: rows.moves.map(m => m.game_id) }
-  return chapterPropsFromBuilt(rows.games, built, slug, now, finishedAt, seal)
+  return chapterPropsFromBuilt(rows.games, built, slug, now, finishedAt, seal, finish)
 }
 
 export function chapterPropsFromBuilt(
@@ -46,14 +56,15 @@ export function chapterPropsFromBuilt(
   slug: string,
   now: number,
   finishedAt: string | null,
-  seal: SealTry
+  seal: SealTry,
+  finish?: FinishInput
 ): ChapterPage | null {
   const text = chapterBySlug(slug)
   if (!text) return null
   const { course } = built
   const chapter = course.chapters.find(c => c.key === text.key)
   if (!chapter?.open) return null
-  const steps = chapterSteps(course, text.key, games, new Set(built.analysed), now, finishedAt, seal)
+  const steps = chapterSteps(course, text.key, games, new Set(built.analysed), now, finishedAt, seal, finish && finishOf(course, text.key, finish.rows, now, finish.seal))
   if (!steps) return null
   const lesson = courseLesson(course)
   const asked = new Set(lessonGames(lesson))

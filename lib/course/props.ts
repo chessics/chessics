@@ -1,4 +1,5 @@
 import type { ChapterSummary, Course, CourseGame } from './course'
+import type { FinishPlace } from './finish'
 import { HABITS } from './habits'
 import { courseLesson, lessonGames } from './landing-lesson'
 import { pathBoard, type PathBoard } from './path-boards'
@@ -25,6 +26,7 @@ export interface PathProps {
   games: number
   chapters: PathChapter[]
   current: PathCurrent | null
+  places?: Record<string, FinishPlace>
 }
 
 export function pathProps(course: Course): PathProps {

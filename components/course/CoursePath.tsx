@@ -5,8 +5,10 @@ import Link from 'next/link'
 import { pathDoor, rawPlaces, readPlaces } from '@/lib/course/place'
 import { CHAPTER_STEPS } from '@/lib/course/steps-names'
 import type { PathChapter, PathCurrent, PathProps } from '@/lib/course/props'
+import type { FinishPlace } from '@/lib/course/finish'
 import { scrollBehavior } from '@/lib/motion'
 import { GameRows, GameStage, how } from './GameBoards'
+import { useDay } from './Finish'
 import { EXAMPLES } from './path-examples'
 import { Plays, plural } from './shared'
 import './course.css'
@@ -20,21 +22,33 @@ const usePlaces = () => readPlaces(useSyncExternalStore(listen, () => rawPlaces(
 
 const DONE = CHAPTER_STEPS.length - 1
 
+const placed = (path: PathProps, slug: string, local: number): number => {
+  const p = path.places?.[slug]
+  return !p ? local : p.phase === 'practice' ? Math.min(local, DONE - 1) : DONE
+}
+
+function Stands({ place }: { place: FinishPlace }) {
+  const day = useDay(place.phase === 'waiting' ? place.on : null)
+  return <>{place.phase === 'learned' ? 'Learned' : place.phase === 'check' ? 'Ready to prove' : `Prove it opens on ${day}`}</>
+}
+
 export default function CoursePath({ path, base = '/course' }: { path: PathProps; base?: string }) {
   const { current } = path
-  const places = usePlaces()
+  const local = usePlaces()
+  const places = Object.fromEntries(path.chapters.map(c => [c.slug, placed(path, c.slug, local[c.slug] ?? 0)]))
   if (!current) return <NothingYet path={path} />
   const others = path.chapters.filter(c => c.n !== current.n)
+  const ready = path.chapters.find(c => path.places?.[c.slug]?.phase === 'check') ?? null
   const next = others.find(c => c.open && (places[c.slug] ?? 0) < DONE) ?? null
   return (
     <div className="course-root path-root" data-testid="course-path">
-      <Now current={current} games={path.games} base={base} at={places[current.slug] ?? 0} next={next} nextAt={next ? places[next.slug] ?? 0 : 0} />
+      <Now current={current} games={path.games} base={base} at={places[current.slug] ?? 0} next={next} nextAt={next ? places[next.slug] ?? 0 : 0} place={path.places?.[current.slug]} ready={ready} />
       {others.length > 0 && (
         <section className="path-others" aria-labelledby="path-others-title">
           <h2 id="path-others-title">Also on your path</h2>
           <ol>
             {others.map(c => (
-              <Other key={c.slug} chapter={c} base={base} at={places[c.slug] ?? 0} />
+              <Other key={c.slug} chapter={c} base={base} at={places[c.slug] ?? 0} place={path.places?.[c.slug]} />
             ))}
           </ol>
         </section>
@@ -51,7 +65,7 @@ const Mini = ({ at }: { at: number }) => (
   </span>
 )
 
-function Other({ chapter: c, base, at }: { chapter: PathChapter; base: string; at: number }) {
+function Other({ chapter: c, base, at, place }: { chapter: PathChapter; base: string; at: number; place?: FinishPlace }) {
   const words = (
     <>
       <span className="path-n" aria-hidden="true">
@@ -70,7 +84,7 @@ function Other({ chapter: c, base, at }: { chapter: PathChapter; base: string; a
           {words}
           <span className="path-side">
             {at > 0 && <Mini at={at} />}
-            {at >= DONE ? 'Practice done' : at ? `Next: ${CHAPTER_STEPS[at].label}` : plural(c.games, 'game')}
+            {at >= DONE && place ? <Stands place={place} /> : at >= DONE ? 'Practice done' : at ? `Next: ${CHAPTER_STEPS[at].label}` : plural(c.games, 'game')}
           </span>
         </Link>
       ) : (
@@ -147,8 +161,8 @@ function mainDoor(current: PathCurrent, at: number, base: string, next: PathChap
   return { label: `${nextAt ? 'Continue' : 'Start'} chapter ${next.n}`, href: `${base}/${next.slug}${nextAt ? `?step=${CHAPTER_STEPS[nextAt].key}` : ''}` }
 }
 
-function Now({ current, games, base, at, next, nextAt }: { current: PathCurrent; games: number; base: string; at: number; next: PathChapter | null; nextAt: number }) {
-  const door = mainDoor(current, at, base, next, nextAt)
+function Now({ current, games, base, at, next, nextAt, place, ready }: { current: PathCurrent; games: number; base: string; at: number; next: PathChapter | null; nextAt: number; place?: FinishPlace;  ready: PathChapter | null }) {
+  const door = ready ? { label: `Prove chapter ${ready.n}`, href: `${base}/${ready.slug}?step=prove` } : mainDoor(current, at, base, next, nextAt)
   const again = pathDoor(current, at)
   const [k, setK] = useState(0)
   const [plays, setPlays] = useState(0)
@@ -190,20 +204,24 @@ function Now({ current, games, base, at, next, nextAt }: { current: PathCurrent;
           <Link className="course-btn course-btn-primary path-start" href={door.href}>
             {door.label}
           </Link>
-          {at >= DONE && (
+          {at >= DONE && !place && (
             <Link className="course-btn path-start" href={`${base}/${again.href}`}>
               {again.label}
             </Link>
           )}
         </div>
-        {at >= DONE && (
+        {at >= DONE && place?.phase !== 'check' && (
           <p className="path-next">
             {next ? (
               <>
-                Practice is done here.{' '}
+                {place ? <Stands place={place} /> : 'Practice is done here'}.{' '}
                 <span>
                   Next: <b>{next.habit}</b>
                 </span>
+              </>
+            ) : place ? (
+              <>
+                <Stands place={place} />.
               </>
             ) : (
               'Practice is done in every open chapter. Take it into your next games.'

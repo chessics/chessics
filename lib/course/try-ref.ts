@@ -5,7 +5,7 @@ const SALT = 'chessics'
 const IV = 12
 const TAG = 16
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-export const TRY_REF = /^[A-Za-z0-9_-]{40,200}$/
+export const TRY_REF = /^[A-Za-z0-9_-]{40,260}$/
 
 export interface TryTarget {
   gameId: string

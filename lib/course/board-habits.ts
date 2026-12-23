@@ -107,8 +107,8 @@ function computeExchange(fen: string, square: Square, top: boolean): number {
   return best
 }
 
-export function staticExchange(fen: string, square: Square): number {
-  return exchange(fen, square, true)
+export function staticExchange(fen: string, square: Square, top = true): number {
+  return exchange(fen, square, top)
 }
 
 export function exchangeCapture(fen: string, square: Square): Move | null {

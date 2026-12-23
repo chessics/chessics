@@ -6,8 +6,9 @@ import { loadCourse } from '@/lib/course/load'
 import { chapterBySlug } from '@/lib/course/course'
 import { chapterPropsFromBuilt } from '@/lib/course/pages'
 import { stepFrom } from '@/lib/course/steps-names'
-import { chaptersEnabled, courseProgressEnabled, reportV2Enabled } from '@/lib/flags'
+import { chaptersEnabled, courseCheckEnabled, courseProgressEnabled, reportV2Enabled } from '@/lib/flags'
 import { progressAccount, readFinishedAt } from '@/lib/course/progress'
+import { readTries, sealFinish } from '@/lib/course/tries'
 import { createClient } from '@/lib/supabase/server'
 import { sealTry, tryRefKey } from '@/lib/course/try-ref'
 
@@ -25,18 +26,22 @@ export default async function ChapterPage({ params, searchParams }: { params: { 
   } = await supabase.auth.getSession()
   if (!session) redirect('/course')
   const scope = await accountScope(supabase, session.user.id).catch(() => null)
-  const rows = scope
-    ? await loadCourse({ supabase, userId: session.user.id, accountId: scopeAccountId(scope), withholdReportBoards: reportV2Enabled() })
-    : null
-  if (!rows) {
+  const account = scope ? progressAccount(scopeAccountId(scope)) : undefined
+  const check = courseCheckEnabled() && account !== undefined
+  const [rows, tries] = await Promise.all([
+    scope
+      ? loadCourse({ supabase, userId: session.user.id, accountId: scopeAccountId(scope), withholdReportBoards: reportV2Enabled(), withSaves: check })
+      : null,
+    check ? readTries(supabase, session.user.id, account) : undefined,
+  ])
+  if (!rows || tries === null) {
     return (
       <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
         This chapter didn&apos;t load. Refresh to try again.
       </p>
     )
   }
-  const account = scope ? progressAccount(scopeAccountId(scope)) : undefined
-  const progress = courseProgressEnabled() && account !== undefined
+  const progress = !check && courseProgressEnabled() && account !== undefined
   const stored = progress
     ? await readFinishedAt(supabase, session.user.id, account, chapterBySlug(params.chapter)!.key).catch(() => 'failed' as const)
     : null
@@ -51,13 +56,15 @@ export default async function ChapterPage({ params, searchParams }: { params: { 
     )
   }
   const userId = session.user.id
-  const props = chapterPropsFromBuilt(rows.games, rows.built, params.chapter, Date.now(), finishedAt, t => sealTry(key, userId, t))
+  const props = chapterPropsFromBuilt(rows.games, rows.built, params.chapter, Date.now(), finishedAt, t => sealTry(key, userId, t),
+    tries && account !== undefined ? { rows: tries, seal: t => sealFinish(key, userId, { ...t, account }) } : undefined)
   if (!props) redirect('/course')
   return (
     <ChapterStudy
       steps={props.steps}
       games={props.games}
       checkUrl="/api/course/check"
+      finishUrl="/api/course/try"
       lesson={props.lesson ? '/course/landing-square' : undefined}
       at={stepFrom(searchParams?.step)}
       progress={progress && account !== undefined && finishedAt === null && stored !== 'failed' ? { url: '/api/course/progress', account } : undefined}

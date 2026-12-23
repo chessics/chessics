@@ -116,20 +116,21 @@ export async function readCourse(args: Args): Promise<CourseRows | null> {
 export async function loadCourse(
   args: Args & {
     withholdReportBoards: boolean
+    withSaves?: boolean
     store?: CourseStore | null
   }
 ): Promise<{ games: CourseGame[]; built: BuiltCourse } | null> {
   const store = args.store !== undefined ? args.store : courseStore()
-  const key = courseKey(args.userId, args.accountId, args.withholdReportBoards)
+  const key = courseKey(args.userId, args.accountId, args.withholdReportBoards, args.withSaves)
   const [games, saved] = await Promise.all([readCourseGames(args), readCachedCourse(store, key)])
   if (!games) return null
   const fingerprint = courseFingerprint(games)
-  const cached = parseCachedCourse(saved.value, fingerprint)
+  const cached = parseCachedCourse(saved.value, fingerprint, args.withSaves)
   if (cached) return { games: games.map(courseGame), built: cached }
   const moves = await readCourseMoves(args.supabase, games.map(g => g.id))
   if (!moves) return null
   const plain = games.map(courseGame)
-  const course = buildCourse(plain, moves, { withholdReportBoards: args.withholdReportBoards })
+  const course = buildCourse(plain, moves, { withholdReportBoards: args.withholdReportBoards, withSaves: args.withSaves })
   const built = { course, analysed: Array.from(new Set(moves.map(m => m.game_id))) }
   if (!saved.failed) await saveCachedCourse(store, key, fingerprint, built)
   return { games: plain, built }

@@ -3,6 +3,7 @@ import type { ChapterKey, ChapterSummary, Course, CourseGame, CourseInstance } f
 import { sortGames } from './course'
 import { HABITS } from './habits'
 import { pathBoard, type PathBoard } from './path-boards'
+import type { FinishShown } from './finish'
 import { needsGames, proveIt, type ProofHabit } from './prove-it'
 
 export const SEE_IT_BOARDS = 6
@@ -50,6 +51,7 @@ export interface ChapterSteps {
   practice: TryPosition[]
   timeline: Array<0 | 1 | 2>
   proof: ProofShown
+  finish?: FinishShown
 }
 
 export interface ProofShown {
@@ -82,7 +84,7 @@ function shown(x: CourseInstance): Shown {
 
 export const seen = (x: CourseInstance): SeenBoard => ({ ...shown(x), san: x.san, from: x.from, to: x.to })
 
-function tried(x: CourseInstance, seal: SealTry): TryPosition {
+export function tried(x: CourseInstance, seal: SealTry): TryPosition {
   const s = shown(x)
   return { ref: seal({ gameId: x.gameId, ply: x.ply }), fen: s.fen, color: s.color, lastMove: s.lastMove, moveNumber: s.moveNumber }
 }
@@ -137,6 +139,7 @@ export function tryable(course: Pick<Course, 'reportShown'>, chapter: Pick<Chapt
 }
 
 export function courseSplits(course: Course): { splits: Map<ChapterKey, Split>; tryGames: Set<string> } {
+  if (course.saves) return checkedSplits(course)
   const taken = new Set<string>()
   const open = course.chapters.filter(c => c.open)
   const firsts = new Map<ChapterKey, CourseInstance | null>()
@@ -162,6 +165,34 @@ export function courseSplits(course: Course): { splits: Map<ChapterKey, Split>; 
   return { splits, tryGames: taken }
 }
 
+export const SEE_IT_LEAST = 3
+
+function checkedSplits(course: Course): { splits: Map<ChapterKey, Split>; tryGames: Set<string> } {
+  const taken = new Set<string>()
+  const open = course.chapters.filter(c => c.open)
+  const firsts = new Map(open.map(c => {
+    const first = oneEach(tryable(course, c), taken)[0] ?? null
+    if (first) taken.add(first.gameId)
+    return [c.key, first] as const
+  }))
+  const parts = open.map(c => {
+    const fresh = oneEach(tryable(course, c), taken)
+    const free = new Set(tryable(course, c).map(x => x.gameId))
+    const shown = oneEach(c.instances, new Set([...Array.from(taken), ...Array.from(free)]))
+    const give = Math.min(Math.floor(fresh.length / 2), Math.max(0, SEE_IT_LEAST - shown.length))
+    const practice = fresh.slice(give)
+    for (const x of practice) taken.add(x.gameId)
+    return { key: c.key, give: fresh.slice(0, give), practice, instances: c.instances }
+  })
+  const splits = new Map<ChapterKey, Split>()
+  for (const { key, give, practice, instances } of parts) {
+    const own = give.filter(x => !taken.has(x.gameId))
+    const again = oneEach(instances, new Set([...Array.from(taken), ...own.map(x => x.gameId)]))
+    splits.set(key, { tryFirst: firsts.get(key) ?? null, practice, seeIt: [...own, ...again].slice(0, SEE_IT_BOARDS) })
+  }
+  return { splits, tryGames: taken }
+}
+
 export function chapterSteps(
   course: Course,
   key: ChapterKey,
@@ -169,7 +200,8 @@ export function chapterSteps(
   analysedIds: ReadonlySet<string>,
   now: number,
   finishedAt: string | null,
-  seal: SealTry
+  seal: SealTry,
+  finish?: FinishShown
 ): ChapterSteps | null {
   const chapter = course.chapters.find(c => c.key === key)
   if (!chapter) return null
@@ -186,9 +218,10 @@ export function chapterSteps(
     games: chapter.games,
     seeIt: seeIt.flatMap(x => pathBoard(x, seen(x)) ?? []),
     tryFirst: tryFirst ? tried(tryFirst, seal) : null,
-    practice: practice.map(x => tried(x, seal)),
+    practice: finish ? [] : practice.map(x => tried(x, seal)),
     timeline: timeline(played, chapter),
-    proof: proof(played, chapter, now, finishedAt),
+    proof: proof(played, chapter, now, finish?.phase === 'learned' ? finish.at : finishedAt),
+    ...(finish ? { finish } : {}),
   }
 }
 

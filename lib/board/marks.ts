@@ -23,11 +23,12 @@ export function cornerOf(square: string, side: Side): [number, number] {
   return side === 'white' ? [file, 7 - rank] : [7 - file, rank]
 }
 
-const TAIL = 0.32
-const HEAD = 0.44
-const HALF_HEAD = 0.27
+const TAIL = 0.36
+const HEAD = 0.36
+const HALF_HEAD = 0.26
+const HALF_SHAFT = 0.11
 
-export function arrowOf(mark: Mark, side: Side): { shaft: Array<[number, number]>; head: Array<[number, number]> } {
+export function arrowOf(mark: Mark, side: Side): Array<[number, number]> {
   const [ax, ay] = cornerOf(mark.from, side).map(n => n + 0.5)
   const [bx, by] = cornerOf(mark.to, side).map(n => n + 0.5)
   const wide = Math.abs(bx - ax)
@@ -40,11 +41,19 @@ export function arrowOf(mark: Mark, side: Side): { shaft: Array<[number, number]
   }
   const [ux, uy] = step([ax, ay], corner ?? [bx, by])
   const [vx, vy] = step(corner ?? [ax, ay], [bx, by])
+  const tail: [number, number] = [ax + ux * TAIL, ay + uy * TAIL]
   const neck: [number, number] = [bx - vx * HEAD, by - vy * HEAD]
-  return {
-    shaft: [[ax + ux * TAIL, ay + uy * TAIL], ...(corner ? [corner] : []), neck],
-    head: [[bx, by], [neck[0] - vy * HALF_HEAD, neck[1] + vx * HALF_HEAD], [neck[0] + vy * HALF_HEAD, neck[1] - vx * HALF_HEAD]],
+  const edge = (hand: 1 | -1): Array<[number, number]> => {
+    const s = HALF_SHAFT * hand
+    const h = HALF_HEAD * hand
+    return [
+      [tail[0] - uy * s, tail[1] + ux * s],
+      ...(corner ? [[corner[0] - (uy + vy) * s, corner[1] + (ux + vx) * s] as [number, number]] : []),
+      [neck[0] - vy * s, neck[1] + vx * s],
+      [neck[0] - vy * h, neck[1] + vx * h],
+    ]
   }
+  return [...edge(1), [bx, by], ...edge(-1).reverse()]
 }
 
 export interface Marks {
@@ -113,5 +122,5 @@ export function marksFor(drawn: Marks & { fen: string }, fen: string): Marks {
 }
 
 export function shownMarks({ marks, now }: Marks): Mark[] {
-  return now ? [...marks.filter(m => m.from !== now.from || m.to !== now.to), now] : marks
+  return now && now.from !== now.to ? [...marks.filter(m => m.from !== now.from || m.to !== now.to), now] : marks
 }

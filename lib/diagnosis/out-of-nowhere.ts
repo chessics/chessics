@@ -79,7 +79,7 @@ export function suddenBlunderInstances(games: readonly SuddenGame[], blunders: r
 }
 
 export const SUDDEN_TAG = 'sudden_blunder'
-export const SUDDEN_CHECKED = 'Each board shows a blunder that threw away a good position.'
+export const SUDDEN_CHECKED = 'Each board shows a sudden blunder.'
 export const SUDDEN_RULE =
   'Counted when you were about equal or better just before one of your blunders and worse after it. One board per game: its first such blunder.'
 
@@ -144,5 +144,5 @@ export function withSuddenFinding(findings: readonly Finding[], sudden: Finding 
 
 export function outOfNowhereSentence(games: number, gameCount: number): string | null {
   if (!(games > 0)) return null
-  return `In ${games} of your ${countNoun(gameCount, 'game')}, you threw away a good position with one sudden blunder.`
+  return `You made a sudden blunder in ${games} of your ${countNoun(gameCount, 'game')}.`
 }

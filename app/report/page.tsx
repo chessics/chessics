@@ -14,7 +14,11 @@ import GuestGameMoment from '@/components/report/GuestGameMoment'
 import { PROSE_MEASURE, REPORT_COLUMN } from '@/components/report/column'
 import { headlineGameIds, withoutStripResults } from '@/lib/report/game-strip'
 import { canonicalGuestResult, guestFatigue, guestInstances, guestLeadMoves, guestSuddenBlunders } from '@/lib/diagnosis/guest'
-import { reportChainFindings, reportFindings } from '@/lib/report/spine'
+import { namedGroups } from '@/lib/report/named-groups'
+import { buildFindings } from '@/lib/diagnosis/finding'
+import { reportFindings } from '@/lib/report/spine'
+import { blunderReport } from '@/lib/report/blunder-report'
+import BlunderReport from '@/components/diagnosis/BlunderReport'
 import { ANALYZE_MORE_ID, MORE_GAMES_HINT } from '@/lib/diagnosis/verdict'
 import { checkBatchProse } from '@/lib/prose/check'
 import { chainGameIds, recountGroups } from '@/lib/diagnosis/recount'
@@ -72,15 +76,28 @@ export default function GuestReportPage() {
     const notOnBoard: StandAloneByTag = new Map()
     const instances = guestInstances(result, standAlone, notOnBoard)
     const stored = result.pattern_groups ?? []
-    const recounted = recountGroups(stored, instances, mergeEvidence(standAlone, notOnBoard))
+    const recounted = namedGroups(recountGroups(stored, instances, mergeEvidence(standAlone, notOnBoard)), result.reportV2 === true)
     const chains = chainGameIds(stored, instances, standAlone, notOnBoard)
     return {
       groups: recounted,
-      findings: reportChainFindings(recounted, instances, result.batch_report.game_count, v2SuddenLead),
+      findings: buildFindings(recounted, instances, result.batch_report.game_count),
       chainGames: chains.size,
       chainIds: Array.from(chains),
     }
-  }, [result, v2SuddenLead])
+  }, [result])
+  const blunders = useMemo(
+    () =>
+      result && v2SuddenLead
+        ? blunderReport({
+            sudden,
+            gameCount: result.batch_report.game_count,
+            moves: guestLeadMoves(result),
+            pgns: new Map(result.games.map((g) => [g.analysis_data.gameId, g.pgn])),
+            chapterLinks: result.reportV2ChapterLinks === true,
+          })
+        : null,
+    [result, sudden, v2SuddenLead]
+  )
   const fatigue = useMemo(() => (result ? guestFatigue(result) : null), [result])
   const rows = useMemo(() => result ? guestGameRows(result.games, result.batch_report.game_ids ?? []) : [], [result])
   const times = useMemo(() => turningMoveTimes(rows), [rows])
@@ -130,14 +147,8 @@ export default function GuestReportPage() {
     recounted: groups,
     chainGameIds: chainIds,
   })
-  const shownFindings = withoutStripResults(
-    reportFindings({
-      verdict,
-      findings,
-      sudden,
-      gameCount: result.batch_report.game_count,
-      v2: result.reportV2 === true ? { moves: guestLeadMoves(result), chapterLinks: result.reportV2ChapterLinks === true } : null,
-    }),
+  const shownFindings = blunders ? [] : withoutStripResults(
+    reportFindings({ verdict, findings, sudden, gameCount: result.batch_report.game_count }),
     affected
   )
   const byGameId = new Map(result.games.map((g) => [g.analysis_data.gameId, g]))
@@ -196,11 +207,15 @@ export default function GuestReportPage() {
           )}
         </div>
 
-        <Diagnosis
-          findings={shownFindings}
-          reviewLinks={false}
-          sourcesNote="Sign up to open full game reviews with every chain."
-        />
+        {blunders ? (
+          <BlunderReport report={blunders} reviewLinks={false} sourcesNote="Sign up to open full game reviews." />
+        ) : (
+          <Diagnosis
+            findings={shownFindings}
+            reviewLinks={false}
+            sourcesNote="Sign up to open full game reviews with every chain."
+          />
+        )}
 
         <SittingLine line={fatigue} reviewLinks={false} />
 

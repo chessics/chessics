@@ -3,13 +3,14 @@ import { createClient } from '@/lib/supabase/server'
 import BatchReportSummary from '@/components/workbench/BatchReportSummary'
 import GuestTransferRetry from '@/components/auth/GuestTransferRetry'
 import AutoImport from '@/components/workbench/AutoImport'
-import { autoImportEnabled, linkedAccountsEnabled } from '@/lib/flags'
+import { autoImportEnabled, linkedAccountsEnabled, reportV2Enabled } from '@/lib/flags'
 import SignedOut from '@/components/layout/SignedOut'
 import LoadFailed from '@/components/layout/LoadFailed'
 import { accountScope, scopeAccountId } from '@/lib/accounts/active'
 import { cookies } from 'next/headers'
 import { buildHome, readHome, startHomeReads, startedGames, HOME_SEEN_COOKIE, type HomeData } from '@/lib/home/load'
 import { loadHomeReport } from '@/lib/workbench/load'
+import { namedGroups } from '@/lib/report/named-groups'
 import HomeView from '@/components/home/HomeView'
 
 export const metadata: Metadata = { title: 'Home' }
@@ -62,12 +63,13 @@ async function readSignedInHome(
 
   const homeRows = !loadFailed && report.scope !== null ? await homeRead : null
   if (!loadFailed && report.scope !== null && homeRows) {
-    const groups = [...(report.recounted ?? report.latestBatch?.pattern_groups ?? [])].sort((a, b) => b.score - a.score)
+    const groups = namedGroups(report.recounted ?? report.latestBatch?.pattern_groups ?? [], reportV2Enabled()).sort((a, b) => b.score - a.score)
     const top = groups.find((g) => g.recurring) ?? null
     try {
       home = buildHome(homeRows, {
         accountName: report.scope.scoped ? report.scope.active?.username ?? null : null,
-        headline: top ? { tag: top.tag, label: top.label, gameIds: top.gameIds ?? [] } : null,
+        headline: top && !(reportV2Enabled() && report.suddenGameIds?.length) ? { tag: top.tag, label: top.label, gameIds: top.gameIds ?? [] } : null,
+        suddenGameIds: report.suddenGameIds,
         batchId: report.latestBatch?.id ?? null,
         lastSeen: lastSeen(),
         now,

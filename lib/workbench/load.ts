@@ -33,7 +33,7 @@ interface ReportOptions {
   games?: PromiseLike<ReadonlyMap<string, ReportGame>>
 }
 
-type HomeReport = Pick<WorkbenchReport, 'scope' | 'recounted' | 'loadFailed'> & {
+type HomeReport = Pick<WorkbenchReport, 'scope' | 'recounted' | 'suddenGameIds' | 'loadFailed'> & {
   latestBatch: Pick<BatchReport, 'id' | 'pattern_groups'> | null
 }
 

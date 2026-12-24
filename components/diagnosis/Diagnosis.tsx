@@ -11,17 +11,17 @@ import {
   initialPhase,
   type EvidenceBoard,
   type EvidencePhase,
+  type Finding,
   type SourceRow,
 } from '@/lib/diagnosis/finding'
 import { scrollBehavior } from '@/lib/motion'
-import type { ReportFinding } from '@/lib/report/report-finding'
 import './diagnosis.css'
 
 export const NO_FINDING =
   'No habit appeared in 3 or more games of this batch — analyze more games to confirm or clear one.'
 
 interface DiagnosisProps {
-  findings: ReportFinding[]
+  findings: Finding[]
   reviewLinks: boolean
   sourcesNote?: string
   reducedMotion?: boolean
@@ -138,17 +138,6 @@ export default function Diagnosis({ findings, reviewLinks, sourcesNote, reducedM
             })}
           </p>
 
-          {finding.link && (
-            <Link
-              href={finding.link.href}
-              className="diagnosis-link text-base w-fit"
-              style={{ color: 'var(--brass)', textDecoration: 'underline', textUnderlineOffset: 3 }}
-              data-finding-link
-            >
-              {finding.link.text}
-            </Link>
-          )}
-
           {doorOpen && (
             <Sources
               id="diagnosis-sources"
@@ -198,7 +187,7 @@ function formatDate(iso: string, timeZone: string | undefined): string {
 
 const RESULT_WORD = { win: 'Won', loss: 'Lost', draw: 'Drew' } as const
 
-function Sources({
+export function Sources({
   id,
   rule,
   rows,

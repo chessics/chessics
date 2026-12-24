@@ -160,6 +160,10 @@ export function leavesMovedPiece(move: Move): boolean {
 }
 
 export function boardHabit(row: EvaluatedRow, previous?: PlayedRow): BoardHabit | null {
+  return boardHabitAt(row, previous)?.habit ?? null
+}
+
+export function boardHabitAt(row: EvaluatedRow, previous?: PlayedRow): { habit: BoardHabit; square: Square } | null {
   if (row.eval_before === null || row.eval_after === null) return null
   const color = row.ply_number % 2 === 1 ? 'white' : 'black'
   const before = toUserEval(row.eval_before, color)
@@ -167,7 +171,7 @@ export function boardHabit(row: EvaluatedRow, previous?: PlayedRow): BoardHabit 
 
   const move = replay(row)
   if (!move || move.color !== (color === 'white' ? 'w' : 'b') || new Chess(move.after).isGameOver()) return null
-  if (leavesMovedPiece(move)) return 'a piece you just moved'
+  if (leavesMovedPiece(move)) return { habit: 'a piece you just moved', square: move.to }
   const won = wonBy(move)
   const loose = new Set(Array.from(losablePieces(move.after)).filter(s => staticExchange(move.after, s) - won >= 2))
   if (!loose.size || previous?.ply_number !== row.ply_number - 1 || previous.fen_after !== move.before) return null
@@ -178,6 +182,8 @@ export function boardHabit(row: EvaluatedRow, previous?: PlayedRow): BoardHabit 
   fields[3] = '-'
   const threatened = losablePieces(fields.join(' '))
   const alreadyLoose = losablePieces(previous.fen_before)
-  const ignored = Array.from(loose).some(square => threatened.has(square) && !alreadyLoose.has(square))
-  return ignored ? 'what their last move attacks' : null
+  const ignored = Array.from(loose)
+    .filter(square => threatened.has(square) && !alreadyLoose.has(square))
+    .sort((a, b) => staticExchange(move.after, b) - staticExchange(move.after, a))
+  return ignored.length ? { habit: 'what their last move attacks', square: ignored[0]! } : null
 }

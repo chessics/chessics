@@ -16,8 +16,12 @@ import SittingLine from '@/components/diagnosis/SittingLine'
 import { PROSE_MEASURE, REPORT_COLUMN } from '@/components/report/column'
 import { headlineGameIds, withoutStripResults } from '@/lib/report/game-strip'
 import { loadBatchDiagnosis, startDiagnosisReads, suddenBlundersOf } from '@/lib/diagnosis/load'
-import { reportChainFindings, reportFindings } from '@/lib/report/spine'
-import { loadLeadMoves } from '@/lib/report/lead-moves'
+import { buildFindings } from '@/lib/diagnosis/finding'
+import { reportFindings } from '@/lib/report/spine'
+import { blunderReport } from '@/lib/report/blunder-report'
+import BlunderReport from '@/components/diagnosis/BlunderReport'
+import { loadLeadMoves, loadLeadPgns } from '@/lib/report/lead-moves'
+import { namedGroups } from '@/lib/report/named-groups'
 import { chaptersEnabled, reportV2Enabled } from '@/lib/flags'
 import { ANALYZE_MORE_ID, MORE_GAMES_HINT } from '@/lib/diagnosis/verdict'
 import { checkBatchProse } from '@/lib/prose/check'
@@ -106,9 +110,11 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
       : []
   )
   const v2 = reportV2Enabled()
-  const leadMovesRead = v2
-    ? diagnosisReads.blunders.then(({ data, error }) => (error ? null : loadLeadMoves(supabase, suddenBlundersOf(diagnosisGames, data))))
+  const leadsRead = v2
+    ? diagnosisReads.blunders.then(({ data, error }) => (error ? null : suddenBlundersOf(diagnosisGames, data)))
     : Promise.resolve(null)
+  const leadMovesRead = leadsRead.then((leads) => leads && loadLeadMoves(supabase, leads))
+  const leadPgnsRead = leadsRead.then((leads) => (leads ? loadLeadPgns(supabase, leads) : new Map<string, string | null>()))
 
   const diagnosisRead = loadBatchDiagnosis(
     supabase,
@@ -121,7 +127,8 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
     { reads: diagnosisReads, chains }
   )
   const [diagnosis, delta] = await Promise.all([diagnosisRead, readDelta()])
-  const { groups, instances, outOfNowhere, chainGames, chainGameIds, suddenBlunders } = diagnosis
+  const { instances, outOfNowhere, chainGames, chainGameIds, suddenBlunders } = diagnosis
+  const groups = namedGroups(diagnosis.groups, v2)
 
   const syncedRating =
     orderedGames
@@ -153,7 +160,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
   const verdict = prose.verdict
   const v2SuddenLead = v2 && !!verdict?.suddenLeads
 
-  const leadMoves = verdict?.suddenLeads ? await leadMovesRead : null
+  const leadMoves = v2SuddenLead ? await leadMovesRead : null
   const fatigue = await fatigueRead
   const affected = headlineGameIds({
     suddenLeads: !!verdict?.suddenLeads,
@@ -161,13 +168,21 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
     recounted: groups,
     chainGameIds,
   })
-  const findings = withoutStripResults(
+  const blunders = v2SuddenLead
+    ? blunderReport({
+        sudden: suddenBlunders,
+        gameCount: batch.game_count,
+        moves: leadMoves,
+        pgns: await leadPgnsRead,
+        chapterLinks: chaptersEnabled(),
+      })
+    : null
+  const findings = blunders ? [] : withoutStripResults(
     reportFindings({
       verdict,
-      findings: reportChainFindings(groups, instances, batch.game_count, v2SuddenLead),
+      findings: buildFindings(groups, instances, batch.game_count),
       sudden: suddenBlunders,
       gameCount: batch.game_count,
-      v2: v2 ? { moves: leadMoves, chapterLinks: chaptersEnabled() } : null,
     }),
     affected
   )
@@ -215,7 +230,11 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
         )}
       </div>
 
-      <Diagnosis findings={findings} reviewLinks initialTag={openFinding(findings, searchParams?.finding)} />
+      {blunders ? (
+        <BlunderReport report={blunders} reviewLinks initialSlice={[searchParams?.finding].flat()[0]} />
+      ) : (
+        <Diagnosis findings={findings} reviewLinks initialTag={openFinding(findings, searchParams?.finding)} />
+      )}
 
       <SittingLine line={fatigue} reviewLinks />
 

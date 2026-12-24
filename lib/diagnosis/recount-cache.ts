@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { Redis } from '@upstash/redis'
 import type { BatchPatternGroup } from '@/lib/supabase/types'
 
-export const RECOUNT_RULES_SHA = 'c7e5c1197c56f10d5f9c571804ca8f831dad18d124e9e7643c793934389696b6'
+export const RECOUNT_RULES_SHA = '4925ecd9e7763dfb01f3b118e75294032b3d33da4447c72228641322bd5120d5'
 
 export const RECOUNT_TTL_S = 7 * 24 * 60 * 60
 

@@ -655,27 +655,6 @@ coords.squares:nth-of-type(even) :nth-child(even) {
   .lookup-cell-opening[data-empty] { display: none; }
 }
 
-.earlier-reports { display: flex; flex-direction: column; gap: 8px; }
-.earlier-reports-title { font-size: 15px; font-weight: 500; color: var(--text); }
-.earlier-reports ul { border-top: 1px solid var(--border); }
-.earlier-report {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: baseline;
-  gap: 16px;
-  padding: 12px 4px;
-  border-bottom: 1px solid var(--border);
-  color: var(--text);
-  text-decoration: none;
-  font-size: 14px;
-}
-.earlier-report-count { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-muted); }
-.earlier-report-open { font-size: 13px; color: var(--brass); }
-@media (hover: hover) {
-  .earlier-report:hover { background: rgb(var(--accent-rgb) / 0.07); }
-}
-.earlier-reports-note { font-size: 12px; color: var(--text-dim); }
-
 @media (pointer: coarse) {
   .review-mistake-steps button { min-height: 44px; }
 }

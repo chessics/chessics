@@ -125,7 +125,7 @@ export default async function WorkbenchPage() {
         <>
           {home && <HomeView data={home} />}
           {!hasReport && (
-            <BatchReportSummary latestBatch={null} trajectories={{}} allBatches={[]} />
+            <BatchReportSummary latestBatch={null} trajectories={{}} />
           )}
         </>
       )}

@@ -41,6 +41,7 @@ interface ChessBoardProps {
   coordinates?: boolean
   onReady?: () => void
   viewOnly?: boolean
+  quick?: boolean
 }
 
 export default function ChessBoard({
@@ -53,6 +54,7 @@ export default function ChessBoard({
   coordinates = true,
   onReady,
   viewOnly = false,
+  quick = false,
 }: ChessBoardProps) {
   const elRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -138,7 +140,7 @@ export default function ChessBoard({
     cgRef.current.set({
       fen,
       lastMove: lastMove ? (lastMove as [Key, Key]) : undefined,
-      animation: boardAnimation(200),
+      animation: quick ? { enabled: false } : boardAnimation(200),
       drawable: {
         shapes: shapes.map(toDrawShape),
       },
@@ -147,7 +149,7 @@ export default function ChessBoard({
     drawn.current = shapes
     if (!elRef.current || !before) return
     return enterArrows(elRef.current, shapes.filter(s => !before.some(b => b.orig === s.orig && b.dest === s.dest && b.brush === s.brush)))
-  }, [fen, lastMove, shapes])
+  }, [fen, lastMove, shapes, quick])
 
   const drawnSize = useRef(size)
   useEffect(() => {

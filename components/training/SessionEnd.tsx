@@ -7,7 +7,7 @@ import IntroBoard from './IntroBoard'
 import ChessBoard from '@/components/workbench/ChessBoard'
 import type { SessionSummary, Stakes } from '@/lib/training/summary'
 import { returnDayLabel, returnLabel, stakesSentences } from '@/lib/training/summary'
-import { trainingCalendar } from '@/lib/training/calendar'
+import { reminderLabel, trainingCalendar } from '@/lib/training/calendar'
 import { NOTHING_TO_TRAIN, NOTHING_TO_TRAIN_HINT, NOTHING_TO_TRAIN_TITLE } from '@/lib/training/empty'
 
 function sanOf(fen: string, uci: string): string {
@@ -75,9 +75,9 @@ export default function SessionEnd({ openLoop, summary, onAgain, size = 560 }: S
               className="training-btn training-btn-quiet"
               href={`data:text/calendar;charset=utf-8,${encodeURIComponent(trainingCalendar(nextReturn, new Date()))}`}
               download="chessics-training.ics"
-              title={returnDayLabel(nextReturn)}
+              title={`Adds ${returnDayLabel(nextReturn)} to your calendar`}
             >
-              Add to calendar
+              {reminderLabel(nextReturn, new Date())}
             </a>
           </div>
         )}

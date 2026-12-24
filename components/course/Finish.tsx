@@ -85,7 +85,7 @@ export function FinishPractice({ finish, url, base, sitting, onEnd, onProve }: {
     return (
       <Station focusKey="practice-start" title="Some of these you got right." board={null} actions={<Next onNext={() => setBegun(true)}>Start</Next>}>
         <p className="ch-lead">Every board is from one of your games, and nothing says which ones.</p>
-        <p className="ls-say">Practice ends once you have kept everything safe on enough of them.</p>
+        <p className="ls-say">Practice ends once you have kept everything safe, and missed nothing big, on enough of them.</p>
       </Station>
     )
   }
@@ -127,7 +127,7 @@ export function FinishProve({ steps, finish, url, base, sitting, onEnd, onPracti
     return (
       <Station focusKey="prove-waits" title={`Come back on ${day}.`} eyebrow={steps.habit} board={null} actions={<Back base={base} />}>
         <p className="ch-lead">{finish.again ? 'Only the boards you missed come back.' : 'Five boards, with other dangers mixed in.'}</p>
-        <p className="ls-say">{finish.again ? 'Keep everything safe on them, and this chapter is learned.' : 'Keep everything safe on each one, and this chapter is learned.'}</p>
+        <p className="ls-say">{finish.again ? 'Keep everything safe on them and miss nothing big, and this chapter is learned.' : 'Keep everything safe on each one and miss nothing big, and this chapter is learned.'}</p>
         <p className="ls-quiet">The wait is on purpose: it shows what stayed with you.</p>
       </Station>
     )
@@ -146,7 +146,7 @@ export function FinishProve({ steps, finish, url, base, sitting, onEnd, onPracti
     return (
       <Station focusKey="prove-start" title="Keep everything safe." eyebrow={steps.habit} board={null} actions={<Next onNext={() => setBegun(true)}>Start</Next>}>
         <p className="ch-lead">{finish.started ? 'These are the boards you have left.' : `${finish.boards.length < 5 ? 'A few' : 'Five'} boards, with other dangers mixed in.`}</p>
-        <p className="ls-say">A board you miss comes back in three days.</p>
+        <p className="ls-say">Missing a big chance counts as a miss too, and a missed board comes back in three days.</p>
       </Station>
     )
   }

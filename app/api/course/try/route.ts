@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   if (read === 'failed') return no('read_failed', 500)
   if (!read) return no('not_found', 404)
 
-  const done = await finishAnswer(target, read.row, read.previous, body.move, createGradingEngine())
+  const done = await finishAnswer(target, read.row, read.previous, body.move, createGradingEngine(), !read.trained)
   if (done === 'illegal_move') return no('illegal_move', 400)
   if (!(await writeTry(supabase, user.id, target, { move: body.move, result: done.result, ms: body.ms }))) return no('write_failed', 500)
   return NextResponse.json(finishBody(done.answer, done.result), { headers: NO_STORE_HEADERS })

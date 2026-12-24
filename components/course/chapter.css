@@ -14,6 +14,13 @@
 @media (hover: hover) { .ch-moves button:not([aria-pressed='true']):hover { background: rgb(var(--accent-rgb) / 0.05); color: var(--text); } }
 
 .ch-rule { margin-top: 26px; }
+
+.ch-line { list-style: none; margin: 0 0 10px -8px; padding: 0; display: flex; flex-wrap: wrap; max-width: 488px; }
+.ch-line button { min-height: 32px; padding: 4px 8px; margin: 0; border: 0; background: none; color: var(--text-muted); font: 500 15px/1.4 var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); cursor: pointer; transition: background-color 150ms, color 150ms; -webkit-tap-highlight-color: transparent; }
+.ch-line button[aria-pressed='true'] { background: rgb(var(--accent-rgb) / 0.12); color: var(--text); }
+@media (hover: hover) { .ch-line button:not([aria-pressed='true']):hover { background: rgb(var(--accent-rgb) / 0.05); color: var(--text); } }
+@media (pointer: coarse) { .ch-line button { min-height: 44px; min-width: 44px; } }
+.ch-engine { margin: 0 0 18px; font-size: 15px; line-height: 1.45; color: var(--text-muted); }
 .ch-rule dd { font-size: 24px; line-height: 1.32; }
 
 .ls-station.is-wordy { grid-template-columns: minmax(0, 640px); grid-template-areas: 'head' 'body' 'foot'; grid-template-rows: auto; }

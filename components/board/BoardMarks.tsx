@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import { createPortal } from 'react-dom'
 import { arrowOf, cornerOf, listenForMarks, marksFor, shownMarks, type Marks } from '@/lib/board/marks'
 
-const ARROW = { fill: 'rgba(255, 170, 0, 0.8)', opacity: 0.8 }
-const SQUARE = { fill: 'rgb(235, 97, 80)', opacity: 0.8 }
+const AMBER = 'rgb(255, 170, 0)'
+const SEEN = 0.8
 
 export default function BoardMarks({ box, fen, orientation }: { box: RefObject<HTMLElement>; fen: string; orientation: 'white' | 'black' }) {
   const [over, setOver] = useState<HTMLElement | null>(null)
@@ -34,12 +34,12 @@ export default function BoardMarks({ box, fen, orientation }: { box: RefObject<H
       <svg viewBox="0 0 8 8" aria-hidden="true" data-board-marks="squares" style={layer(1)}>
         {shown.filter(m => m.from === m.to).map(m => {
           const [x, y] = cornerOf(m.from, orientation)
-          return <rect key={m.from} x={x} y={y} width={1} height={1} {...SQUARE} shapeRendering="crispEdges" />
+          return <rect key={m.from} x={x} y={y} width={1} height={1} fill={AMBER} fillOpacity={SEEN} shapeRendering="crispEdges" />
         })}
       </svg>
       <svg viewBox="0 0 8 8" aria-hidden="true" data-board-marks="arrows" style={layer(5)}>
         {shown.filter(m => m.from !== m.to).map(m => (
-          <polygon key={m.from + m.to} points={arrowOf(m, orientation).map(p => p.join(',')).join(' ')} {...ARROW} />
+          <polygon key={m.from + m.to} points={arrowOf(m, orientation).map(p => p.join(',')).join(' ')} fill={AMBER} fillOpacity={SEEN} />
         ))}
       </svg>
     </>,

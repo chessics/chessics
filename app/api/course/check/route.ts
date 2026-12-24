@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   if (!read) return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE_HEADERS })
   const { row, previous, color } = read
 
-  const answer = await courseAnswerChecked(row, previous, color, move, createGradingEngine())
+  const answer = await courseAnswerChecked(row, previous, color, move, createGradingEngine(), !read.trained)
   if (answer === 'not_a_chapter_position') return NextResponse.json({ error: 'not_found' }, { status: 404, headers: NO_STORE_HEADERS })
   if (answer === 'illegal_move') return NextResponse.json({ error: 'illegal_move' }, { status: 400, headers: NO_STORE_HEADERS })
   return NextResponse.json(pick(answer), { headers: NO_STORE_HEADERS })

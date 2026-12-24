@@ -5,6 +5,8 @@ import AnalyzeForm, { type AnalyzeAccount } from '@/components/analyze/AnalyzeFo
 import { accountScope } from '@/lib/accounts/active'
 import { onAccount } from '@/lib/accounts/rules'
 import { accountOwners } from '@/lib/import/account'
+import { MAX_BOARDS, waitingGame, type WaitingGame } from '@/lib/analyze/wall'
+import { autoImportEnabled } from '@/lib/flags'
 
 export const metadata: Metadata = { title: 'Analyze games' }
 
@@ -51,16 +53,19 @@ export default async function AnalyzePage({ searchParams }: { searchParams: { er
   }
 
   const waiting: Record<string, number> = {}
+  const upNext: Record<string, WaitingGame[]> = {}
   await Promise.all(
     accounts.map(async (a) => {
       const base = supabase
         .from('games')
-        .select('id', { count: 'exact', head: true })
+        .select('id, opponent_username, result, played_at, time_control, user_color', { count: 'exact' })
         .eq('user_id', userId)
         .eq('is_analyzed', false)
       const query = scope?.scoped ? onAccount(base, a.id) : base.eq('platform', a.platform)
-      const { count, error } = await query
-      if (!error && typeof count === 'number') waiting[a.id] = count
+      const { data, count, error } = await query.order('played_at', { ascending: false }).limit(MAX_BOARDS)
+      if (error) return
+      if (typeof count === 'number') waiting[a.id] = count
+      upNext[a.id] = ((data ?? []) as Parameters<typeof waitingGame>[0][]).map(waitingGame)
     })
   )
 
@@ -71,19 +76,13 @@ export default async function AnalyzePage({ searchParams }: { searchParams: { er
 
   return (
     <div className="collection-page analyze-page">
-      <div className="collection-heading">
-        <div>
-          <h1 className="editorial-title">Analyze games</h1>
-          <p className="text-sm mt-1" style={{ color: 'var(--text-muted)' }}>
-            Your newest games that haven’t been analyzed go first. Each batch becomes a report.
-          </p>
-        </div>
-      </div>
       <AnalyzeForm
         accounts={accounts}
         activeId={activeId}
         linked={!!scope?.scoped}
         waiting={waiting}
+        upNext={upNext}
+        live={autoImportEnabled()}
         calibrationLevel={calibrationLevel}
         errorCode={typeof searchParams.error === 'string' ? searchParams.error : null}
         retryAt={typeof searchParams.retryAt === 'string' ? searchParams.retryAt : null}

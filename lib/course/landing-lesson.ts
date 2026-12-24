@@ -7,6 +7,7 @@ import { landingCheck, play, type Landing, type LandingCheck, type LineMove } fr
 import { losablePieces } from './board-habits'
 import { destinationsFrom } from './legal-moves'
 import { NOT_ASKED, readTry, strikes, type TryRead } from './try-engine'
+import { costSays } from './why'
 import type { GradingEngine } from '../training/grading'
 import { courseSplits, moveNumber, tryable, type SealTry, type TryPosition } from './steps'
 
@@ -208,9 +209,12 @@ export function landingWithEngine(v: LandingView, read: TryRead | null): Landing
   if (out.mate) return out
   if (read.good) return { ...out, engine: 'good' }
   const told = out.landing === 'loose' || out.landing === 'pawn-down' || out.elsewhere
-  if (!read.costs || !read.reply || told) return out
+  if (told) return out
   const wins = out.wins === 'Nothing.' ? 'Nothing at once.' : out.wins
-  return strikes(read.reply) ? { ...out, engine: 'costs', wins, note: `They answer with ${read.reply.san}.` } : { ...out, engine: 'better', wins }
+  const note = read.why?.stands ?? null
+  if (read.misses) return { ...out, engine: 'better', wins, note }
+  if (!read.costs || !read.reply) return out
+  return strikes(read.reply) ? { ...out, engine: 'costs', wins, note: [costSays(read.reply.san, read.why), note].filter(Boolean).join(' ') } : { ...out, engine: 'better', wins, note }
 }
 
 export async function landingAnswerChecked(...[row, previous, next, color, move, engine]: [...Parameters<typeof landingAnswer>, GradingEngine]): Promise<LandingAnswer | LandingFailure> {

@@ -207,15 +207,21 @@ export function Try<A extends CourseAnswer>({ position, checkUrl, hint, withRule
 function Answered({ position, answer, eyebrow, withRule, foot, onNext, onBack }: { position: TryPosition; answer: CourseAnswer; eyebrow: string; withRule?: boolean; foot?: string | null; onNext: () => void; onBack: () => void }) {
   const { yours, game } = answer
   const both = yours !== null && !same(yours, game)
-  const [shown, setShown] = useState<'yours' | 'game'>(both ? 'yours' : 'game')
+  const [shown, setShown] = useState<Shown>(both ? 'yours' : 'game')
+  const [ply, setPly] = useState<number | null>(null)
   const [run, setRun] = useState(0)
   const [stage, setStage] = useState<Stage>('moving')
   const [read, setRead] = useState(false)
-  const m = shown === 'yours' && yours ? yours : game
+  const m = (shown === 'yours' ? yours : shown === 'better' ? yours?.why?.better : null) ?? game
+  const line = m.why?.line.length ? [m.san, ...m.why.line] : null
+  const frames = framesOf(position.fen, line ?? [m.san, m.reply?.san, m.then?.san].filter(s => s !== undefined))
+  const start = { fen: position.fen, lastMove: position.lastMove }
+  const at = ply ?? frames.length - 1
   const plain = answer.chapter === 'mate' && Boolean(game.reply) && (!yours || Boolean(yours.reply))
   const done = stage === 'done'
-  const play = (which: 'yours' | 'game') => {
+  const play = (which: Shown, one: number | null = null) => {
     setShown(which)
+    setPly(one)
     setStage('moving')
     setRun(r => r + 1)
   }
@@ -223,15 +229,15 @@ function Answered({ position, answer, eyebrow, withRule, foot, onNext, onBack }:
     <Station
       focusKey={`answer-${read}`}
       eyebrow={eyebrow}
-      title={done ? `${m.verdict}.` : `${m.san}.`}
+      title={done || ply !== null ? `${m.verdict}.` : `${m.san}.`}
       playing={!read}
       board={
         <PlayBoard
           key={run}
-          start={{ fen: position.fen, lastMove: position.lastMove }}
-          frames={framesOf(position.fen, [m.san, m.reply?.san, m.then?.san].filter(s => s !== undefined))}
+          start={ply ? frames[ply - 1] : start}
+          frames={ply === null ? frames : [frames[ply]]}
           orientation={position.color}
-          shapes={m.reply && m.then ? [{ orig: m.reply.from, dest: m.reply.to, brush: 'unchecked' }, { orig: m.then.from, dest: m.then.to, brush: 'held' }] : m.reply ? [{ orig: m.from, dest: m.to, brush: 'mistake' }, { orig: m.reply.from, dest: m.reply.to, brush: 'unchecked' }] : []}
+          shapes={line ? [{ orig: frames[at].lastMove!.from, dest: frames[at].lastMove!.to, brush: at === 0 ? 'mistake' : 'unchecked' }] : m.reply && m.then ? [{ orig: m.reply.from, dest: m.reply.to, brush: 'unchecked' }, { orig: m.then.from, dest: m.then.to, brush: 'held' }] : m.reply ? [{ orig: m.from, dest: m.to, brush: 'mistake' }, { orig: m.reply.from, dest: m.reply.to, brush: 'unchecked' }] : []}
           text={m.reply ? '' : m.sentence}
           label={m.sentence}
           onStage={s => {
@@ -257,6 +263,8 @@ function Answered({ position, answer, eyebrow, withRule, foot, onNext, onBack }:
             {m.sentence}
           </p>
           {m.note ? <p className="ls-say">{m.note}</p> : null}
+          {line ? <Line fen={position.fen} sans={line} at={at} onPly={i => play(shown, i)} /> : null}
+          {m.why ? <p className="ch-engine">{m.why.stands}</p> : null}
           {withRule ? <Rule text={answer.rule} /> : null}
           <Moves answer={answer} shown={shown} onPlay={play} />
           {foot ? <p className="ls-say">{foot}</p> : null}
@@ -266,20 +274,45 @@ function Answered({ position, answer, eyebrow, withRule, foot, onNext, onBack }:
   )
 }
 
-export function Moves({ answer: { yours, game }, shown, onPlay }: { answer: CourseAnswer; shown: 'yours' | 'game'; onPlay: (which: 'yours' | 'game') => void }) {
+export function Line({ fen, sans, at, onPly }: { fen: string; sans: readonly string[]; at: number; onPly: (i: number) => void }) {
+  const [, turn, , , , full] = fen.split(' ')
+  const first = Number(full) * 2 + (turn === 'b' ? 1 : 0)
+  return (
+    <ol className="ch-line" aria-label="What follows">
+      {sans.map((san, i) => {
+        const n = first + i
+        return (
+          <li key={i}>
+            <button type="button" aria-pressed={i === at} onClick={() => onPly(i)}>
+              {n % 2 === 0 ? `${n / 2}.` : i === 0 ? `${(n - 1) / 2}...` : ''}
+              {san}
+            </button>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+type Shown = 'yours' | 'game' | 'better'
+const ROWS: Record<Shown, string> = { yours: 'Your try', game: 'In the game', better: 'Better move' }
+
+export function Moves({ answer: { yours, game }, shown, onPlay }: { answer: CourseAnswer; shown: Shown; onPlay: (which: Shown) => void }) {
   const both = yours !== null && !same(yours, game)
+  const better = yours?.why?.better
+  const rows: Shown[] = [...(both ? (['yours', 'game'] as const) : (['game'] as const)), ...(better ? (['better'] as const) : [])]
   return (
     <ul className="ch-moves" aria-label={both ? 'Both moves' : 'The move'}>
-      {(both ? (['yours', 'game'] as const) : (['game'] as const)).map(which => {
-        const x = which === 'yours' ? yours! : game
+      {rows.map(which => {
+        const x = which === 'yours' ? yours! : which === 'better' ? better! : game
         return (
           <li key={which}>
             <button type="button" aria-pressed={shown === which} onClick={() => onPlay(which)}>
               <span>
                 <Plays />
-                {which === 'yours' ? 'Your try' : yours && !both ? 'As played' : 'In the game'}
+                {which === 'game' && yours && !both ? 'As played' : ROWS[which]}
               </span>
-              <b className={which === 'yours' ? undefined : game.repeats ? 'is-played' : 'is-held'}>
+              <b className={which === 'yours' ? undefined : which === 'game' && game.repeats ? 'is-played' : 'is-held'}>
                 {game.moveNumber}
                 {x.san}
               </b>

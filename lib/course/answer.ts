@@ -1,5 +1,5 @@
 import { Chess, type Square } from 'chess.js'
-import { exchangeCapture } from './board-habits'
+import { exchangeCapture, winsBy } from './board-habits'
 import { chapterOf, CHAPTERS, type ChapterKey, type CourseMove } from './course'
 import { checkMove, type HabitCheck } from './check'
 import type { TryResult } from './finish'
@@ -9,6 +9,7 @@ import { threatAfter, type Threat } from './path-boards'
 import { moveNumber } from './steps'
 import { NOT_ASKED, readTry, strikes, type TryRead } from './try-engine'
 import { refutation } from './verified-cases'
+import { costSays } from './why'
 import type { GradingEngine } from '../training/grading'
 import type { Color } from '../supabase/types'
 
@@ -22,6 +23,13 @@ export interface CheckedMove {
   reply: Step | null
   then: Step | null
   note: string | null
+  why?: Why
+}
+
+export interface Why {
+  stands: string
+  line: string[]
+  better: CheckedMove | null
 }
 
 interface Step {
@@ -108,8 +116,30 @@ function claimed(key: ChapterKey, fenBefore: string, prevFenBefore: string | nul
   return capture ? [capture.san] : []
 }
 
-export function withEngine(yours: CheckedMove, captures: readonly string[], read: TryRead | null): CheckedMove {
+const PIECES: Record<string, string> = { n: 'knight', b: 'bishop', r: 'rook', q: 'queen' }
+
+function taken(fenBefore: string, san: string): string | undefined {
+  const m = new Chess(fenBefore).move(san)
+  return winsBy(m) >= 2 ? PIECES[m.captured!] : undefined
+}
+
+function betterMove(fenBefore: string, best: NonNullable<TryRead['best']>): CheckedMove {
+  const piece = taken(fenBefore, best.san)
+  const leaves = best.leaves === 'you have mate' ? 'it gives you mate' : `it leaves you ${best.leaves}`
+  return { ...step(best), repeats: false, verdict: piece ? `Takes their ${piece}` : 'Better', sentence: `${best.san} was better: ${piece ? `it takes their ${piece}` : leaves}.`, reply: null, then: null, note: null }
+}
+
+function passedUp(fenBefore: string, best: TryRead['best'], game: string): string {
+  if (best?.san !== game) return 'The engine finds a clearly better move here.'
+  const piece = taken(fenBefore, game)
+  return piece ? `Their ${piece} was there to take, and in the game you took it with ${game}.` : `In the game you found ${game}, which was clearly better.`
+}
+
+export function withEngine(yours: CheckedMove, captures: readonly string[], read: TryRead | null, fenBefore: string, game: string, naming = false): CheckedMove {
   if (!read) return { ...yours, note: NOT_ASKED }
+  const better = naming && read.best && read.best.san !== game ? betterMove(fenBefore, read.best) : null
+  const loss = read.why?.loss
+  const why = (line: string[] = []) => (read.why ? { why: { stands: read.why.stands, line, better } } : {})
   const capture = captures[0]
   const taking = capture ? read.taking[capture] : undefined
   if (capture && !taking) return { ...yours, note: NOT_ASKED }
@@ -118,40 +148,41 @@ export function withEngine(yours: CheckedMove, captures: readonly string[], read
     return { ...yours, repeats: false, verdict: 'A good move', sentence, reply: yours.then ? yours.reply : null }
   }
   if (taking?.right) return yours
+  if (read.misses) return { ...yours, repeats: false, verdict: 'You missed something better', sentence: better?.sentence ?? passedUp(fenBefore, read.best, game), reply: null, then: null, ...why() }
   if (taking || yours.then) {
     const say = taking ? (taking.answer ? turned(capture, taking.answer.san) : `${capture} costs them more than it wins.`) : yours.sentence
     const better = read.costs && read.reply ? `${say.slice(0, -1)}, but ${read.reply.san} is better for them.` : say
     const then = taking ? taking.answer && step(taking.answer) : yours.then
-    return { ...yours, repeats: false, verdict: MISTAKE, sentence: better, reply: then && yours.reply, then: yours.reply && then }
+    return { ...yours, repeats: false, verdict: MISTAKE, sentence: better, reply: then && yours.reply, then: yours.reply && then, ...why() }
   }
-  if (read.costs && read.reply && !strikes(read.reply)) return { ...yours, verdict: 'There was a better move', sentence: 'The engine finds a clearly better one here.' }
-  if (read.costs && read.reply) return { ...yours, verdict: 'It costs you elsewhere', sentence: `They answer with ${read.reply.san}.`, reply: step(read.reply) }
+  if (read.costs && !loss && !(read.reply && strikes(read.reply))) return { ...yours, verdict: 'There was a better move', sentence: better?.sentence ?? passedUp(fenBefore, read.best, game), ...why() }
+  if (read.costs && read.reply) return { ...yours, verdict: 'It costs you elsewhere', sentence: costSays(read.reply.san, read.why), reply: step(read.reply), ...why(loss?.line) }
   return yours
 }
 
-export async function courseAnswerChecked(row: CourseMove, previous: CourseMove | undefined, color: Color, move: string | null, engine: GradingEngine): Promise<CourseAnswer | AnswerFailure> {
+export async function courseAnswerChecked(row: CourseMove, previous: CourseMove | undefined, color: Color, move: string | null, engine: GradingEngine, naming = false): Promise<CourseAnswer | AnswerFailure> {
   const answer = courseAnswer(row, previous, color, move)
-  return typeof answer === 'string' ? answer : (await engineRead(answer, row, previous, engine)).answer
+  return typeof answer === 'string' ? answer : (await engineRead(answer, row, previous, engine, naming)).answer
 }
 
-async function engineRead(answer: CourseAnswer, row: CourseMove, previous: CourseMove | undefined, engine: GradingEngine): Promise<{ answer: CourseAnswer; read?: TryRead | null }> {
+async function engineRead(answer: CourseAnswer, row: CourseMove, previous: CourseMove | undefined, engine: GradingEngine, naming: boolean): Promise<{ answer: CourseAnswer; read?: TryRead | null }> {
   const { yours, chapter, game } = answer
   if (!yours || yours.san === game.san || (chapter === 'mate' && yours.repeats)) return { answer }
   const captures = claimed(chapter, row.fen_before, previous && previous.fen_after === row.fen_before ? previous.fen_before : null, yours)
   const read = await readTry(row.fen_before, yours.san, captures, engine)
-  return { answer: { ...answer, yours: withEngine(yours, captures, read) }, read }
+  return { answer: { ...answer, yours: withEngine(yours, captures, read, row.fen_before, game.san, naming) }, read }
 }
 
-export async function finishAnswer(target: { key: ChapterKey; kind: 'slip' | 'save' }, row: CourseMove, previous: CourseMove | undefined, move: string | null, engine: GradingEngine): Promise<{ answer: CourseAnswer; result: TryResult } | 'illegal_move'> {
+export async function finishAnswer(target: { key: ChapterKey; kind: 'slip' | 'save' }, row: CourseMove, previous: CourseMove | undefined, move: string | null, engine: GradingEngine, naming = false): Promise<{ answer: CourseAnswer; result: TryResult } | 'illegal_move'> {
   const first = answerAs(target.key, row, previous, move)
   if (typeof first === 'string') return first
-  const { answer, read } = await engineRead(first, row, previous, engine)
+  const { answer, read } = await engineRead(first, row, previous, engine, naming)
   const { yours, game } = answer
   if (!yours) return { answer, result: 'shown' }
   if (yours.san === game.san) return { answer, result: target.kind === 'save' ? 'held' : 'missed' }
   if (read === undefined) return { answer, result: yours.repeats ? 'missed' : 'held' }
   if (read === null || yours.note) return { answer, result: 'unread' }
-  return { answer, result: yours.repeats || read.costs ? 'missed' : 'held' }
+  return { answer, result: yours.repeats || read.costs || read.misses ? 'missed' : 'held' }
 }
 
 function said(key: ChapterKey, check: HabitCheck, threat: Threat | null): string {

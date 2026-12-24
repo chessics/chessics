@@ -2,7 +2,7 @@ import { Chess, type Move, type Square } from 'chess.js'
 import { STABLE_CP, toUserEval } from '../chains/stands-alone'
 import { isFiniteCp } from '../eval-cp'
 import type { Color } from '../supabase/types'
-import { losablePieces, staticExchange, wonBy } from './board-habits'
+import { losablePieces, staticExchange, winsBy, wonBy } from './board-habits'
 import { LOOSE, lossOn, threatenedBy } from './check'
 import type { ChapterKey, CourseGame, CourseInstance, CourseMove } from './course'
 import { mateThreat } from './mate-threat'
@@ -38,8 +38,9 @@ export function saveOf(row: CourseMove, previous: CourseMove | undefined, color:
   }
   if (played.after !== row.fen_after || board.moves().length < MIN_MOVES) return null
   if (theirs.captured && played.to === theirs.to) return null
+  const grabs = winsBy(played) >= LOOSE
   const key =
-    !board.inCheck() && mateThreat(turned(row.fen_before)) ? 'mate' : movedHeld(board, played) ? 'moved' : lastMoveHeld(board, previous.fen_before, played) ? 'lastmove' : null
+    !board.inCheck() && mateThreat(turned(row.fen_before)) ? 'mate' : !grabs && movedHeld(board, played) ? 'moved' : (!grabs || played.to === theirs.to) && lastMoveHeld(board, previous.fen_before, played) ? 'lastmove' : null
   return key && !mateThreat(played.after) ? key : null
 }
 

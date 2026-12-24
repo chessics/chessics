@@ -152,6 +152,8 @@ export function wonBy(move: Move): number {
     + (move.promotion ? CAPTURE_PIECES[move.promotion][1] - 1 : 0)
 }
 
+export const winsBy = (move: Move): number => wonBy(move) - staticExchange(move.after, move.to, false)
+
 export function leavesMovedPiece(move: Move): boolean {
   return move.piece !== 'p' && move.piece !== 'k' && !new Chess(move.after).isGameOver()
     && staticExchange(move.after, move.to) - wonBy(move) >= 2

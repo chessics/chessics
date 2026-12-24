@@ -66,7 +66,7 @@ export function stripRows(games: readonly StripGame[], headline: ReadonlySet<str
 
 export function headlineCount(text: string, marked: number, fixedCount = false): { before: string; count: number; after: string } | null {
   if (fixedCount) return null
-  const m = /^(In )(\d+)( of your .+)$/.exec(text)
+  const m = /^(In |You made a sudden blunder in )(\d+)( of your .+)$/.exec(text)
   if (!m || Number(m[2]) !== marked) return null
   return { before: m[1]!, count: marked, after: m[3]! }
 }

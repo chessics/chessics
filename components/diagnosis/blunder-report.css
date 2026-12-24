@@ -1,0 +1,24 @@
+.blunder-row { align-items: baseline; flex-wrap: nowrap; }
+.blunder-row .diagnosis-other-label { color: var(--text-muted); }
+.blunder-count { color: var(--brass); }
+.blunder-row[aria-pressed='true'] .diagnosis-other-label { color: var(--text); font-weight: 600; }
+.diagnosis-door[aria-pressed='true'] { color: var(--text); font-weight: 600; border-bottom-color: var(--brass); }
+.blunder-proof { scroll-margin-block: 16px; }
+.blunder-showing:empty { margin-bottom: -16px; }
+
+@media (hover: hover) {
+  .blunder-row:hover .diagnosis-other-label { color: var(--text); }
+}
+
+@media (pointer: coarse) {
+  .blunder-row { align-items: center; }
+  .blunder-pieces .diagnosis-door,
+  .blunder-door {
+    min-height: 44px;
+    min-width: 44px;
+    border-bottom: none;
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 4px;
+  }
+}

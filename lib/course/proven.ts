@@ -10,6 +10,11 @@ const CAP_CP = 1000
 
 const scored = (cp: number, color: Color) => Math.max(-CAP_CP, Math.min(CAP_CP, toUserEval(cp, color)))
 
+export function asGoodAsBest(row: CourseMove, next: CourseMove, color: Color): boolean {
+  if (!isFiniteCp(row.eval_after) || !isFiniteCp(next.eval_after)) return false
+  return scored(next.eval_after, color) - scored(row.eval_after, color) <= AS_GOOD_CP
+}
+
 export function takenRightly(key: 'moved' | 'lastmove', row: CourseMove, previous: CourseMove | undefined, next: CourseMove | undefined, color: Color): boolean {
   if (!next || next.fen_before !== row.fen_after || !isFiniteCp(row.eval_after) || !isFiniteCp(next.eval_after)) return false
   const lastMove = previous && previous.fen_after === row.fen_before ? { fen: previous.fen_before } : null
@@ -19,5 +24,5 @@ export function takenRightly(key: 'moved' | 'lastmove', row: CourseMove, previou
   } catch {
     return false
   }
-  return scored(next.eval_after, color) - scored(row.eval_after, color) <= AS_GOOD_CP
+  return asGoodAsBest(row, next, color)
 }

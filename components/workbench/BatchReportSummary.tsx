@@ -9,6 +9,7 @@ import { checkBatchProse } from '@/lib/prose/check'
 import { sentenceCase } from '@/lib/diagnosis/finding'
 import { countNoun } from '@/lib/count-noun'
 import { MORE_GAMES_HINT } from '@/lib/diagnosis/verdict'
+import { namedGroups } from '@/lib/report/named-groups'
 import { findingHref } from '@/lib/workbench/finding-link'
 import { SUDDEN_TAG } from '@/lib/diagnosis/out-of-nowhere'
 
@@ -134,7 +135,7 @@ export default function BatchReportSummary({
 
   const byScore = (list: BatchPatternGroup[]) => [...list].sort((a, b) => b.score - a.score)
   const storedGroups = byScore(latestBatch.pattern_groups ?? [])
-  const groups = recounted ? byScore(recounted) : storedGroups
+  const groups = namedGroups(recounted ? byScore(recounted) : storedGroups, reportV2 === true)
   const storedHeadline = storedGroups.find((g) => g.recurring) ?? null
   const headline = groups.find((g) => g.recurring) ?? null
 

@@ -1,8 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { CourseMove } from '@/lib/course/course'
 import type { InstanceFacts } from '@/lib/diagnosis/finding'
-import { gamePlyQueries } from '@/lib/supabase/row-cap'
-import { leadPlies } from './board-split'
+import { gamePlyQueries, MAX_IDS_PER_REQUEST } from '@/lib/supabase/row-cap'
+
+export function leadPlies(leads: readonly Pick<InstanceFacts, 'gameId' | 'rootPly'>[]): { gameId: string; ply: number }[] {
+  return leads.flatMap((i) => [
+    { gameId: i.gameId, ply: i.rootPly - 1 },
+    { gameId: i.gameId, ply: i.rootPly },
+    { gameId: i.gameId, ply: i.rootPly + 1 },
+  ])
+}
 
 export const LEAD_MOVE_COLUMNS = 'game_id, ply_number, san, fen_before, fen_after, eval_before, eval_after'
 
@@ -16,6 +23,22 @@ interface Raw {
   eval_after: number | string | null
 }
 const num = (v: number | string | null): number | null => (v === null || !Number.isFinite(Number(v)) ? null : Number(v))
+
+export async function loadLeadPgns(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the server and the service clients differ only in generics
+  supabase: SupabaseClient<any, any, any>,
+  leads: readonly Pick<InstanceFacts, 'gameId'>[]
+): Promise<Map<string, string | null>> {
+  const ids = Array.from(new Set(leads.map((l) => l.gameId)))
+  const chunks: string[][] = []
+  for (let i = 0; i < ids.length; i += MAX_IDS_PER_REQUEST) chunks.push(ids.slice(i, i + MAX_IDS_PER_REQUEST))
+  try {
+    const reads = await Promise.all(chunks.map((chunk) => supabase.from('games').select('id, pgn').in('id', chunk)))
+    return new Map(reads.flatMap((r) => (r.data ?? []) as { id: string; pgn: string | null }[]).map((g) => [g.id, g.pgn]))
+  } catch {
+    return new Map()
+  }
+}
 
 export async function loadLeadMoves(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the server and the service clients differ only in generics

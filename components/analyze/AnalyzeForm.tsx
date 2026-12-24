@@ -2,11 +2,19 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import OptionPicker from '@/components/ui/OptionPicker'
 import { accountLabel, PLATFORM_LABEL, type AccountPlatform } from '@/lib/accounts/rules'
+import { rememberJob } from '@/lib/games/remembered-jobs'
+import { DAILY_CAP_CODE, dailyCapMessage, failureMessage } from '@/lib/ratelimit-message'
+import type { Result } from '@/lib/supabase/types'
 import { landingErrorMessage } from '@/lib/sync/poll'
+import { prefersReducedMotion } from '@/lib/motion'
 import { countNoun } from '@/lib/count-noun'
+import { dateSpan, tally, type WaitingGame } from '@/lib/analyze/wall'
+import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
+import { useWaitingGames } from './use-waiting-games'
+import GameWall from './GameWall'
 import { analyzeSession, BATCH_CHOICES, type AnalyzeFilter } from '@/lib/sync/analyze-session'
 import '@/components/analyze/analyze.css'
 import { CHESS_USERNAME_FIELD, chessUsernameText } from '@/lib/forms/chess-username-field'
@@ -17,11 +25,17 @@ export interface AnalyzeAccount {
   username: string
 }
 
+const NO_GAMES: WaitingGame[] = []
+const CHECK_WAIT_MS = 4000
+const AGAINST = { win: 'a win against', loss: 'a loss to', draw: 'a draw with' } as const
+
 export default function AnalyzeForm({
   accounts,
   activeId,
   linked,
-  waiting,
+  waiting: storedCount,
+  upNext: stored,
+  live,
   calibrationLevel,
   errorCode,
   retryAt,
@@ -30,11 +44,14 @@ export default function AnalyzeForm({
   activeId: string | null
   linked: boolean
   waiting: Record<string, number>
+  upNext: Record<string, WaitingGame[]>
+  live: boolean
   calibrationLevel: number
   errorCode: string | null
   retryAt: string | null
 }) {
   const router = useRouter()
+  const { upNext, waiting, added, check } = useWaitingGames({ upNext: stored, waiting: storedCount, activeId, linked, live })
   const [accountId, setAccountId] = useState(activeId ?? accounts[0]?.id ?? '')
   const [platform, setPlatform] = useState<AccountPlatform>('chess_com')
   const [username, setUsername] = useState('')
@@ -42,10 +59,65 @@ export default function AnalyzeForm({
   const [filter, setFilter] = useState<AnalyzeFilter>('rapid_blitz')
   const [starting, setStarting] = useState(false)
   const [problem, setProblem] = useState<string | null>(() => landingErrorMessage(errorCode, retryAt))
+  const nameField = useRef<HTMLInputElement>(null)
+  const [nameMissing, setNameMissing] = useState(false)
+  const [held, setHeld] = useState<Result | null>(null)
+  const [pointed, setPointed] = useState<Result | null>(null)
 
   const account = accounts.find((a) => a.id === accountId) ?? null
   const noAccount = accounts.length === 0
   const count = account ? waiting[account.id] : undefined
+  const timeZone = useDisplayTimeZone()
+  const games = (account && upNext[account.id]) || NO_GAMES
+  const batch = games.slice(0, size)
+  const missing = Math.max(0, size - (count ?? 0))
+  const site = PLATFORM_LABEL[account?.platform ?? platform]
+  const results = tally(batch)
+  const newest = batch[0]
+  const mark = [pointed, held].find((r) => r && results.some((t) => t.result === r)) ?? null
+  useEffect(() => setHeld(null), [accountId])
+
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setLate(true), CHECK_WAIT_MS)
+    return () => clearTimeout(t)
+  }, [])
+  const settled = !live || noAccount || account?.id !== activeId || late || check.phase === 'done' || check.phase === 'failed'
+  const unsettled = settled ? undefined : ''
+
+  const arrived = account ? added[account.id] ?? 0 : 0
+  const news =
+    arrived > 0
+      ? `${countNoun(arrived, 'new game')} added`
+      : !live || account?.id !== activeId || check.phase === 'idle'
+        ? 'Newer games are added when you start.'
+        : check.phase === 'checking'
+          ? `Checking ${site} for new games…`
+          : check.phase === 'failed'
+            ? `Couldn’t check ${site} for new games.`
+            : 'No new games'
+
+  async function analyzeOne(g: WaitingGame): Promise<string | null> {
+    const failed = 'Couldn’t start that game. Try again.'
+    try {
+      const res = await fetch('/api/analyze/game', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gameId: g.id }),
+      })
+      const data = (await res.json().catch(() => null)) as { jobId?: string; error?: string } | null
+      if (res.ok && data?.jobId) {
+        rememberJob(g.id, data.jobId, Date.now())
+        router.push('/games')
+        return null
+      }
+      if (res.status === 429 && data?.error === DAILY_CAP_CODE) return dailyCapMessage(Number(res.headers.get('Retry-After')))
+      if (res.status === 422) return 'That game is a variant and can’t be analyzed.'
+      return failureMessage(res.status, failed)
+    } catch {
+      return failed
+    }
+  }
 
   async function start(e: React.FormEvent) {
     e.preventDefault()
@@ -57,6 +129,8 @@ export default function AnalyzeForm({
         : null
     if (!who) {
       setProblem('Enter your username first.')
+      setNameMissing(true)
+      nameField.current?.focus()
       return
     }
     setStarting(true)
@@ -85,15 +159,28 @@ export default function AnalyzeForm({
       setProblem('Allow browser storage to start your analysis.')
       return
     }
+    if (!prefersReducedMotion()) await new Promise((r) => setTimeout(r, 260))
     router.push('/analyzing')
   }
 
+  const which = (
+    <div role="group" aria-label={noAccount ? 'Which games' : 'Which older games'} className="analyze-segments">
+      <button type="button" aria-pressed={filter === 'rapid_blitz'} onClick={() => setFilter('rapid_blitz')}>
+        Rapid and blitz
+      </button>
+      <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+        All games
+      </button>
+    </div>
+  )
+
   return (
     <form className="analyze-form" onSubmit={start}>
-      <fieldset className="analyze-field">
-        <legend>Account</legend>
+      <div className="analyze-head">
+        <h1 className="editorial-title">Analyze games</h1>
         {noAccount ? (
-          <div className="analyze-new-account">
+          <fieldset className="analyze-new-account">
+            <legend className="sr-only">Account</legend>
             <div role="group" aria-label="Site" className="analyze-segments">
               {(['chess_com', 'lichess'] as const).map((p) => (
                 <button key={p} type="button" aria-pressed={platform === p} onClick={() => setPlatform(p)}>
@@ -107,10 +194,17 @@ export default function AnalyzeForm({
               placeholder={chessUsernameText('Username')}
               maxLength={50}
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              ref={nameField}
+              aria-invalid={nameMissing || undefined}
+              aria-describedby={problem ? 'analyze-problem' : undefined}
+              onChange={(e) => {
+                setUsername(e.target.value)
+                if (nameMissing) setProblem(null)
+                setNameMissing(false)
+              }}
               className="analyze-input"
             />
-          </div>
+          </fieldset>
         ) : accounts.length === 1 ? (
           <p className="analyze-account">{accountLabel(accounts[0])}</p>
         ) : (
@@ -119,61 +213,92 @@ export default function AnalyzeForm({
             value={accountId}
             onChange={setAccountId}
             options={accounts.map((a) => ({ value: a.id, label: accountLabel(a) }))}
+            className="analyze-picker"
           />
         )}
-        {account && count !== undefined && (
-          <p className="analyze-hint">
-            {count > 0
-              ? `${countNoun(count, 'game')} in your library ${count === 1 ? 'isn’t' : 'aren’t'} analyzed yet. Your newest games are fetched first.`
-              : 'Every game in your library is analyzed. Your newest games are fetched first.'}
+        {!noAccount && <p className="analyze-news" role="status">{news}</p>}
+      </div>
+
+      <div className="analyze-controls">
+        <fieldset className="analyze-sizes" style={{ '--at': BATCH_CHOICES.indexOf(size) } as React.CSSProperties}>
+          <legend>
+            How many games
+            {count !== undefined && count > 0 && <span>{count} waiting</span>}
+          </legend>
+          <div>
+            {BATCH_CHOICES.map((n) => (
+              <label key={n}>
+                <input type="radio" name="size" value={n} checked={size === n} onChange={() => setSize(n)} className="sr-only" />
+                <span>{n}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {!noAccount && (
+          <div className="analyze-batch">
+            {count === 0 && (
+              <div data-unsettled={unsettled}>
+                <p className="analyze-dates">No games waiting</p>
+                <p>Every game in your library is analyzed.</p>
+              </div>
+            )}
+            {batch.length > 0 && <p className="analyze-dates">{dateSpan(batch, timeZone)}</p>}
+            {results.length > 0 && (
+              <div className="analyze-tally" role="group" aria-label="Point out on the boards">
+                {results.map((t) => (
+                  <button
+                    key={t.result}
+                    type="button"
+                    aria-pressed={held === t.result}
+                    onClick={() => setHeld(held === t.result ? null : t.result)}
+                    onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPointed(t.result) }}
+                    onPointerLeave={() => setPointed(null)}
+                  >
+                    {t.words}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {noAccount && which}
+
+        {problem && (
+          <p role="alert" id="analyze-problem" className="analyze-problem">
+            {problem}
           </p>
         )}
-        {linked && (
-          <p className="analyze-hint">
-            Add another account in <span className="analyze-strong">Settings → Account</span>.
-          </p>
-        )}
-      </fieldset>
 
-      <fieldset className="analyze-field">
-        <legend>How many games</legend>
-        <div role="group" aria-label="How many games" className="analyze-segments">
-          {BATCH_CHOICES.map((n) => (
-            <button key={n} type="button" aria-pressed={size === n} onClick={() => setSize(n)}>
-              {n}
-            </button>
-          ))}
-        </div>
-        <p className="analyze-hint">More games make a habit easier to confirm. 100 games take a few minutes.</p>
-      </fieldset>
-
-      <fieldset className="analyze-field">
-        <legend>Which games</legend>
-        <div role="group" aria-label="Which games" className="analyze-segments">
-          <button type="button" aria-pressed={filter === 'rapid_blitz'} onClick={() => setFilter('rapid_blitz')}>
-            Rapid and blitz
-          </button>
-          <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
-            All games
-          </button>
-        </div>
-        {filter === 'rapid_blitz' && <p className="analyze-hint">Bullet and daily games are left out.</p>}
-      </fieldset>
-
-      {problem && (
-        <p role="alert" className="analyze-problem">
-          {problem}
-        </p>
-      )}
-
-      <div className="analyze-submit">
         <button type="submit" className="editorial-action" disabled={starting}>
           {starting ? 'Starting…' : `Analyze ${size} games`}
         </button>
-        <Link href="/games" className="analyze-secondary">
-          Or pick one game from your library
-        </Link>
+        <p className="analyze-after">
+          You get one report. {size === 100 ? 'It can take several minutes.' : 'More games make habits clearer.'}
+        </p>
+        {!noAccount && (
+          <p className="analyze-after">
+            {batch.length > 0 ? 'For one game, press its board or open ' : 'For one game, open '}
+            <Link href="/games">your library</Link>.
+          </p>
+        )}
+        {!noAccount && missing > 0 && (
+          <div className="analyze-older" data-unsettled={unsettled}>
+            <p>{count === undefined ? 'Older games' : `Up to ${countNoun(missing, 'older game')}`} will be fetched from {site}.</p>
+            {which}
+          </div>
+        )}
       </div>
+
+      <GameWall key={accountId} games={games} size={size} starting={starting} settled={settled} mark={mark} onAnalyze={analyzeOne} />
+
+      {newest?.result && (
+        <p className="analyze-caption">
+          The largest board is your newest game, {AGAINST[newest.result]} {newest.opponent ?? 'an unknown opponent'}
+          {newest.playedAt && ` on ${dateSpan([newest], timeZone)}`}.
+        </p>
+      )}
     </form>
   )
 }

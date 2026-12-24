@@ -7,7 +7,7 @@ import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import { Chess } from 'chess.js'
 import BoardMarks from '@/components/board/BoardMarks'
-import { boardAnimation, prefersReducedMotion } from '@/lib/motion'
+import { boardAnimation } from '@/lib/motion'
 import {
   arrowFromMove,
   arrowUci,
@@ -26,14 +26,15 @@ const CURSOR_SVG =
   '<rect x="3" y="3" width="94" height="94" fill="none" stroke="#1a1512" stroke-width="6"/>' +
   '<rect x="9" y="9" width="82" height="82" fill="none" stroke="#f3ede2" stroke-width="5"/>'
 
-export function litSvg(reducedMotion: boolean): string {
-  const settle = reducedMotion ? '' : '<animate attributeName="fill-opacity" from="0.85" to="0.45" dur="0.9s" fill="freeze"/>'
-  return `<rect x="0" y="0" width="100" height="100" fill="#c9a55c" fill-opacity="0.45">${settle}</rect>`
+export function markedSquares(lit: string | null, wrong: string | null): Map<string, string> {
+  const out = new Map<string, string>()
+  if (wrong) out.set(wrong, 'puzzle-wrong')
+  if (lit) out.set(lit, 'puzzle-lit')
+  return out
 }
 
-function shapes(lit: string | null, cursor: string | null): DrawShape[] {
+function shapes(cursor: string | null): DrawShape[] {
   const out: DrawShape[] = []
-  if (lit) out.push({ orig: lit as Key, customSvg: { html: litSvg(prefersReducedMotion()) } })
   if (cursor) out.push({ orig: cursor as Key, customSvg: { html: CURSOR_SVG } })
   return out
 }
@@ -57,11 +58,12 @@ function focusIsVisible(el: Element): boolean {
 interface PuzzleBoardProps {
   state: PlayState
   size: number
+  wrong: string | null
   onMove: (uci: string) => void
   onAnnounce: (text: string) => void
 }
 
-export default function PuzzleBoard({ state, size, onMove, onAnnounce }: PuzzleBoardProps) {
+export default function PuzzleBoard({ state, size, wrong, onMove, onAnnounce }: PuzzleBoardProps) {
   const elRef = useRef<HTMLDivElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -69,8 +71,11 @@ export default function PuzzleBoard({ state, size, onMove, onAnnounce }: PuzzleB
   const orientation = state.puzzle.side
   const canMove = state.status === 'solving'
 
-  const latest = useRef({ state, onMove })
-  latest.current = { state, onMove }
+  const [cursor, setCursor] = useState<string | null>(null)
+  const cursorNow = useRef(cursor)
+  cursorNow.current = cursor
+  const latest = useRef({ state, wrong, onMove })
+  latest.current = { state, wrong, onMove }
 
   useEffect(() => {
     if (!elRef.current) return
@@ -107,7 +112,7 @@ export default function PuzzleBoard({ state, size, onMove, onAnnounce }: PuzzleB
         animation: boardAnimation(MOVE_ANIMATION_MS),
         highlight: { lastMove: true, check: true },
         check: inCheck(s.fen),
-        drawable: { enabled: false, visible: true, autoShapes: shapes(s.lit, null) },
+        drawable: { enabled: false, visible: true, autoShapes: shapes(s.status === 'solving' ? cursorNow.current : null) },
       })
     })
     return () => {
@@ -120,34 +125,37 @@ export default function PuzzleBoard({ state, size, onMove, onAnnounce }: PuzzleB
   function sync() {
     const cg = cgRef.current
     if (!cg) return
-    const s = latest.current.state
+    const { state: s, wrong } = latest.current
     const turn = s.fen.split(' ')[1] === 'b' ? 'black' : 'white'
     cg.set({
       fen: s.fen,
       turnColor: turn,
       lastMove: s.lastMove ? (s.lastMove as Key[]) : undefined,
       check: inCheck(s.fen),
+      highlight: { custom: markedSquares(s.lit, wrong) as Map<Key, string> },
       movable: { color: s.status === 'solving' ? s.puzzle.side : undefined, dests: legalDests(s.fen) as Map<Key, Key[]> },
     })
   }
   useEffect(() => {
     sync()
-  }, [state.fen, state.lastMove, state.status, state.missed, canMove, orientation])
+  }, [state.fen, state.lastMove, state.status, state.missed, state.lit, wrong, canMove, orientation])
 
   useEffect(() => {
     cgRef.current?.redrawAll()
   }, [size])
 
   const kb = useRef<KeyboardState | null>(null)
-  const [cursor, setCursor] = useState<string | null>(null)
   useEffect(() => {
     kb.current = null
-    setCursor(null)
+    const root = elRef.current?.parentElement
+    const here = root && document.activeElement === root && focusIsVisible(root)
+    setCursor(here ? keyState().cursor : null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.puzzle.id])
 
   useEffect(() => {
-    cgRef.current?.setAutoShapes(shapes(state.lit, canMove ? cursor : null))
-  }, [state.lit, cursor, canMove])
+    cgRef.current?.setAutoShapes(shapes(canMove ? cursor : null))
+  }, [cursor, canMove])
 
   const ctx = () => ({ fen: state.fen, orientation, locked: !canMove })
   const keyState = (): KeyboardState => {
@@ -203,6 +211,7 @@ export default function PuzzleBoard({ state, size, onMove, onAnnounce }: PuzzleB
       onFocus={onFocus}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
+      onPointerDownCapture={() => cgRef.current?.state.dom.bounds.clear()}
       style={{ width: size, height: size, position: 'relative', flexShrink: 0 }}
     >
       <div ref={elRef} style={{ width: size, height: size, position: 'relative' }} role="group" aria-label="Puzzle board" />

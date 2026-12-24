@@ -6,8 +6,10 @@ import AnalyzingView, { type StageStatus } from '@/components/analyzing/Analyzin
 import { useProgressFavicon } from '@/components/layout/progress-favicon'
 import { POLL_INTERVAL_MS, createStatusPoller, syncErrorHref } from '@/lib/sync/poll'
 import { planOnLoad } from '@/lib/sync/resume'
+import { gamesForCount } from '@/lib/sync/batch-games'
+import { useBatchGames } from '@/components/analyzing/use-batch-games'
 import { FLAGS } from '@/lib/flags'
-import { finishPlan } from '@/lib/sync/finish'
+import { findReport, finishPlan } from '@/lib/sync/finish'
 import { createAnalysisWait, INITIAL_ESTIMATE, nextGamesProgress, type AnalysisWait, type GamesProgress } from '@/lib/sync/progress'
 
 interface ChessicsSession {
@@ -33,6 +35,8 @@ export default function AnalyzingPage() {
   const [wait, setWait] = useState<AnalysisWait | null>(null)
   const [readyHref, setReadyHref] = useState<string | null>(null)
   const touchedRef = useRef(false)
+  const [jobId, setJobId] = useState<string | null>(null)
+  const games = gamesForCount(useBatchGames(jobId), progress.total)
   useProgressFavicon(stages)
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -43,10 +47,20 @@ export default function AnalyzingPage() {
     if (pollRef.current) clearInterval(pollRef.current)
   }, [])
 
+  const leftRef = useRef(false)
+  useEffect(() => {
+    leftRef.current = false
+    return () => {
+      leftRef.current = true
+    }
+  }, [])
+
   const finish = useCallback(
-    (authed: boolean) => {
+    async (authed: boolean, jobId: string) => {
       setStages(['complete', 'complete', 'complete', 'complete'])
-      const plan = finishPlan(authed, touchedRef.current)
+      const reportId = authed ? await findReport(jobId, fetch) : null
+      if (leftRef.current) return
+      const plan = finishPlan(authed, touchedRef.current, reportId)
       if (plan.kind === 'wait') {
         setReadyHref(plan.href)
         return
@@ -60,6 +74,7 @@ export default function AnalyzingPage() {
 
   const startPolling = useCallback(
     (jobId: string, authed: boolean) => {
+      setJobId(jobId)
       const readWait = createAnalysisWait()
       const tick = createStatusPoller<{
         status: 'queued' | 'processing' | 'complete' | 'failed'
@@ -87,7 +102,7 @@ export default function AnalyzingPage() {
 
           if (data.status === 'complete') {
             clearInterval(pollRef.current!)
-            finish(authed)
+            void finish(authed, jobId)
             return 'stop'
           }
           if (data.status === 'failed') {
@@ -177,7 +192,7 @@ export default function AnalyzingPage() {
         setWait({ message: 'Checking the progress of your analysis.', estimate: INITIAL_ESTIMATE })
         startPolling(plan.jobId, authed)
       } else if (plan.kind === 'finished') {
-        finish(authed)
+        void finish(authed, plan.jobId)
       } else {
         startSync()
       }
@@ -195,7 +210,8 @@ export default function AnalyzingPage() {
   return (
     <AnalyzingView
       platform={session.platform}
-      batchSize={progress.total ?? session.batchSize ?? 10}
+      batchSize={progress.total ?? games?.length ?? session.batchSize ?? 10}
+      games={games}
       gamesDone={progress.done}
       stages={stages}
       wait={wait}

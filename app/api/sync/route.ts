@@ -17,6 +17,7 @@ import { linkAccount, listAccounts } from '@/lib/accounts/store'
 import { checkName } from '@/lib/accounts/exists'
 import { onAccount, syncTarget } from '@/lib/accounts/rules'
 import { activeCookie } from '@/lib/accounts/cookie'
+import { BATCH_GAMES_TTL_S, batchGameIdsKey, batchGamesKey, storedBatchGame } from '@/lib/sync/batch-games'
 
 export const maxDuration = 30
 
@@ -51,6 +52,26 @@ function fetchErrorResponse(apiErr: Error & { status?: number; code?: string }):
 async function libraryHasGames(supabase: SupabaseClient, userId: string, accountId?: string): Promise<boolean> {
   const { data } = await onAccount(supabase.from('games').select('id').eq('user_id', userId), accountId).limit(1)
   return Array.isArray(data) && data.length > 0
+}
+
+type ShownGame = Parameters<typeof storedBatchGame>[0]
+
+async function libraryGames(supabase: SupabaseClient, ids: string[]): Promise<ShownGame[]> {
+  const { data } = await supabase
+    .from('games')
+    .select('id, pgn, opponent_username, result, played_at, time_control, user_color')
+    .in('id', ids)
+  const byId = new Map(((data ?? []) as (ShownGame & { id: string })[]).map((g) => [g.id, g]))
+  return ids.flatMap((id) => byId.get(id) ?? [])
+}
+
+async function rememberBatchGames(jobId: string, gameCount: number, read: () => Promise<ShownGame[]>): Promise<void> {
+  try {
+    const games = await read()
+    if (games.length === gameCount) await redis.set(batchGamesKey(jobId), JSON.stringify(games.map(storedBatchGame)), { ex: BATCH_GAMES_TTL_S })
+  } catch (err) {
+    console.error('[sync] batch games not kept:', err)
+  }
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
@@ -135,6 +156,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   let ratingsOf: Array<number | null>
   let gameCount: number
   let guestGames: AnyGame[] | null = null
+  let libraryIds: string[] = []
   if (accountUserId) {
     let batch: LibraryBatch
     try {
@@ -163,6 +185,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
     ratingsOf = batch.games.map((g) => g.user_rating_at_time)
     gameCount = batch.games.length
+    libraryIds = batch.games.map((g) => g.id)
   } else {
     let games: AnyGame[]
     try {
@@ -255,6 +278,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     console.error('[sync] redis error:', err)
     return NextResponse.json({ error: 'Failed to queue analysis job' }, { status: 500 })
   }
+
+  if (libraryIds.length > 0) {
+    await redis.set(batchGameIdsKey(jobId), JSON.stringify(libraryIds), { ex: BATCH_GAMES_TTL_S }).catch((err) => console.error('[sync] game ids not kept:', err))
+  }
+  await rememberBatchGames(jobId, gameCount, async () => guestGames ?? libraryGames(supabase, libraryIds))
 
   track(userId ? 'analysis_started' : 'guest_analysis_started', { userId, guestToken: userId ? null : sessionToken, props: { platform, game_count: gameCount, time_class: timeControlFilter } })
 

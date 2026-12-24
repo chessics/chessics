@@ -66,9 +66,9 @@ export function createAnalysisWait() {
     } else if (done > first.done && at > first.at) {
       const remainingMs = (at - first.at) / (done - first.done) * (total - done)
       const duration = remainingMs < 60_000
-        ? 'less than a minute'
-        : `about ${countNoun(Math.round(remainingMs / 60_000), 'minute')}`
-      estimate = `At this pace, the remaining games should take ${duration} to check.`
+        ? 'Less than a minute'
+        : `About ${countNoun(Math.round(remainingMs / 60_000), 'minute')}`
+      estimate = `${duration} left to check the rest.`
     }
     lastDone = done
 

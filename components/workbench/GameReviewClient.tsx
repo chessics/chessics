@@ -28,6 +28,7 @@ import { useLitSquares, LitProse, type LitSquares } from '@/components/board/lit
 import { formatTimeControl } from '@/lib/review/time-control'
 import { reviewBoardSize } from '@/lib/review/board-size'
 import type { TrainingReturn } from '@/lib/review/training-return'
+import type { AskBetterMove } from '@/lib/review/better-move'
 import { moveListKey, tabStopPly } from '@/lib/review/move-list-keys'
 import { scrollListToMove } from '@/lib/review/move-list-scroll'
 import { reviewClock, stripMarks, timeStripBars } from '@/lib/review/clock-view'
@@ -318,7 +319,7 @@ export interface GameReviewProps {
   visibility?: VisibilityClaim[]
   showRecorder?: boolean
   replyExercise?: ReplyExerciseProps | null
-  betterMoves?: Record<number, string> | null
+  askBetterMove?: AskBetterMove | null
   engineChoices?: number[] | null
 }
 

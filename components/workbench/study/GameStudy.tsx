@@ -15,11 +15,13 @@ import { withGrades } from '@/lib/review/grades'
 import { keyMoment } from '@/lib/review/key-moment'
 import { betterSentence, gradeGroups, howItEnded, isOwn, keyPlies, moveLabel, moveMarks, readMove, verdict, type GradeGroup } from '@/lib/review/moments'
 import { REVIEW_KEY_HINT, reviewKeyAction } from '@/lib/review/review-keys'
+import type { BetterMove } from '@/lib/review/better-move'
 import { takeOverHref, takeOverPlies } from '@/lib/review/take-over'
 import { formatTimeControl } from '@/lib/review/time-control'
 import { reviewStanding } from '@/lib/review/words'
 import { prefersReducedMotion } from '@/lib/motion'
 import { TrainingReturnLine, type GameReviewProps } from '../GameReviewClient'
+import type { Better } from './BetterButton'
 import GameLine from './GameLine'
 import MomentCard from './MomentCard'
 import MoveSheet from './MoveSheet'
@@ -65,7 +67,7 @@ function moveOn(fen: string, move: string): { from: string; to: string; san: str
 
 export default function GameStudy({
   game, moves: storedMoves, analysis: storedAnalysis, causalChains, trainingReturn = null,
-  initialChainRootPly = null, takeOver = null, visibility = [], replyExercise = null, betterMoves = null, engineChoices = null,
+  initialChainRootPly = null, takeOver = null, visibility = [], replyExercise = null, askBetterMove = null, engineChoices = null,
 }: GameReviewProps) {
   const timeZone = useDisplayTimeZone()
   const color = game.user_color
@@ -224,22 +226,43 @@ export default function GameStudy({
   const kind = badges.get(focus) ?? null
   const quiet = !picked && !moments.includes(focus) && (kind === 'good' || kind === 'excellent' || kind === null)
   const badge = mode === 'after' && focus > 0 ? kind : null
-  const better = useMemo(() => {
-    const uci = focus > 0 && isOwn(focus, color) && marks.get(focus)?.stop && kind !== 'chance' && kind !== 'lead' ? betterMoves?.[focus] : undefined
-    return uci ? moveOn(moves[focus - 1].fen_before, uci) : null
-  }, [focus, betterMoves, moves, marks, color, kind])
+  const [found, setFound] = useState<Record<number, BetterMove | 'asking'>>({})
+  const slip = !!askBetterMove && focus > 0 && isOwn(focus, color) && !!marks.get(focus)?.stop && kind !== 'chance' && kind !== 'lead'
+  const answer = slip ? found[focus] : undefined
+  const better = useMemo(() => answer && answer !== 'asking' && 'uci' in answer ? moveOn(moves[focus - 1].fen_before, answer.uci) : null, [answer, moves, focus])
+  const showBetter = (at: number) => { hush(); setStage({ ply: at - 1, focus: at, mode: 'better', stamped: false }) }
+  const latest = useRef(stage)
+  latest.current = stage
+  const pressBetter = async () => {
+    if (mode === 'better') { go(focus); return }
+    if (better) { showBetter(focus); return }
+    go(focus)
+    const asked = focus
+    setFound(f => ({ ...f, [asked]: 'asking' }))
+    const reply = await askBetterMove!(asked).catch((): BetterMove => ({ failed: true }))
+    setFound(f => ({ ...f, [asked]: reply }))
+    if ('uci' in reply && latest.current.focus === asked && latest.current.mode === 'after') showBetter(asked)
+  }
+  const betterHere: Better | null = slip ? {
+    state: mode === 'better' && better ? 'shown' : answer === 'asking' ? 'asking' : answer && 'none' in answer ? 'none' : answer && 'failed' in answer ? 'failed' : 'ready',
+    sentence: better && betterSentence(moves, focus, color, better.san), press: pressBetter,
+  } : null
   const lit = useLitSquares()
   const threadRoot = mode === 'thread' ? focus : stage.via ?? null
   const ghost = useMemo(() => {
     const root = threadRoot !== null ? moves[threadRoot - 1] : null
     return root ? moveOn(root.fen_before, root.san) : null
   }, [threadRoot, moves])
+  const slipMove = useMemo(() => mode === 'better' && focus > 0 ? moveOn(moves[focus - 1].fen_before, moves[focus - 1].san) : null, [mode, focus, moves])
   const shapes = useMemo(
     () => lit.shapesWith([
-      ...(mode === 'better' && better ? [{ orig: better.from, dest: better.to, brush: 'better', hilite: true }] : []),
+      ...(mode === 'better' && better ? [
+        ...(slipMove ? [{ orig: slipMove.from, dest: slipMove.to, brush: 'mistake', width: 5 }] : []),
+        { orig: better.from, dest: better.to, brush: 'better', hilite: true },
+      ] : []),
       ...(ghost ? [{ orig: ghost.from, dest: ghost.to, brush: 'thread' }] : []),
     ]),
-    [lit, mode, better, ghost],
+    [lit, mode, better, slipMove, ghost],
   )
   const slideHere = slides.find(s => s.root === focus || s.end === focus) ?? null
   const segment = slideHere ? { from: slideHere.root, to: mode === 'thread' ? ply : slideHere.end } : null
@@ -313,12 +336,7 @@ export default function GameStudy({
               count={onList >= 0 && list.length > 1 ? `${onList + 1} of ${list.length}` : null}
               list={picked ? GRADE_WORDS[picked.grade][1] : null}
               onClear={() => { setPicked(null); if (moments.length && !moments.includes(focus)) present(moments[0]) }}
-              better={better && { sentence: betterSentence(moves, focus, color, better.san), shown: mode === 'better' }}
-              onBetter={() => {
-                if (mode === 'better') { go(focus); return }
-                hush()
-                setStage({ ply: focus - 1, focus, mode: 'better', stamped: false })
-              }}
+              better={betterHere}
               following={followed > 0 ? mode === 'following' || mode === 'thread' : null} line={played} onFollow={follow}
               thread={!!marks.get(focus)?.thread}
               slide={reading.slide ? {
@@ -331,7 +349,7 @@ export default function GameStudy({
             <p className="study-empty">{moments.length ? 'Pick a moment on the line above.' : 'No mistakes or blunders in this game.'}</p>
           ))}
           {view === 'Moves' && (
-            <MoveSheet moves={moves} color={color} ply={focus} marks={marks} onStep={go}
+            <MoveSheet moves={moves} color={color} ply={focus} marks={marks} onStep={go} better={betterHere} lit={lit}
               onPick={p => { if (marks.get(p)?.stop) present(p); else go(p) }}
               playHref={ply > 0 ? takeOverHref(takeOver, game.id, ply, playable) : null} />
           )}

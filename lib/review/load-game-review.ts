@@ -1,3 +1,5 @@
+import { createServiceClient } from '@/lib/supabase/service'
+import { ownedPositions } from '@/lib/training/positions-db'
 import type { createClient } from '@/lib/supabase/server'
 import type { GameReviewProps, ChainWithNodes } from '@/components/workbench/GameReviewClient'
 import type { Game, Move, GameAnalysis, CausalChain, CausalChainNode } from '@/lib/supabase/types'
@@ -22,6 +24,22 @@ export function splitAnalysis(row: AnalysisWithChains | null): { analysis: GameA
       nodes: [...(nodes ?? [])].sort((a, b) => a.order_index - b.order_index),
     }))
   return { analysis, causalChains }
+}
+
+export async function storedBestMove(
+  userId: string, gameId: string, move: Pick<Move, 'ply_number' | 'fen_before'>,
+): Promise<string | null> {
+  try {
+    const [receipt, position] = await Promise.all([
+      createServiceClient().from('move_best_moves').select('best_move')
+        .eq('game_id', gameId).eq('ply_number', move.ply_number).maybeSingle(),
+      ownedPositions<{ best_move: string | null }>(userId, 'best_move')
+        .eq('game_id', gameId).eq('root_ply', move.ply_number).eq('fen', move.fen_before).maybeSingle(),
+    ])
+    return receipt.data?.best_move ?? position.data?.best_move ?? null
+  } catch {
+    return null
+  }
 }
 
 export async function loadGameReview(

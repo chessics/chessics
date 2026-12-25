@@ -2,16 +2,18 @@
 
 import { ownedPositions, type StoredPosition } from '@/lib/training/positions-db'
 import type { GameReviewProps } from '@/components/workbench/GameReviewClient'
-import { reviewTheirReplyEnabled, reviewTryFirstEnabled } from '@/lib/flags'
+import { reviewRecorderEnabled, reviewTheirReplyEnabled, reviewTryFirstEnabled } from '@/lib/flags'
 import { checkLimits, RATE_LIMITS, userKey } from '@/lib/ratelimit'
 import { TOO_MANY_REQUESTS_MESSAGE } from '@/lib/ratelimit-message'
 import { loadRelatedBoards } from '@/lib/review/load-related-games'
-import { loadGameReview } from '@/lib/review/load-game-review'
+import { BETTER_MOVE_BUDGET_MS, findBetterMove, ownSlip, type BetterMove } from '@/lib/review/better-move'
+import { loadGameReview, storedBestMove } from '@/lib/review/load-game-review'
 import { loadTrainingReturn } from '@/lib/review/training-return'
 import { answerTheirReply, theirReply, type ReplyCommit } from '@/lib/review/their-reply'
 import { beforeReply, answerReviewMove, reviewExerciseMove, validReviewChoice, type ReviewCommit } from '@/lib/review/try-first'
 import { createClient } from '@/lib/supabase/server'
-import { createGradingEngine } from '@/lib/training/grading-engine'
+import type { Move } from '@/lib/supabase/types'
+import { createGradingEngine, gradingEngineUrl } from '@/lib/training/grading-engine'
 import { sanToUci, type AnswerRow } from '@/lib/training/position-answer'
 import { SESSION_UUID, type NextStepRow } from '@/lib/training/next-step'
 
@@ -86,4 +88,25 @@ export async function commitReviewReply(
   return { ...result, review: { ...result.review, trainingReturn },
     replay: { fen: root.fen_before, rootMoveUci, startEvalCp: data.eval_cp,
       line: data.refutation_line, evals: data.refutation_evals } }
+}
+
+export async function showBetterMove(gameId: string, ply: number): Promise<BetterMove> {
+  const failed = { failed: true } as const
+  if (!reviewRecorderEnabled() || !SESSION_UUID.test(gameId) || !Number.isInteger(ply) || ply < 1) return failed
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return failed
+  const limited = await checkLimits([{ rule: RATE_LIMITS.commit, key: userKey(user.id) }])
+  if (!limited.allowed) return failed
+
+  const [game, moves] = await Promise.all([
+    supabase.from('games').select('id, user_color').eq('id', gameId).eq('user_id', user.id).maybeSingle(),
+    supabase.from('moves').select('ply_number, san, fen_before, fen_after, eval_before, eval_after, classification')
+      .eq('game_id', gameId).in('ply_number', [ply - 1, ply]).order('ply_number', { ascending: true }),
+  ])
+  if (game.error || !game.data || moves.error || !moves.data) return failed
+  const slip = ownSlip(moves.data as Move[], ply, game.data.user_color)
+  if (!slip) return failed
+  return findBetterMove(slip, await storedBestMove(user.id, gameId, slip),
+    () => createGradingEngine(gradingEngineUrl(), fetch, Date.now, BETTER_MOVE_BUDGET_MS))
 }

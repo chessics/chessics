@@ -1,9 +1,10 @@
-import { ArrowRight, Lightbulb, Undo2, X } from 'lucide-react'
+import { ArrowRight, Undo2, X } from 'lucide-react'
 import { moveLabel, type Reading } from '@/lib/review/moments'
 import { LitProse, type LitSquares } from '@/components/board/lit-squares'
 import Badge, { type BadgeKind } from './Badge'
+import BetterButton, { type Better } from './BetterButton'
 
-export default function MomentCard({ reading, badge, thread = false, slide = null, count, list, lit, better, onBetter, following, line, onFollow, onClear, onExercise }: {
+export default function MomentCard({ reading, badge, thread = false, slide = null, count, list, lit, better, following, line, onFollow, onClear, onExercise }: {
   reading: Reading
   badge: BadgeKind | null
   thread?: boolean
@@ -11,8 +12,7 @@ export default function MomentCard({ reading, badge, thread = false, slide = nul
   count: string | null
   list: string | null
   lit: LitSquares
-  better: { sentence: string | null; shown: boolean } | null
-  onBetter: () => void
+  better: Better | null
   following: boolean | null
   line: string[]
   onFollow: () => void
@@ -20,7 +20,7 @@ export default function MomentCard({ reading, badge, thread = false, slide = nul
   onExercise: (() => void) | null
 }) {
   const name = moveLabel(reading.ply, reading.san)
-  const sentence = better?.shown && better.sentence ? better.sentence : reading.sentence
+  const sentence = better?.state === 'shown' && better.sentence ? better.sentence : reading.sentence
   const back = <><Undo2 size={16} aria-hidden />Back to {reading.san}</>
   const [grade, role] = reading.label.split(' · ')
   return (
@@ -38,11 +38,7 @@ export default function MomentCard({ reading, badge, thread = false, slide = nul
           : sentence && <p key={sentence} className="moment-sentence"><LitProse text={sentence} lit={lit} /></p>}
       </div>
       <div className="moment-actions">
-        {better && (
-          <button type="button" aria-pressed={better.shown} onClick={onBetter}>
-            {better.shown ? back : <><Lightbulb size={16} aria-hidden />Show the better move</>}
-          </button>
-        )}
+        {better && <BetterButton better={better} san={reading.san} ask="Show the better move" />}
         {slide ? (
           <button type="button" key="slide" aria-pressed={slide.role === 'root' ? !!following : undefined} onClick={slide.go}>
             {slide.role === 'root'

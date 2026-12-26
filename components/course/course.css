@@ -46,11 +46,11 @@
 :is(.course-stage, .course-board) .orientation-white coords.ranks coord:nth-child(odd),
 :is(.course-stage, .course-board) .orientation-black coords.ranks coord:nth-child(even),
 :is(.course-stage, .course-board) .orientation-white coords.files coord:nth-child(odd),
-:is(.course-stage, .course-board) .orientation-black coords.files coord:nth-child(even) { color: rgba(240, 214, 170, 0.92); }
+:is(.course-stage, .course-board) .orientation-black coords.files coord:nth-child(even) { color: var(--coord-on-dark, rgba(240, 214, 170, 0.92)); }
 :is(.course-stage, .course-board) .orientation-white coords.ranks coord:nth-child(even),
 :is(.course-stage, .course-board) .orientation-black coords.ranks coord:nth-child(odd),
 :is(.course-stage, .course-board) .orientation-white coords.files coord:nth-child(even),
-:is(.course-stage, .course-board) .orientation-black coords.files coord:nth-child(odd) { color: rgba(60, 30, 10, 0.8); }
+:is(.course-stage, .course-board) .orientation-black coords.files coord:nth-child(odd) { color: var(--coord-on-light, rgba(60, 30, 10, 0.8)); }
 @media (max-width: 860px) {
   :is(.course-stage, .course-board) .cg-wrap coords { font-size: 10px; }
   :is(.course-stage, .course-board) .cg-wrap coords.files coord { padding: 0 2px 2px 0; }

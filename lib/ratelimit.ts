@@ -25,6 +25,9 @@ export const RATE_LIMITS = {
   playEnd: { name: 'play-end', requests: 30, window: '1 m' },
   shareCreate: { name: 'share-create', requests: 30, window: '1 h' },
   shareCommit: { name: 'share-commit', requests: 30, window: '1 m' },
+  settingsSave: { name: 'settings-save', requests: 60, window: '1 m' },
+  accountSecurity: { name: 'account-security', requests: 8, window: '15 m' },
+  dataExport: { name: 'data-export', requests: 10, window: '1 h' },
 } as const satisfies Record<string, RateRule>
 
 export const LIMITER_TIMEOUT_MS = 1000

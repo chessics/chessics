@@ -877,6 +877,7 @@ function ClassicReview({
           {evaluated && <EvalBar cp={currentEval} height={boardSize} flipped={isFlipped} words={currentWords} />}
           <div className="board-placeholder" style={{ width: boardSize, height: boardSize, flexShrink: 0 }}>
             <ChessBoard
+              sounds
               fen={currentFen}
               orientation={orientation}
               lastMove={lastMoveSquares}

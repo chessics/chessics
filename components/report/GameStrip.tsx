@@ -1,5 +1,6 @@
 'use client'
 
+import { prefersReducedMotion } from '@/lib/motion'
 import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { VERDICT_FONT_SIZE } from '@/components/report/column'
@@ -148,7 +149,7 @@ export default function GameStrip({ reportId, verdict, fixedHeadlineCount, games
     let seen: string[] = []
     try { seen = parseSeen(localStorage.getItem(STRIP_SEEN_KEY)) } catch {  }
     const first = !seen.includes(reportId)
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = prefersReducedMotion()
     if (first && !reduced) void play()
     else {
       if (first) { setFade(true); markSeen(reportId) }

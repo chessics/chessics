@@ -33,7 +33,7 @@ export default function StudyBoard({ fen, orientation, lastMove, shapes, badge, 
         <span style={{ transform: `scaleY(${white})`, transformOrigin: orientation === 'white' ? 'bottom' : 'top' }} />
       </div>
       <div className="study-squares board-placeholder">
-        <ChessBoard fen={fen} orientation={orientation} lastMove={lastMove} shapes={shapes} size="100%" />
+        <ChessBoard fen={fen} orientation={orientation} lastMove={lastMove} shapes={shapes} size="100%" sounds />
         {at && badge && (
           <div className="study-stamp" style={{ left: `${(at.col + 1) * 12.5}%`, top: `${at.row * 12.5}%` }} data-edge={at.col === 7 || undefined}>
             <Badge key={fen} kind={badge} thread={thread} className={[stamped && 'badge-land', theirs && 'badge-theirs'].filter(Boolean).join(' ')} />

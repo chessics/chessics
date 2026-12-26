@@ -1,34 +1,44 @@
 import type { FinalBoard } from '@/lib/analyze/wall'
+import { boardColours, pieceUrl } from '@/lib/settings/boards'
+import type { Prefs } from '@/lib/settings/prefs'
+import { pref } from '@/lib/settings/store'
 
-const LIGHT = [223, 186, 133]
-const DARK = [122, 79, 40]
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 const CLEAR_SQUARE = 26
 const FAINTEST = 0.5
 
 function woods(sq: number): [string, string] {
   const near = 1 - Math.max(FAINTEST, Math.min(1, sq / CLEAR_SQUARE))
   const mix = (a: number[], b: number[]) => `rgb(${a.map((v, i) => Math.round(v + ((b[i] - v) * near) / 2)).join(' ')})`
-  return [mix(LIGHT, DARK), mix(DARK, LIGHT)]
+  const { light, dark } = boardColours(pref('board'))
+  return [mix(rgb(light), rgb(dark)), mix(rgb(dark), rgb(light))]
 }
 const LAST_MOVE = 'rgba(201, 165, 92, 0.55)'
 
 let pieces: Map<string, HTMLImageElement> | null = null
 let loading: Promise<void> | null = null
+let loadingSet: Prefs['pieces'] | null = null
 
 export function loadPieces(): Promise<void> {
-  loading ??= import('@/lib/share/pieces').then(async ({ PIECE_IMAGES }) => {
+  const set = pref('pieces')
+  if (loading && loadingSet === set) return loading
+  loadingSet = set
+  const mine = import('@/lib/share/pieces').then(async ({ PIECE_IMAGES }) => {
     const read = await Promise.all(
-      Object.entries(PIECE_IMAGES).map(async ([name, src]) => {
+      Object.entries(PIECE_IMAGES).map(async ([name, classic]) => {
         const img = new Image()
-        img.src = src
+        img.src = set === 'classic' ? classic : pieceUrl(set, name)
         await img.decode()
         return [name, img] as const
       }),
     )
+    if (loadingSet !== set) return
     pieces = new Map(read)
+    sprites.clear()
   })
-  loading.catch(() => { loading = null })
-  return loading
+  loading = mine
+  mine.catch(() => { if (loading === mine) loading = null })
+  return mine
 }
 
 const sprites = new Map<string, HTMLCanvasElement>()

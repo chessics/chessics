@@ -87,5 +87,5 @@ export function shouldPlay(seen: readonly string[], gameId: string, reducedMotio
 }
 
 export function recorderBootScript(): string {
-  return `(function(){try{var s=document.currentScript,r=s&&s.parentElement;if(!r)return;var id=r.getAttribute('data-recorder-id');var raw=localStorage.getItem(${JSON.stringify(RECORDER_SEEN_KEY)});var seen=[];try{seen=JSON.parse(raw||'[]')}catch(e){}if(!Array.isArray(seen))seen=[];if(seen.indexOf(id)===-1)r.setAttribute('data-anim',matchMedia('(prefers-reduced-motion: reduce)').matches?'fade':'pending')}catch(e){}})()`
+  return `(function(){try{var s=document.currentScript,r=s&&s.parentElement;if(!r)return;var id=r.getAttribute('data-recorder-id');var raw=localStorage.getItem(${JSON.stringify(RECORDER_SEEN_KEY)});var seen=[];try{seen=JSON.parse(raw||'[]')}catch(e){}if(!Array.isArray(seen))seen=[];if(seen.indexOf(id)===-1)r.setAttribute('data-anim',document.documentElement.getAttribute('data-pref-motion')==='reduce'||matchMedia('(prefers-reduced-motion: reduce)').matches?'fade':'pending')}catch(e){}})()`
 }

@@ -7,7 +7,8 @@ import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import { Chess } from 'chess.js'
 import BoardMarks from '@/components/board/BoardMarks'
-import { boardAnimation } from '@/lib/motion'
+import { playBoardSound, soundBetween } from '@/lib/board/sound'
+import { boardAnimation, slideMs } from '@/lib/motion'
 import {
   arrowFromMove,
   arrowUci,
@@ -19,7 +20,7 @@ import {
 } from '@/lib/training/keyboard-board'
 
 const MOVE_ANIMATION_MS = 200
-const SETTLE_MS = MOVE_ANIMATION_MS + 60
+const settleMs = () => slideMs(MOVE_ANIMATION_MS) + 60
 
 const CURSOR_SVG =
   '<rect x="3" y="3" width="94" height="94" fill="none" stroke="#1a1512" stroke-width="6"/>' +
@@ -49,28 +50,30 @@ interface PlayBoardProps {
   lastMove: [string, string] | null
   canMove: boolean
   size: number
+  movingSide?: 'white' | 'black'
   onMove: (uci: string) => void
   onAnnounce: (text: string) => void
 }
 
-export default function PlayBoard({ fen, orientation, lastMove, canMove, size, onMove, onAnnounce }: PlayBoardProps) {
+export default function PlayBoard({ fen, orientation, lastMove, canMove, size, movingSide = orientation, onMove, onAnnounce }: PlayBoardProps) {
   const elRef = useRef<HTMLDivElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cgRef = useRef<any>(null)
-  const latest = useRef({ fen, lastMove, canMove, onMove, orientation })
-  latest.current = { fen, lastMove, canMove, onMove, orientation }
+  const latest = useRef({ fen, lastMove, canMove, onMove, orientation, movingSide })
+  latest.current = { fen, lastMove, canMove, onMove, orientation, movingSide }
 
   function sync() {
     const cg = cgRef.current
     if (!cg) return
     const s = latest.current
+    cg.set({ animation: boardAnimation(MOVE_ANIMATION_MS) })
     cg.set({
       fen: s.fen,
       turnColor: turnOf(s.fen),
       lastMove: s.lastMove ? (s.lastMove as Key[]) : undefined,
       check: inCheck(s.fen),
-      movable: { color: s.canMove ? s.orientation : undefined, dests: legalDests(s.fen) as Map<Key, Key[]> },
+      movable: { color: s.canMove ? s.movingSide : undefined, dests: legalDests(s.fen) as Map<Key, Key[]> },
     })
   }
 
@@ -88,7 +91,7 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, o
         coordinates: true,
         movable: {
           free: false,
-          color: s.canMove ? s.orientation : undefined,
+          color: s.canMove ? s.movingSide : undefined,
           dests: legalDests(s.fen) as Map<Key, Key[]>,
           showDests: true,
           events: {
@@ -96,7 +99,7 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, o
               const now = latest.current
               now.onMove(arrowUci(arrowFromMove(now.fen, orig, dest)))
               setTimeout(sync, 0)
-              setTimeout(sync, SETTLE_MS)
+              setTimeout(sync, settleMs())
             },
           },
         },
@@ -117,9 +120,15 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, o
     }
   }, [orientation])
 
+  const heard = useRef(fen)
+  useEffect(() => {
+    const before = heard.current
+    heard.current = fen
+    playBoardSound(soundBetween(before, fen))
+  }, [fen])
   useEffect(() => {
     sync()
-  }, [fen, lastMove, canMove]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fen, lastMove, canMove, movingSide]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     cgRef.current?.redrawAll()
@@ -135,7 +144,7 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, o
     cgRef.current?.setAutoShapes(shapes)
   }, [cursor, canMove])
 
-  const ctx = () => ({ fen, orientation, locked: !canMove })
+  const ctx = () => ({ fen, orientation, movingSide, locked: !canMove })
   const keyState = (): KeyboardState => {
     kb.current ??= { cursor: initialCursor(fen, orientation), picked: null }
     return kb.current

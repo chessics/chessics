@@ -14,7 +14,7 @@ import {
   type Finding,
   type SourceRow,
 } from '@/lib/diagnosis/finding'
-import { scrollBehavior } from '@/lib/motion'
+import { prefersReducedMotion, scrollBehavior } from '@/lib/motion'
 import './diagnosis.css'
 
 export const NO_FINDING =
@@ -264,7 +264,7 @@ export function EvidenceGrid({ boards, reducedMotion }: { boards: EvidenceBoard[
 
   useEffect(() => {
     if (reducedMotion !== undefined) return
-    const matches = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const matches = prefersReducedMotion()
     setReduced(matches)
     if (matches) setPhase('final')
   }, [reducedMotion])

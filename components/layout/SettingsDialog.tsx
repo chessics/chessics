@@ -1,144 +1,15 @@
 'use client'
 
-import { Bell, Crosshair, LayoutGrid, Palette, Search, Shield, User, X, type LucideIcon } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import LinkedAccountsPanel from '@/components/accounts/LinkedAccountsPanel'
+import { Maximize2, X } from 'lucide-react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect, useId, useRef, useState } from 'react'
+import SettingsView from '@/components/settings/SettingsView'
 import { useScrollLock } from '@/lib/scroll-lock'
-import ThemeChoice from './ThemeChoice'
-import SignOutButton from './SignOutButton'
+import type { SectionId } from '@/lib/settings/sections'
 import './settings.css'
 
-type Row = {
-  label: string
-  hint?: string
-  control: 'field' | 'select' | 'toggle' | 'button' | 'theme' | 'signout'
-  value: string
-}
-type Section = {
-  id: string
-  label: string
-  icon: LucideIcon
-  heading: string
-  rows: Row[]
-}
-
-const SECTIONS: Section[] = [
-  {
-    id: 'account',
-    label: 'Account',
-    icon: User,
-    heading: 'Account',
-    rows: [
-      { label: 'Email', control: 'field', value: 'Not shown yet' },
-      {
-        label: 'Chess.com username',
-        hint: 'Where your games are imported from.',
-        control: 'field',
-        value: 'Not set',
-      },
-      { label: 'Lichess username', control: 'field', value: 'Not set' },
-      {
-        label: 'Sign out',
-        hint: 'Sign out of Chessics in this browser.',
-        control: 'signout',
-        value: 'Sign out',
-      },
-      {
-        label: 'Sign out of all devices',
-        control: 'button',
-        value: 'Sign out everywhere',
-      },
-    ],
-  },
-  {
-    id: 'appearance',
-    label: 'Appearance',
-    icon: Palette,
-    heading: 'Appearance',
-    rows: [
-      {
-        label: 'Theme',
-        hint: 'System follows your device’s light or dark setting.',
-        control: 'theme',
-        value: 'System',
-      },
-      { label: 'Text size', control: 'select', value: 'Default' },
-    ],
-  },
-  {
-    id: 'board',
-    label: 'Board',
-    icon: LayoutGrid,
-    heading: 'Board',
-    rows: [
-      { label: 'Board style', control: 'select', value: 'Wood' },
-      { label: 'Piece set', control: 'select', value: 'Classic' },
-      {
-        label: 'Coordinates',
-        hint: 'Letters and numbers along the edge of the board.',
-        control: 'toggle',
-        value: 'On',
-      },
-      { label: 'Move sounds', control: 'toggle', value: 'Off' },
-    ],
-  },
-  {
-    id: 'training',
-    label: 'Training',
-    icon: Crosshair,
-    heading: 'Training',
-    rows: [
-      {
-        label: 'Replay speed',
-        hint: 'How fast your game line plays after a miss.',
-        control: 'select',
-        value: 'Normal',
-      },
-      {
-        label: 'Show the opponent’s last move',
-        control: 'toggle',
-        value: 'On',
-      },
-    ],
-  },
-  {
-    id: 'notifications',
-    label: 'Notifications',
-    icon: Bell,
-    heading: 'Notifications',
-    rows: [
-      {
-        label: 'Weekly report by email',
-        hint: 'One email on Mondays.',
-        control: 'toggle',
-        value: 'Off',
-      },
-    ],
-  },
-  {
-    id: 'privacy',
-    label: 'Privacy',
-    icon: Shield,
-    heading: 'Privacy',
-    rows: [
-      {
-        label: 'Download my data',
-        hint: 'Your games, analyses and answers.',
-        control: 'button',
-        value: 'Download',
-      },
-      {
-        label: 'Delete my account',
-        control: 'button',
-        value: 'Delete account',
-      },
-    ],
-  },
-]
-
-const LINKED_ACCOUNT_ROWS = new Set(['Chess.com username', 'Lichess username'])
-
-const isLive = (row: Row) => row.control === 'theme' || row.control === 'signout'
+const IN_WINDOW = 'settingsWindow'
 
 export default function SettingsDialog({
   open,
@@ -152,27 +23,32 @@ export default function SettingsDialog({
   linkedAccounts?: boolean
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const [active, setActive] = useState(SECTIONS[0].id)
-  const [query, setQuery] = useState('')
+  const [section, setSection] = useState<SectionId | null>(null)
   const headingId = useId()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const router = useRouter()
   useScrollLock(open)
 
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      heading.current?.focus()
+    }
     if (!open && dialog.open) dialog.close()
   }, [open])
 
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  const closeRef = useRef(onClose)
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
     const closed = () => onCloseRef.current()
     const cancelled = (e: Event) => {
       e.preventDefault()
-      onCloseRef.current()
+      closeRef.current()
     }
     dialog.addEventListener('close', closed)
     dialog.addEventListener('cancel', cancelled)
@@ -182,15 +58,28 @@ export default function SettingsDialog({
     }
   }, [])
 
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return SECTIONS
-    return SECTIONS.filter(
-      (s) => s.label.toLowerCase().includes(q) || s.rows.some((r) => r.label.toLowerCase().includes(q)),
-    )
-  }, [query])
+  const sectionRef = useRef(section)
+  sectionRef.current = section
+  useEffect(() => {
+    if (!open) return
+    const enter = () => window.history.pushState({ ...window.history.state, [IN_WINDOW]: true }, '')
+    if (!window.history.state?.[IN_WINDOW]) enter()
+    const back = () => {
+      if (window.history.state?.[IN_WINDOW]) return
+      if (sectionRef.current !== null && window.matchMedia('(max-width: 639px)').matches) {
+        setSection(null)
+        enter()
+      } else onCloseRef.current()
+    }
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [open])
 
-  const section = shown.find((s) => s.id === active) ?? shown[0] ?? SECTIONS[0]
+  function close() {
+    onClose()
+    if (window.history.state?.[IN_WINDOW]) window.history.back()
+  }
+  closeRef.current = close
 
   return (
     <dialog
@@ -198,113 +87,35 @@ export default function SettingsDialog({
       className="settings-dialog"
       aria-labelledby={headingId}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target === e.currentTarget) close()
+      }}
+      onClickCapture={(e) => {
+        const link = (e.target as Element).closest?.('a[href]')
+        const href = link?.getAttribute('href')
+        if (!href?.startsWith('/') || link!.getAttribute('target') === '_blank' || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        e.preventDefault()
+        e.stopPropagation()
+        if (href === window.location.pathname) return close()
+        onClose()
+        router.replace(href)
       }}
     >
       {open && (
         <div className="settings-frame">
           <header className="settings-header">
-            <h2 id={headingId}>Settings</h2>
-            <button type="button" className="settings-close" onClick={onClose} aria-label="Close settings">
-              <X size={18} aria-hidden />
-            </button>
+            <h2 id={headingId} ref={heading} tabIndex={-1} className="focus-landing">Settings</h2>
+            <div className="settings-header-actions">
+              <Link href={section ? `/settings/${section}` : '/settings'} className="settings-close" aria-label="Open settings as a page" title="Open as a page">
+                <Maximize2 size={15} aria-hidden />
+              </Link>
+              <button type="button" className="settings-close" onClick={close} aria-label="Close settings">
+                <X size={18} aria-hidden />
+              </button>
+            </div>
           </header>
-
-          <div className="settings-body">
-            <nav className="settings-nav" aria-label="Settings sections">
-              <label className="settings-search">
-                <Search size={15} aria-hidden />
-                <input
-                  type="search"
-                  placeholder="Search"
-                  aria-label="Search settings"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </label>
-              <ul>
-                {shown.map(({ id, label, icon: Icon }) => (
-                  <li key={id}>
-                    <button
-                      type="button"
-                      aria-current={id === section.id ? 'true' : undefined}
-                      onClick={() => setActive(id)}
-                    >
-                      <Icon size={16} aria-hidden />
-                      {label}
-                    </button>
-                  </li>
-                ))}
-                {shown.length === 0 && <li className="settings-nav-empty">No setting matches.</li>}
-              </ul>
-            </nav>
-
-            <section className="settings-content" aria-label={section.heading}>
-              <h3>{section.heading}</h3>
-              {section.id === 'account' && linkedAccounts && <LinkedAccountsPanel />}
-              {(() => {
-                const filler = rowsFor(section, linkedAccounts, signedIn).filter((r) => !isLive(r)).length
-                const live = section.id === 'account' && linkedAccounts ? 1 : rowsFor(section, linkedAccounts, signedIn).length - filler
-                if (filler === 0) return null
-                return (
-                  <p className="settings-note">
-                    {live > 0 ? 'The other settings here aren’t built yet.' : 'These settings aren’t built yet.'}
-                  </p>
-                )
-              })()}
-              <ul className="settings-rows">
-                {rowsFor(section, linkedAccounts, signedIn).map((row) => (
-                  <li key={row.label} className="settings-row">
-                    <div>
-                      <p className="settings-row-label">{row.label}</p>
-                      {row.hint && <p className="settings-row-hint">{row.hint}</p>}
-                    </div>
-                    <Control row={row} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </div>
+          <SettingsView section={section} onSection={setSection} signedIn={signedIn} linkedAccounts={linkedAccounts} />
         </div>
       )}
     </dialog>
-  )
-}
-
-function rowsFor(section: Section, linkedAccounts: boolean, signedIn: boolean): Row[] {
-  return section.rows.filter((row) => {
-    if (section.id === 'account' && linkedAccounts && LINKED_ACCOUNT_ROWS.has(row.label)) return false
-    if (row.control === 'signout' && !signedIn) return false
-    return true
-  })
-}
-
-function Control({ row }: { row: Row }) {
-  if (row.control === 'theme') return <ThemeChoice />
-  if (row.control === 'signout') return <SignOutButton />
-  const title = 'Coming soon'
-  if (row.control === 'button') {
-    return (
-      <button type="button" className="settings-button" disabled title={title}>
-        {row.value}
-      </button>
-    )
-  }
-  if (row.control === 'toggle') {
-    const on = row.value === 'On'
-    return (
-      <span className="settings-toggle" data-on={on} aria-disabled="true" title={title}>
-        <span aria-hidden />
-        <span className="sr-only">
-          {row.label}: {row.value}, coming soon
-        </span>
-      </span>
-    )
-  }
-  return (
-    <span className="settings-field" data-kind={row.control} aria-disabled="true" title={title}>
-      {row.value}
-      {row.control === 'select' && <span aria-hidden className="settings-caret" />}
-    </span>
   )
 }

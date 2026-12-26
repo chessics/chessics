@@ -7,8 +7,9 @@ import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import { Chessground } from 'chessground'
 import BoardMarks from '@/components/board/BoardMarks'
-import { boardAnimation } from '@/lib/motion'
+import { boardAnimation, slideMs } from '@/lib/motion'
 import { enterArrows } from '@/lib/board/arrow-motion'
+import { playBoardSound } from '@/lib/board/sound'
 import type { PreviousMove } from '@/lib/training/previous-move'
 import {
   arrowFromMove,
@@ -47,7 +48,7 @@ const NO_FIXED: { from: string; to: string }[] = []
 const useBoardEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 const MOVE_ANIMATION_MS = 220
-const SNAP_BACK_SETTLE_MS = MOVE_ANIMATION_MS + 60
+const settleMs = () => slideMs(MOVE_ANIMATION_MS) + 60
 
 const BRUSHES = {
   green: { key: 'green', color: '#15781B', opacity: 0.8, lineWidth: 10 },
@@ -151,8 +152,9 @@ export default function TrainingBoard({
           events: {
             after: (orig: Key, dest: Key) => {
               latest.current.onDraw(arrowFromMove(fen, orig, dest))
+              playBoardSound('move')
               snapBack()
-              setTimeout(snapBack, SNAP_BACK_SETTLE_MS)
+              setTimeout(snapBack, settleMs())
             },
           },
         },

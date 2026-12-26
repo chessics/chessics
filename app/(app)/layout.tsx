@@ -1,6 +1,7 @@
 import Topbar from '@/components/layout/Topbar'
 import Sidebar from '@/components/layout/Sidebar'
 import { createClient } from '@/lib/supabase/server'
+import PrefsSync from '@/components/settings/PrefsSync'
 import { chaptersEnabled, linkedAccountsEnabled } from '@/lib/flags'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -13,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--bg)' }}>
+      <PrefsSync accountId={session?.user.id ?? null} remote={session?.user.user_metadata?.prefs ?? null} />
       <Topbar signedIn={!!session} linkedAccounts={linkedAccounts} />
       <div className="flex flex-1 flex-col sm:flex-row">
         <Sidebar linkedAccounts={linkedAccounts} signedIn={!!session} course={chaptersEnabled()} />

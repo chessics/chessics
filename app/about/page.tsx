@@ -1,5 +1,6 @@
 import { publicPageMetadata } from '@/lib/public-page-metadata'
-import { SITE_DESCRIPTION } from '@/lib/site'
+import Link from 'next/link'
+import { CONTACT_EMAIL, SITE_DESCRIPTION } from '@/lib/site'
 import ChessBoard from '@/components/workbench/ChessBoard'
 import example from '@/app/example/example-report.json'
 import type { EvidenceBoard } from '@/lib/diagnosis/finding'
@@ -41,7 +42,7 @@ const SECTIONS: ReadonlyArray<{ heading: string; paragraphs: readonly string[] }
   },
   {
     heading: 'Privacy',
-    paragraphs: ['Chessics counts visits anonymously and without cookies.'],
+    paragraphs: ['Vercel counts page visits without cookies, and you can turn that off in Settings, under Your data. Chessics also counts a few steps, such as starting an analysis. If you’re signed in, those are linked to your account.'],
   },
   {
     heading: 'Open source',
@@ -95,8 +96,15 @@ export default function AboutPage() {
           <a href="/example" style={{ color: 'var(--text-muted)', textDecoration: 'underline' }}>
             See an example report
           </a>
+          <Link href="/privacy" style={{ color: 'var(--text-muted)', textDecoration: 'underline' }}>
+            Privacy policy
+          </Link>
+          <a href={`mailto:${CONTACT_EMAIL}`} style={{ color: 'var(--text-muted)', textDecoration: 'underline' }}>
+            Contact
+          </a>
           <SourceLink />
         </div>
+        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Not affiliated with Chess.com or Lichess.</p>
       </div>
     </main>
   )

@@ -1,10 +1,12 @@
 'use client'
 
+import { pref } from '@/lib/settings/store'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react'
 import ChessBoard, { type BoardShape } from '@/components/workbench/ChessBoard'
 import EvalBar from './EvalBar'
 import { buildReplay, replayStatus } from '@/lib/training/replay'
+import { replayWait } from '@/lib/training/replay-pace'
 import { newStanding } from '@/lib/training/brief'
 import { standingClause, standingDirection } from '@/lib/training/reveal'
 import { useFocusWhenLost } from './focus'
@@ -30,9 +32,6 @@ const REPLAY_COPY = {
   threat: { title: 'The threat', hint: "Your move, then your opponent's reply as the engine plays it." },
   alternative: { title: 'The engine’s reply', hint: 'Your move, then the line the engine found.' },
 }
-
-const HOLD_START_MS = 1400
-const STEP_MS = 1500
 
 const tone = standingDirection
 
@@ -76,7 +75,7 @@ export default function LosingBranch({
       setPlaying(false)
       return
     }
-    const t = setTimeout(() => setIndex(i => Math.min(i + 1, last)), index === 0 ? HOLD_START_MS : STEP_MS)
+    const t = setTimeout(() => setIndex(i => Math.min(i + 1, last)), replayWait(index, pref('replay')))
     return () => clearTimeout(t)
   }, [index, playing, last])
 
@@ -134,7 +133,7 @@ export default function LosingBranch({
   return (
     <>
       <div className="replay-board">
-        <ChessBoard fen={frame.fen} orientation={orientation} lastMove={frame.lastMove} shapes={shapes} size={size} />
+        <ChessBoard sounds fen={frame.fen} orientation={orientation} lastMove={frame.lastMove} shapes={shapes} size={size} />
         <EvalBar cp={frame.cp} height={size} />
       </div>
 

@@ -23,7 +23,7 @@ main:has(.training-session) {
 }
 
 .training-session .training-grid > :first-child:not(:has(cg-board)) {
-  background: #7a4f28 repeating-conic-gradient(#7a4f28 0% 25%, #dfba85 0% 50%) 0 0 / 25% 25%;
+  background: var(--board-dark) var(--board-squares) 0 0 / 25% 25%;
 }
 
 .training-session .training-grid .cg-wrap:not(.piece-mark),
@@ -79,12 +79,12 @@ main:has(.training-session) {
 
 .training-session .cg-wrap coords coord:nth-child(odd),
 .training-session .cg-wrap coords.black coord:nth-child(even) {
-  color: #ecd0a2;
+  color: var(--coord-on-dark, #ecd0a2);
 }
 
 .training-session .cg-wrap coords coord:nth-child(even),
 .training-session .cg-wrap coords.black coord:nth-child(odd) {
-  color: #6b4220;
+  color: var(--coord-on-light, #6b4220);
 }
 
 .training-session .cg-shapes {
@@ -221,7 +221,7 @@ main:has(.training-session) {
   flex-shrink: 0;
   width: 28px;
   height: 28px;
-  background: #dfba85;
+  background: var(--board-light);
 }
 
 .piece-mark.cg-wrap piece {
@@ -793,7 +793,7 @@ main:has(.training-session) {
 .training-session .locked-card:nth-child(n + 4) { animation-delay: 210ms; }
 
 .training-session .locked-card > :first-child:not(:has(cg-board)) {
-  background: #7a4f28 repeating-conic-gradient(#7a4f28 0% 25%, #dfba85 0% 50%) 0 0 / 25% 25%;
+  background: var(--board-dark) var(--board-squares) 0 0 / 25% 25%;
 }
 
 .training-session .locked-card > :first-child {

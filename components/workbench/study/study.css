@@ -48,8 +48,8 @@ main:has(> .study-frame) { overflow: visible; }
 .study-squares .cg-wrap coords.ranks { top: calc(var(--side) / -16 + 10px); }
 .study-squares .cg-wrap coords.files { left: 0; width: 100%; text-transform: none; }
 .study-squares .cg-wrap coords.files coord { padding: 0 4px 3px 0; text-align: right; }
-.study-squares :is(.orientation-white .ranks :nth-child(odd), .orientation-white .files :nth-child(even), .orientation-black .ranks :nth-child(even), .orientation-black .files :nth-child(odd)) { color: rgb(48 24 8); }
-.study-squares :is(.orientation-white .ranks :nth-child(even), .orientation-white .files :nth-child(odd), .orientation-black .ranks :nth-child(odd), .orientation-black .files :nth-child(even)) { color: rgb(250 236 205); }
+.study-squares :is(.orientation-white .ranks :nth-child(odd), .orientation-white .files :nth-child(even), .orientation-black .ranks :nth-child(even), .orientation-black .files :nth-child(odd)) { color: var(--coord-on-light, rgb(48 24 8)); }
+.study-squares :is(.orientation-white .ranks :nth-child(even), .orientation-white .files :nth-child(odd), .orientation-black .ranks :nth-child(odd), .orientation-black .files :nth-child(even)) { color: var(--coord-on-dark, rgb(250 236 205)); }
 .study-board[data-tone=blunder] square.last-move { background-color: rgb(214 60 60 / .58); }
 .study-board:is([data-tone=mistake], [data-tone=miss]) square.last-move { background-color: rgb(224 120 40 / .6); }
 .study-board[data-tone=inaccuracy] square.last-move { background-color: rgb(224 190 60 / .6); }
@@ -110,7 +110,7 @@ main:has(> .study-frame) { overflow: visible; }
 .study-said { padding: 8px 0 4px; font: 500 clamp(20px, 3dvh, 27px)/1.2 'Newsreader', Georgia, serif; letter-spacing: -.005em; text-wrap: balance; }
 .study-said button { font: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-decoration-thickness: 1px; text-underline-offset: 5px; }
 .study-grades { flex: 1 1 0; min-height: 170px; max-height: 270px; display: grid; grid-auto-rows: minmax(0, 1fr); }
-.study-grades button { display: grid; grid-template-columns: 24px 96px minmax(0, 1fr) 2.5ch; align-items: center; gap: 12px; padding-inline: 8px; margin-inline: -8px; text-align: left; font-size: 15px; }
+.study-grades button { display: grid; grid-template-columns: 24px calc(96px * var(--text-scale, 1)) minmax(0, 1fr) 2.5ch; align-items: center; gap: 12px; padding-inline: 8px; margin-inline: -8px; text-align: left; font-size: 15px; }
 .study-grades .badge { font-size: 14px; }
 .study-grades button:disabled { cursor: default; opacity: .5; }
 .study-grades strong { font: 600 16px/1 'JetBrains Mono', monospace; text-align: right; }

@@ -9,6 +9,7 @@ import { prefersReducedMotion } from '@/lib/motion'
 import { formatTimeControl } from '@/lib/review/time-control'
 import type { Result } from '@/lib/supabase/types'
 import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
+import { usePrefs } from '@/lib/settings/store'
 import { loadPieces, paintBoard } from './paint-board'
 import { useBoards } from './use-boards'
 
@@ -44,6 +45,7 @@ function useEnding(replay: GameReplay | null | undefined, on: boolean, count: nu
 function Board({ show, flip, px }: { show: FinalBoard | null | undefined; flip: boolean; px: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const painted = useRef<{ px: number; show: FinalBoard | null }>({ px: 0, show: null })
+  const { board, pieces } = usePrefs().prefs
   useEffect(() => {
     const canvas = ref.current
     if (!canvas || !show || px <= 0) return
@@ -56,7 +58,10 @@ function Board({ show, flip, px }: { show: FinalBoard | null | undefined; flip: 
       return () => clearTimeout(t)
     }
     paint()
-  }, [show, flip, px])
+    let gone = false
+    void loadPieces().then(() => { if (!gone) paint() }, () => undefined)
+    return () => { gone = true }
+  }, [show, flip, px, board, pieces])
   return <canvas ref={ref} data-ready={show && px > 0 ? '' : undefined} />
 }
 

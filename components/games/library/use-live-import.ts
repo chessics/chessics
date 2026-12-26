@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { IMPORT_STREAM_TYPE, readImportStream, type ImportEvent, type ImportSkipped } from '@/lib/import/stream'
 import type { AccountPlatform } from '@/lib/accounts/rules'
 import type { LibraryGame } from '@/lib/games/read-accuracy'
+import { pref } from '@/lib/settings/store'
 
 export type ImportState =
   | { phase: 'idle' }
@@ -41,6 +42,7 @@ export function useLiveImport({ enabled, onGames, onStored }: {
     let sites: AccountPlatform[] = named ? [named.platform] : []
     let found = 0
     const followUp = () => {
+      if (pref('import') === 'off') return null
       const n = followed.current++
       return n < MAX_FOLLOW_UPS ? FOLLOW_UPS_MS[n] ?? STEADY_MS : null
     }
@@ -124,6 +126,10 @@ export function useLiveImport({ enabled, onGames, onStored }: {
   useEffect(() => {
     if (!enabled) return
     gone.current = false
+    if (pref('import') === 'off') return () => {
+      gone.current = true
+      clearTimeout(next.current)
+    }
     void check()
     const back = () => {
       if (document.visibilityState !== 'visible') return

@@ -197,6 +197,13 @@ export default function SignupPage() {
           </>
         )}
 
+        {!confirmFor && (
+          <p className="text-xs text-center" style={{ color: 'var(--text-dim)' }}>
+            What Chessics keeps, and why:{' '}
+            <Link href="/privacy" style={{ color: 'var(--gold-dim)', textDecoration: 'underline' }}>privacy policy</Link>
+          </p>
+        )}
+
         <SignInFooter confirming={confirmFor !== null} guestInBrowser={guestInBrowser} />
       </div>
     </main>

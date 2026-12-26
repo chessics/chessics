@@ -32,10 +32,11 @@ export default function CloseSection() {
         <span className={s.footerMark}>chessics</span>
         <nav aria-label="Footer">
           <Link href="/about">How it works</Link>
+          <Link href="/privacy">Privacy</Link>
           <Link href="/login">Sign in</Link>
           <span className={s.footerSource}><SourceLink /></span>
         </nav>
-        <p>Free software under the AGPL.</p>
+        <p>Free software under the AGPL. Not affiliated with Chess.com or Lichess.</p>
       </footer>
     </section>
   )

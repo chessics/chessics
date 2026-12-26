@@ -78,6 +78,7 @@ main:has(> .reports-page) { overflow: visible; }
 
 .report-caption { display: grid; align-content: end; min-height: 2.6em; max-width: 30ch; font-family: 'Newsreader', Georgia, serif; font-size: clamp(18px, 1.6vw, 22px); line-height: 1.3; color: var(--text); text-wrap: pretty; }
 .report-facts { display: flex; align-items: center; gap: 9px; max-width: 100%; font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+:root[data-pref-text] .report-facts { flex-wrap: wrap; }
 .report-facts strong { overflow: hidden; font-weight: 500; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
 .report-facts > span { flex: none; white-space: nowrap; }
 .report-facts .report-link { flex: none; margin-left: 9px; }
@@ -88,7 +89,7 @@ main:has(> .reports-page) { overflow: visible; }
 .report-wood { width: 100%; aspect-ratio: 1; }
 .report-wood[data-live] { cursor: pointer; }
 @supports (width: round(down, 100%, 8px)) { .report-wood { width: round(down, 100%, 8px); margin-left: auto; } }
-.report-wood { background: repeating-conic-gradient(#7a4f28 0% 25%, #dfba85 0% 50%) 0 0 / 25% 25%; }
+.report-wood { background: var(--board-squares) 0 0 / 25% 25%; }
 [data-bare] .report-wood:not([data-drawn]) { opacity: 0.5; }
 
 .report-top { scroll-margin-top: 80px; }

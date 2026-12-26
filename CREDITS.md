@@ -44,6 +44,20 @@ Stockfish 19 grades training answers on the site: the small WebAssembly build fr
 [Stockfish](https://github.com/official-stockfish/Stockfish) by T. Romstad, M. Costalba, J. Kiiski, G. Linscott and
 other contributors. GPL-3.0; the files are unchanged, in `vendor/stockfish` with the full license.
 
+## Piece sets
+
+Settings offers five piece sets besides chessground's own (Cburnett, by Colin M.L. Burnett). They come from
+[lichess.org](https://github.com/lichess-org/lila/blob/master/COPYING.md), whose copies these are; some files had a
+width and a height added.
+
+| Set | License | By |
+|---|---|---|
+| Merida (`public/pieces/merida`) | GPL-2.0-or-later | Armando Hernandez Marroquin |
+| [Chessnut](https://github.com/LexLuengas/chessnut-pieces) (`public/pieces/chessnut`) | Apache-2.0, in its folder. All twelve files are changed: lichess.org’s compressed copies, with a width and a height added here | Alexis Luengas |
+| Modern, called [mpchess](https://github.com/chupinmaxime) (`public/pieces/modern`) | GPL-3.0-or-later | Maxime Chupin |
+| [Fantasy](https://github.com/maurimo/chess-art) (`public/pieces/fantasy`) | MIT, in its folder | Maurizio Monge |
+| Pixel (`public/pieces/pixel`) | AGPL-3.0-or-later | therealqtpi |
+
 ## Images
 
 The landing page shows three pictures of chess players, all in the public domain:

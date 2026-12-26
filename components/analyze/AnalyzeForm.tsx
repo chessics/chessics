@@ -12,6 +12,7 @@ import { landingErrorMessage } from '@/lib/sync/poll'
 import { prefersReducedMotion } from '@/lib/motion'
 import { countNoun } from '@/lib/count-noun'
 import { dateSpan, tally, type WaitingGame } from '@/lib/analyze/wall'
+import { pref } from '@/lib/settings/store'
 import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import { useWaitingGames } from './use-waiting-games'
 import GameWall from './GameWall'
@@ -57,6 +58,10 @@ export default function AnalyzeForm({
   const [username, setUsername] = useState('')
   const [size, setSize] = useState<(typeof BATCH_CHOICES)[number]>(25)
   const [filter, setFilter] = useState<AnalyzeFilter>('rapid_blitz')
+  useEffect(() => {
+    setSize(Number(pref('batch')) as (typeof BATCH_CHOICES)[number])
+    setFilter(pref('games'))
+  }, [])
   const [starting, setStarting] = useState(false)
   const [problem, setProblem] = useState<string | null>(() => landingErrorMessage(errorCode, retryAt))
   const nameField = useRef<HTMLInputElement>(null)

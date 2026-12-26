@@ -10,6 +10,7 @@ import { gamesForCount } from '@/lib/sync/batch-games'
 import { useBatchGames } from '@/components/analyzing/use-batch-games'
 import { FLAGS } from '@/lib/flags'
 import { findReport, finishPlan } from '@/lib/sync/finish'
+import { tellAnalysisDone } from '@/lib/settings/notify'
 import { createAnalysisWait, INITIAL_ESTIMATE, nextGamesProgress, type AnalysisWait, type GamesProgress } from '@/lib/sync/progress'
 
 interface ChessicsSession {
@@ -61,6 +62,7 @@ export default function AnalyzingPage() {
       const reportId = authed ? await findReport(jobId, fetch) : null
       if (leftRef.current) return
       const plan = finishPlan(authed, touchedRef.current, reportId)
+      tellAnalysisDone({ title: 'Your report is ready', body: 'Your games have been read.', href: plan.href })
       if (plan.kind === 'wait') {
         setReadyHref(plan.href)
         return

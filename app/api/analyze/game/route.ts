@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
 
     const { data: profile } = await supabase
       .from('profiles')
-      .select('calibration_level')
+      .select('calibration_level, preferred_calibration_override')
       .eq('id', userId)
       .single()
 
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
         jobId: job.id,
         gameId,
         userId,
-        calibrationLevel: profile?.calibration_level ?? 2,
+        calibrationLevel: profile?.preferred_calibration_override ?? profile?.calibration_level ?? 2,
         batchSize: 1,
         gameCount: 1,
         queuedAt: new Date().toISOString(),

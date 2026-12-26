@@ -4,7 +4,9 @@ import PageAnalytics from '@/components/layout/PageAnalytics'
 import * as ReactDOM from 'react-dom'
 import './fonts.css'
 import './globals.css'
+import './preferences.css'
 import { THEME_BOOT_SCRIPT } from '@/lib/theme'
+import { PREFS_BOOT_SCRIPT } from '@/lib/settings/prefs'
 
 export const metadata: Metadata = {
   metadataBase: siteUrl(),
@@ -32,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: PREFS_BOOT_SCRIPT }} />
       </head>
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(siteJsonLd()) }} />

@@ -180,5 +180,5 @@ export function withSeen(seen: readonly string[], id: string): string[] {
 }
 
 export function stripBootScript(): string {
-  return `(function(){try{var s=document.currentScript,r=s&&s.parentElement;if(!r)return;var id=r.getAttribute('data-strip-id');var raw=localStorage.getItem(${JSON.stringify(STRIP_SEEN_KEY)});var seen=[];try{seen=JSON.parse(raw||'[]')}catch(e){}if(!Array.isArray(seen))seen=[];if(seen.indexOf(id)===-1&&!matchMedia('(prefers-reduced-motion: reduce)').matches)r.setAttribute('data-anim','pending')}catch(e){}})()`
+  return `(function(){try{var s=document.currentScript,r=s&&s.parentElement;if(!r)return;var id=r.getAttribute('data-strip-id');var raw=localStorage.getItem(${JSON.stringify(STRIP_SEEN_KEY)});var seen=[];try{seen=JSON.parse(raw||'[]')}catch(e){}if(!Array.isArray(seen))seen=[];if(seen.indexOf(id)===-1&&document.documentElement.getAttribute('data-pref-motion')!=='reduce'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)r.setAttribute('data-anim','pending')}catch(e){}})()`
 }

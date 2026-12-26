@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { pref } from '@/lib/settings/store'
 
 let inflight: Promise<number> | null = null
 
@@ -39,7 +40,7 @@ export async function runAutoImport({
 export default function AutoImport({ signedIn, enabled }: { signedIn: boolean; enabled: boolean }) {
   const router = useRouter()
   useEffect(() => {
-    void runAutoImport({ signedIn, enabled, request: () => requestImport(), refresh: () => router.refresh() })
+    void runAutoImport({ signedIn, enabled: enabled && pref('import') === 'on', request: () => requestImport(), refresh: () => router.refresh() })
   }, [signedIn, enabled, router])
   return null
 }

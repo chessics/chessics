@@ -21,5 +21,5 @@ export function linkedMessage(r: { username: string; created: boolean; claimed: 
   const total = r.claimed + r.imported
   if (!r.created) return `${r.username} is already linked. It’s the account shown now.`
   if (total === 0) return `Linked ${r.username}. Its recent rapid and blitz games will appear on the games page.`
-  return `Linked ${r.username}, with ${total} ${total === 1 ? 'game' : 'games'} in its library. None is analysed until you ask.`
+  return `Linked ${r.username}, with ${total} ${total === 1 ? 'game' : 'games'} in its library. None is analyzed until you ask.`
 }

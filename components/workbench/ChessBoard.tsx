@@ -8,6 +8,7 @@ import 'chessground/assets/chessground.cburnett.css'
 import BoardMarks from '@/components/board/BoardMarks'
 import { boardAnimation } from '@/lib/motion'
 import { withGround } from '@/lib/board/ground'
+import { playBoardSound, soundBetween } from '@/lib/board/sound'
 import { enterArrows, type ArrowEntrance } from '@/lib/board/arrow-motion'
 
 const useBoardEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
@@ -42,6 +43,7 @@ interface ChessBoardProps {
   onReady?: () => void
   viewOnly?: boolean
   quick?: boolean
+  sounds?: boolean
 }
 
 export default function ChessBoard({
@@ -55,6 +57,7 @@ export default function ChessBoard({
   onReady,
   viewOnly = false,
   quick = false,
+  sounds = false,
 }: ChessBoardProps) {
   const elRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -134,6 +137,13 @@ export default function ChessBoard({
       own.remove()
     }
   }, [orientation]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const heard = useRef(fen)
+  useEffect(() => {
+    const before = heard.current
+    heard.current = fen
+    if (sounds && !quick) playBoardSound(soundBetween(before, fen))
+  }, [fen, sounds, quick])
 
   useEffect(() => {
     if (!cgRef.current) return

@@ -6,7 +6,9 @@ export const SITE_TAGLINE = 'Find the move behind the blunder.'
 export const SITE_DESCRIPTION =
   'Review 10 to 100 chess games at once from Chess.com or Lichess. Find repeated mistakes and practice those positions. Try your first review without an account.'
 
-export const PUBLIC_PATHS = ['/', '/about', '/example'] as const
+export const PUBLIC_PATHS = ['/', '/about', '/example', '/privacy'] as const
+
+export const CONTACT_EMAIL = 'adrian@chessics.com'
 
 export function siteJsonLd(base: URL = siteUrl()): Record<string, unknown> {
   return {

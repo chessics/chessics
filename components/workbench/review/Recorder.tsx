@@ -1,5 +1,6 @@
 'use client'
 
+import { prefersReducedMotion } from '@/lib/motion'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { Color, MoveClassification, Result } from '@/lib/supabase/types'
 import {
@@ -132,7 +133,7 @@ export default function Recorder({
   useIsoLayoutEffect(() => {
     const root = rootRef.current
     if (!position) return
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reduced = prefersReducedMotion()
     const seen = readSeen()
     if (shouldPlay(seen, gameId, reduced)) play()
     else {

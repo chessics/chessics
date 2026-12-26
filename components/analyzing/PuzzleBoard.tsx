@@ -7,7 +7,8 @@ import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import { Chess } from 'chess.js'
 import BoardMarks from '@/components/board/BoardMarks'
-import { boardAnimation } from '@/lib/motion'
+import { playBoardSound, soundBetween } from '@/lib/board/sound'
+import { boardAnimation, slideMs } from '@/lib/motion'
 import {
   arrowFromMove,
   arrowUci,
@@ -20,7 +21,7 @@ import {
 import { rejects, type PlayState } from '@/lib/puzzles/play'
 
 const MOVE_ANIMATION_MS = 200
-const SETTLE_MS = MOVE_ANIMATION_MS + 60
+const settleMs = () => slideMs(MOVE_ANIMATION_MS) + 60
 
 const CURSOR_SVG =
   '<rect x="3" y="3" width="94" height="94" fill="none" stroke="#1a1512" stroke-width="6"/>' +
@@ -101,7 +102,7 @@ export default function PuzzleBoard({ state, size, wrong, onMove, onAnnounce }: 
               latest.current.onMove(uci)
               if (rejects(now, uci)) {
                 setTimeout(() => sync(), 0)
-                setTimeout(() => sync(), SETTLE_MS)
+                setTimeout(() => sync(), settleMs())
               }
             },
           },
@@ -136,6 +137,12 @@ export default function PuzzleBoard({ state, size, wrong, onMove, onAnnounce }: 
       movable: { color: s.status === 'solving' ? s.puzzle.side : undefined, dests: legalDests(s.fen) as Map<Key, Key[]> },
     })
   }
+  const heard = useRef(state.fen)
+  useEffect(() => {
+    const before = heard.current
+    heard.current = state.fen
+    playBoardSound(soundBetween(before, state.fen))
+  }, [state.fen])
   useEffect(() => {
     sync()
   }, [state.fen, state.lastMove, state.status, state.missed, state.lit, wrong, canMove, orientation])

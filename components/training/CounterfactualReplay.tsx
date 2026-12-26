@@ -57,7 +57,7 @@ export default function CounterfactualReplay({ cf, orientation, size, onDone }: 
 
   return (
     <div className="training-grid" data-testid="counterfactual">
-      <ChessBoard fen={frame.fen} orientation={orientation} lastMove={frame.last} size={size} />
+      <ChessBoard fen={frame.fen} orientation={orientation} lastMove={frame.last} size={size} sounds />
       <div className="training-panel">
         <p ref={headingRef} tabIndex={-1} className="training-verdict focus-landing">Played on from {held.san}</p>
         <p className="training-sentence">{cf.sentence}</p>

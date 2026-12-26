@@ -1,5 +1,6 @@
 'use client'
 
+import { usePrefs } from '@/lib/settings/store'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import { useBoardSize } from './useBoardSize'
@@ -284,6 +285,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
     begin(newSession())
   }
 
+  const lastMoveShown = usePrefs().prefs.intro === 'on'
   const orientation = (p: PublicPosition) => p.side_to_move
   const answering = phase.name === 'board' || phase.name === 'committing' ? phase.position : phase.name === 'error' ? unsaved : null
   const committing = phase.name === 'committing'
@@ -327,7 +329,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
           <TrainingBoard
             key={answering.position_id}
             fen={answering.fen}
-            previousMove={answering.previous_move}
+            previousMove={lastMoveShown ? answering.previous_move : undefined}
             orientation={orientation(answering)}
             arrows={arrows}
             selected={pointed !== null && arrows[pointed] ? pointed : selected}

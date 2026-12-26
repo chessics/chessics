@@ -3,11 +3,7 @@
 .account-switcher[data-pending] .option-picker-button { opacity: 0.6; }
 .account-switcher-error { flex-basis: 100%; font-size: 12px; color: var(--text); border-left: 2px solid var(--blunder); padding-left: 6px; }
 
-.linked-accounts {
-  margin-top: 14px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--border);
-}
+.linked-accounts { margin-top: 16px; }
 .linked-accounts-status { margin-top: 12px; font-size: 13px; color: var(--text-muted); }
 .linked-accounts-link {
   color: var(--text);
@@ -17,60 +13,47 @@
   cursor: pointer;
 }
 
-.linked-accounts-list { margin-top: 12px; border-top: 1px solid var(--border); }
+.linked-accounts-list { display: grid; gap: 8px; margin-top: 16px; }
 .linked-account {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 0 12px 12px;
-  border-bottom: 1px solid var(--border);
-  border-left: 2px solid transparent;
+  padding: 14px 16px;
+  background: var(--surface-2);
 }
-.linked-account[data-active] { border-left-color: var(--gold); }
+.linked-account-username::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 9px; border: 1px solid var(--border-strong); }
+.linked-account[data-active] .linked-account-username::before { background: var(--text); border-color: var(--text); }
+@media (forced-colors: active) { .linked-account[data-active] .linked-account-username::before { forced-color-adjust: none; background: Highlight; border-color: Highlight; } }
+.linked-account-meta { padding-left: 18px; }
 .linked-account-name { display: flex; flex: 1 1 9em; flex-direction: column; gap: 2px; min-width: 0; }
-.linked-account-username { font-size: 14px; overflow-wrap: break-word; }
-.linked-account-meta { font-size: 12px; color: var(--text-muted); }
+.linked-account-username { align-self: flex-start; max-width: 100%; font-size: 16px; font-weight: 500; overflow-wrap: break-word; }
+.linked-account-meta { font-size: 13px; color: var(--text-muted); }
 .linked-account-actions { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 6px; }
 .linked-account-confirm { font-size: 13px; }
 .linked-account:has(.linked-account-confirm) .linked-account-actions { flex-wrap: wrap; justify-content: flex-start; }
-
-.settings-action {
-  flex-shrink: 0;
-  min-height: 32px;
-  padding: 6px 12px;
-  font-size: 13px;
-  color: var(--text);
-  background: transparent;
-  border: 1px solid var(--border);
-  cursor: pointer;
-}
-.settings-action:hover:not(:disabled) { background: var(--surface-2); border-color: var(--border-strong); }
-.settings-action:disabled { opacity: 0.5; cursor: not-allowed; }
-.settings-action[data-pressed] { background: rgb(var(--accent-rgb) / 0.12); border-color: var(--border-strong); }
-.settings-action[data-tone='primary'] { color: var(--on-accent); background: var(--gold); border-color: transparent; }
-.settings-action[data-tone='primary']:hover:not(:disabled) { background: var(--gold); opacity: 0.9; }
-.settings-action[data-tone='danger'] { color: var(--on-accent); background: var(--blunder); border-color: transparent; }
 
 .linked-accounts-add {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 10px;
 }
-.linked-accounts-platforms { display: flex; gap: 4px; }
+.linked-accounts-new { margin-top: 26px; font-size: 15px; font-weight: 600; }
 .linked-accounts-input {
   flex: 1;
   min-width: 160px;
-  height: 34px;
-  padding: 0 10px;
+  height: 36px;
+  padding: 0 12px;
   font-size: 14px;
   color: var(--text);
   background: var(--surface-2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
 }
+@media (pointer: coarse) { .linked-accounts-input { height: 44px; font-size: 16px; } }
+@media (max-width: 639px) { .linked-accounts-input { flex-basis: 100%; } }
 .linked-accounts-input::placeholder { color: var(--text-muted); }
 .linked-accounts-input:focus { border-color: var(--border-strong); }
 .linked-accounts-message { min-height: 1.25em; margin-top: 10px; font-size: 13px; }

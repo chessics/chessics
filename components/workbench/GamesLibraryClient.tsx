@@ -13,6 +13,7 @@ import { createStatusPoller, POLL_INTERVAL_MS } from '@/lib/sync/poll'
 import { elapsedLabel, nextRowJob, rowJobAnnouncement, rowJobLabel, rowJobStep, STATUS_LOST_LABEL, type RowJob } from '@/lib/games/analyze-job'
 import { libraryNews } from '@/lib/games/library-news'
 import { forgetJob, rememberedJobs, rememberJob } from '@/lib/games/remembered-jobs'
+import { tellAnalysisDone } from '@/lib/settings/notify'
 import { openingFamily } from '@/lib/games/player-lookup'
 import { filterGames, libraryGroups, type ColorFilter, type ResultFilter } from '@/lib/games/library'
 import OptionPicker from '@/components/ui/OptionPicker'
@@ -307,6 +308,7 @@ export default function GamesLibraryClient({ games, newIds = NONE, now: today = 
         if (next.phase === 'done') {
           stopWatching(gameId)
           router.refresh()
+          tellAnalysisDone({ title: 'Your review is ready', body: 'Open it from your games.', href: `/games/${gameId}/review` })
           return 'stop'
         } else if (next.phase === 'failed') {
           stopWatching(gameId)

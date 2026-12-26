@@ -80,7 +80,7 @@
 .reading-tile canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 320ms var(--ease-out); }
 .reading-tile[data-state='next'] canvas[data-ready] { opacity: 0.34; transition-delay: calc(min(var(--i), 40) * 14ms); }
 .reading-tile[data-state='read'] canvas[data-ready] { opacity: 1; }
-.reading-tile[data-state='read']:not(:has(canvas[data-ready])) { background: repeating-conic-gradient(#7a4f28 0% 25%, #dfba85 0% 50%) 0 0 / 25% 25%; }
+.reading-tile[data-state='read']:not(:has(canvas[data-ready])) { background: var(--board-squares) 0 0 / 25% 25%; }
 .reading-tile[data-state='now'] { outline: 2px solid var(--gold); outline-offset: -2px; }
 .reading-grid[data-watching] .reading-tile[data-state='now'] { outline: 1px solid rgb(var(--accent-rgb) / 0.5); outline-offset: -1px; }
 .reading-tile[data-shown] { outline: 2px solid var(--gold); outline-offset: 0; z-index: 1; }
@@ -143,9 +143,9 @@
 .puzzle-board .cg-wrap coords.ranks { top: 0; left: 4px; }
 .puzzle-board .cg-wrap coords.ranks coord { transform: none; padding-top: 4px; line-height: 1; }
 .puzzle-board .orientation-white .ranks :nth-child(odd), .puzzle-board .orientation-black .ranks :nth-child(even),
-.puzzle-board .orientation-white .files :nth-child(odd), .puzzle-board .orientation-black .files :nth-child(even) { color: #dfba85; }
+.puzzle-board .orientation-white .files :nth-child(odd), .puzzle-board .orientation-black .files :nth-child(even) { color: var(--coord-on-dark, #dfba85); }
 .puzzle-board .orientation-white .ranks :nth-child(even), .puzzle-board .orientation-black .ranks :nth-child(odd),
-.puzzle-board .orientation-white .files :nth-child(even), .puzzle-board .orientation-black .files :nth-child(odd) { color: #7a4f28; }
+.puzzle-board .orientation-white .files :nth-child(even), .puzzle-board .orientation-black .files :nth-child(odd) { color: var(--coord-on-light, #7a4f28); }
 .puzzle-board cg-board square.puzzle-wrong { background-color: rgba(214, 52, 79, 0.6); }
 .puzzle-board cg-board square.puzzle-lit { background-color: #f0cf7a; }
 @media (prefers-reduced-motion: no-preference) { .puzzle-board cg-board square.puzzle-lit { animation: puzzle-lit 900ms var(--ease-out); } }

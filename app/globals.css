@@ -46,6 +46,9 @@ input[type='search'][data-form-type='other']::-webkit-search-decoration {
   --arrow-mistake: #d6344f;
   --eval-white: #efe6d4;
   --eval-black: #1b1a17;
+  --board-light: #dfba85;
+  --board-dark: #7a4f28;
+  --board-squares: repeating-conic-gradient(var(--board-dark) 0% 25%, var(--board-light) 0% 50%);
   --radius: 0px;
   color-scheme: dark;
 }
@@ -158,11 +161,8 @@ body::after {
 }
 
 .cg-wrap cg-board {
-  background-color: #7a4f28;
-  background-image: repeating-conic-gradient(
-    #7a4f28 0% 25%,
-    #dfba85 0% 50%
-  );
+  background-color: var(--board-dark);
+  background-image: var(--board-squares);
   background-size: 25% 25%;
 }
 @media (forced-colors: active) {
@@ -170,13 +170,13 @@ body::after {
 }
 
 .board-placeholder {
-  background-color: #7a4f28;
-  background-image: repeating-conic-gradient(#7a4f28 0% 25%, #dfba85 0% 50%);
+  background-color: var(--board-dark);
+  background-image: var(--board-squares);
   background-size: 25% 25%;
 }
 
 cg-board square.last-move {
-  background-color: rgba(201, 165, 92, 0.42);
+  background-color: var(--board-last, rgba(201, 165, 92, 0.42));
   will-change: transform;
 }
 
@@ -216,7 +216,7 @@ cg-board square.check {
 .orientation-black .files :nth-child(odd),
 coords.squares:nth-of-type(odd) :nth-child(even),
 coords.squares:nth-of-type(even) :nth-child(odd) {
-  color: rgba(60, 30, 10, 0.75);
+  color: var(--coord-on-light, rgba(60, 30, 10, 0.75));
 }
 
 .orientation-white .ranks :nth-child(even),
@@ -225,7 +225,7 @@ coords.squares:nth-of-type(even) :nth-child(odd) {
 .orientation-black .files :nth-child(even),
 coords.squares:nth-of-type(odd) :nth-child(odd),
 coords.squares:nth-of-type(even) :nth-child(even) {
-  color: rgba(220, 175, 110, 0.85);
+  color: var(--coord-on-dark, rgba(220, 175, 110, 0.85));
 }
 
 .lit-sentence {
@@ -624,3 +624,8 @@ coords.squares:nth-of-type(even) :nth-child(even) {
 @media (pointer: coarse) {
   .review-mistake-steps button { min-height: 44px; }
 }
+
+::selection { color: var(--bg); background: var(--text); }
+
+.settings-gear { position: relative; }
+@media (pointer: coarse) { .settings-gear::after { content: ''; position: absolute; inset: -8px; } }

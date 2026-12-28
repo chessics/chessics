@@ -1,52 +1,104 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useFormState, useFormStatus } from 'react-dom'
-import { requestPasswordReset, setNewPassword } from './actions'
+import PasswordField from '@/components/auth/PasswordField'
+import s from '@/components/auth/auth.module.css'
+import { requestPasswordReset, setNewPassword, type RecoveryState } from './actions'
 
-function Submit({ saving }: { saving: boolean }) {
+function Submit({ label, busy }: { label: string; busy: string }) {
   const { pending } = useFormStatus()
-  const label = saving ? 'Save password' : 'Send reset link'
-  return (
-    <button type="submit" disabled={pending} className="w-full py-3 text-sm font-medium bg-gold text-bg disabled:opacity-60">
-      {pending ? (saving ? 'Saving…' : 'Sending…') : label}
-    </button>
-  )
+  return <button type="submit" disabled={pending} className={s.submit}>{pending ? busy : label}</button>
 }
 
-export default function RecoveryForm({ account, invalidLink }: { account?: string; invalidLink?: boolean }) {
-  const saving = account !== undefined
-  const [state, action] = useFormState(saving ? setNewPassword.bind(null, account) : requestPasswordReset, null)
+function useAnswer(state: RecoveryState, field: string) {
+  const [dismissed, setDismissed] = useState<RecoveryState>(null)
+  const title = useRef<HTMLHeadingElement>(null)
+  const answer = state === dismissed ? null : state
+  useEffect(() => {
+    if (!state) return
+    if (answer && 'sent' in answer) title.current?.focus()
+    else if (answer || 'sent' in state) document.getElementById(field)?.focus()
+  }, [state, answer, field])
+  return { answer, title, dismiss: () => setDismissed(state) }
+}
+
+export function RequestLink({ invalidLink }: { invalidLink: boolean }) {
+  const [state, action] = useFormState(requestPasswordReset, null)
+  const { answer, title, dismiss } = useAnswer(state, 'auth-email')
+  const [email, setEmail] = useState('')
+
+  if (answer && 'sent' in answer) return (
+    <>
+      <div role="status">
+        <h1 ref={title} tabIndex={-1} className={`font-headline focus-landing ${s.title}`}>Check your email</h1>
+        <p className={s.lead}>
+          If an account uses {email.trim() ? <strong>{email.trim()}</strong> : 'that address'}, a reset link is on its way. Open it in this browser.
+        </p>
+      </div>
+      <div className={s.foot}>
+        <p>
+          No email? Check your spam folder or{' '}
+          <button type="button" className={s.textButton} onClick={dismiss}>try again</button>
+        </p>
+        <p><Link href="/login">Back to sign in</Link></p>
+      </div>
+    </>
+  )
 
   return (
     <>
-      {state && 'sent' in state ? (
-        <p role="status" className="text-sm text-text">
-          If an account uses that address, a reset link is on its way. Open it in this browser.
-        </p>
-      ) : (
-        <form action={action} className="flex flex-col gap-4">
-          {invalidLink && !state && (
-            <p role="alert" className="text-sm">This reset link is no longer usable. Request a new one and open it in this browser.</p>
-          )}
-          <label className="flex flex-col gap-2 text-sm">
-            {saving ? 'New password' : 'Email'}
-            <input
-              type={saving ? 'password' : 'email'}
-              name={saving ? 'password' : 'email'}
-              autoComplete={saving ? 'new-password' : 'email'}
-              minLength={saving ? 6 : undefined}
-              required
-              className="w-full px-4 py-3 bg-surface text-text border border-[var(--border-strong)]"
-            />
-          </label>
-          {state && 'error' in state && <p role="alert" className="text-sm">{state.error}</p>}
-          <Submit saving={saving} />
-        </form>
-      )}
-      <Link href={saving ? '/workbench' : '/login'} className="self-start text-sm text-gold underline">
-        {saving ? 'Go to your report' : 'Back to sign in'}
-      </Link>
+      <div>
+        <h1 className={`font-headline ${s.title}`}>Reset your password</h1>
+        {!(invalidLink && !state) && <p className={s.lead}>We’ll email you a link to set a new one.</p>}
+      </div>
+      <form action={action} className={s.form}>
+        {invalidLink && !state && (
+          <p role="alert" className={s.error}>This reset link is no longer usable. Request a new one and open it in this browser.</p>
+        )}
+        <div>
+          <div className={s.labelRow}>
+            <label htmlFor="auth-email">Email</label>
+          </div>
+          <input
+            type="email"
+            placeholder="you@example.com"
+            autoComplete="email"
+            id="auth-email"
+            name="email"
+            value={email}
+            onChange={(e) => { setEmail(e.target.value); dismiss() }}
+            required
+            maxLength={254}
+            className={s.input}
+          />
+        </div>
+        {answer && 'error' in answer && <p role="alert" className={s.error}>{answer.error}</p>}
+        <Submit label="Send reset link" busy="Sending…" />
+      </form>
+      <div className={s.foot}>
+        <p>Remembered it? <Link href="/login">Sign in</Link></p>
+      </div>
+    </>
+  )
+}
+
+export function NewPassword({ account }: { account: string }) {
+  const [state, action] = useFormState(setNewPassword.bind(null, account), null)
+  const { answer, dismiss } = useAnswer(state, 'auth-password')
+  const [password, setPassword] = useState('')
+  return (
+    <>
+      <h1 className={`font-headline ${s.title}`}>Set a new password</h1>
+      <form action={action} className={s.form}>
+        <PasswordField label="New password" value={password} onChange={(v) => { setPassword(v); dismiss() }} disabled={false} autoComplete="new-password" minLength={6} hint="At least 6 characters" />
+        {answer && 'error' in answer && <p role="alert" className={s.error}>{answer.error}</p>}
+        <Submit label="Save password" busy="Saving…" />
+      </form>
+      <div className={s.foot}>
+        <p>Keep the old one? <Link href="/workbench">Go to your report</Link></p>
+      </div>
     </>
   )
 }

@@ -68,6 +68,7 @@
 
 .submit { min-height: 54px; margin-top: 4px; font-size: 16px; font-weight: 600; color: var(--on-accent); background: var(--text); transition: background-color .15s ease-out, transform .15s ease-out; }
 .submit:not(:disabled):active { transform: scale(.96); }
+.submitLink { display: flex; align-items: center; justify-content: center; }
 .submit:disabled { cursor: progress; background: rgb(239 230 212 / .66); }
 
 .error a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

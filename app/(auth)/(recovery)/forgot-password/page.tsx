@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
-import RecoveryForm from '../RecoveryForm'
+import AuthShell from '@/components/auth/AuthShell'
+import { RequestLink } from '../RecoveryForm'
 
 export const metadata: Metadata = { title: 'Reset your password' }
 
 export default function ForgotPasswordPage({ searchParams }: { searchParams: { error?: string } }) {
   return (
-    <>
-      <h1 className="text-xl font-semibold">Reset your password</h1>
-      <RecoveryForm invalidLink={searchParams.error === 'link'} />
-    </>
+    <AuthShell scene="fresh" story="Set them up again.">
+      <RequestLink invalidLink={searchParams.error === 'link'} />
+    </AuthShell>
   )
 }

@@ -1,8 +1,8 @@
 import Link from 'next/link'
-import AuthScene from './AuthScene'
+import AuthScene, { type Scene } from './AuthScene'
 import s from './auth.module.css'
 
-export default function AuthShell({ scene, story, children }: { scene: 'mate' | 'quiet'; story: React.ReactNode; children: React.ReactNode }) {
+export default function AuthShell({ scene, story, children }: { scene: Scene; story: React.ReactNode; children: React.ReactNode }) {
   return (
     <main className={s.page} data-scene={scene}>
       <AuthScene scene={scene} />

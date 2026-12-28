@@ -11,9 +11,12 @@ const KING_DOWN_S = 1.9
 const ALT = {
   mate: 'Checkmate: the white king lies on its side beside the black queen.',
   quiet: 'The same game a few moves earlier, before White moves the h-pawn.',
+  fresh: 'The board set up for a new game, the white king back on its square.',
 }
 
-export default function AuthScene({ scene }: { scene: 'mate' | 'quiet' }) {
+export type Scene = keyof typeof ALT
+
+export default function AuthScene({ scene }: { scene: Scene }) {
   const box = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const [film, setFilm] = useState<{ src: string; poster: string } | null>(null)

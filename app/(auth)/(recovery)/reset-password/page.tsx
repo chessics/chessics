@@ -3,26 +3,30 @@ import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { INVALID_LINK_PATH, RECOVERY_ACCOUNT_COOKIE } from '@/lib/auth/password-recovery'
-import RecoveryForm from '../RecoveryForm'
+import AuthShell from '@/components/auth/AuthShell'
+import s from '@/components/auth/auth.module.css'
+import { NewPassword } from '../RecoveryForm'
 
 export const metadata: Metadata = { title: 'Set a new password' }
 
 export default function ResetPasswordPage({ searchParams }: { searchParams: { updated?: string } }) {
   if (searchParams.updated === '1') {
     return (
-      <>
-        <h1 className="text-xl font-semibold">Password updated</h1>
-        <Link href="/workbench" className="self-start text-sm text-gold underline">Go to your report</Link>
-      </>
+      <AuthShell scene="quiet" story="Your move.">
+        <div>
+          <h1 className={`font-headline ${s.title}`}>Password updated</h1>
+          <p className={s.lead}>Use it the next time you sign in.</p>
+        </div>
+        <Link href="/workbench" className={`${s.submit} ${s.submitLink}`}>Go to your report</Link>
+      </AuthShell>
     )
   }
 
   const account = cookies().get(RECOVERY_ACCOUNT_COOKIE)?.value
   if (!account) redirect(INVALID_LINK_PATH)
   return (
-    <>
-      <h1 className="text-xl font-semibold">Set a new password</h1>
-      <RecoveryForm account={account} />
-    </>
+    <AuthShell scene="fresh" story="Set them up again.">
+      <NewPassword account={account} />
+    </AuthShell>
   )
 }

@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import s from './auth.module.css'
 
-export default function PasswordField({ value, onChange, disabled, autoComplete, hint, minLength, invalid }: {
+export default function PasswordField({ label = 'Password', value, onChange, disabled, autoComplete, hint, minLength, invalid }: {
+  label?: string
   value: string
   onChange: (v: string) => void
   disabled: boolean
@@ -16,7 +17,7 @@ export default function PasswordField({ value, onChange, disabled, autoComplete,
   return (
     <div className={s.field}>
       <div className={s.labelRow}>
-        <label htmlFor="auth-password">Password</label>
+        <label htmlFor="auth-password">{label}</label>
         {hint && <span id="auth-password-hint">{hint}</span>}
       </div>
       <div className={s.password}>

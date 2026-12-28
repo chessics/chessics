@@ -186,6 +186,7 @@ export default function SignupPage() {
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setError(null) }}
                 required
+                maxLength={254}
                 disabled={loading}
                 aria-invalid={error?.field === 'email' || undefined}
                 aria-describedby={error?.field === 'email' ? 'auth-error' : undefined}

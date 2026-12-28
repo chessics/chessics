@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { prefersReducedMotion } from '@/lib/motion'
-import { endFilmWait } from './film-wait'
+import { takeFilmWait } from './film-wait'
 import s from './auth.module.css'
 
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect
@@ -10,7 +10,7 @@ const PHONE = '(max-width: 640px)'
 const KING_DOWN_S = 1.9
 const ALT = {
   mate: 'Checkmate: the white king lies on its side beside the black queen.',
-  quiet: 'The same game a few moves earlier, a lamp on White’s h-pawn.',
+  quiet: 'The same game a few moves earlier, before White moves the h-pawn.',
 }
 
 export default function AuthScene({ scene }: { scene: 'mate' | 'quiet' }) {
@@ -21,11 +21,9 @@ export default function AuthScene({ scene }: { scene: 'mate' | 'quiet' }) {
   const [landed, setLanded] = useState(false)
 
   useBeforePaint(() => {
-    if (scene !== 'mate' || !box.current || prefersReducedMotion()) return endFilmWait()
+    if (scene !== 'mate' || !box.current || prefersReducedMotion()) return void takeFilmWait()
     const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
-    const seen = Number(getComputedStyle(box.current).opacity) > 0.1
-    endFilmWait()
-    if (saving || seen) return
+    if (saving || takeFilmWait() === 'late') return
     const name = window.matchMedia?.(PHONE).matches ? 'mate-phone' : 'mate'
     setFilm({ src: `/auth/${name}.mp4`, poster: `/auth/${name}-start.webp` })
     setPlaying(true)
@@ -45,7 +43,7 @@ export default function AuthScene({ scene }: { scene: 'mate' | 'quiet' }) {
       <picture>
         <source media={PHONE} srcSet={`/auth/${scene}-phone.webp`} />
         {/* eslint-disable-next-line @next/next/no-img-element -- art-directed crops, already sized and compressed */}
-        <img src={`/auth/${scene}-1440.webp`} srcSet={`/auth/${scene}-1440.webp 1440w, /auth/${scene}-2880.webp 2880w`} sizes="100vw" alt={ALT[scene]} className={s.still} fetchPriority="high" />
+        <img src={`/auth/${scene}-1440.webp`} srcSet={`/auth/${scene}-1440.webp 1440w, /auth/${scene}-2880.webp 2880w, /auth/${scene}-3840.webp 3840w`} sizes="100vw" alt={ALT[scene]} className={s.still} fetchPriority="high" />
       </picture>
       {film && (
         <video ref={video} className={s.film} src={film.src} poster={film.poster} muted playsInline preload="auto" aria-hidden="true" tabIndex={-1} onTimeUpdate={(e) => { if (e.currentTarget.currentTime >= KING_DOWN_S) setLanded(true) }} onEnded={() => setPlaying(false)} onError={() => setPlaying(false)} />

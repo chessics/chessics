@@ -16,7 +16,7 @@
   --gutter: clamp(24px, 4vw, 72px);
   color-scheme: dark;
   position: relative;
-  z-index: 1;
+  z-index: 3;
   isolation: isolate;
   display: grid;
   grid-template-columns: min(68%, 122svh, 100% - 400px) minmax(0, 1fr);
@@ -27,7 +27,7 @@
   color: var(--text);
 }
 
-.scene { position: fixed; inset: auto auto 0 -3%; width: min(100%, 172svh, (100% - 400px) * 1.5); aspect-ratio: 8 / 5; z-index: -1; animation: lamp .9s .35s var(--out) both; }
+.scene { position: fixed; inset: auto auto 0 -3%; width: min(100%, 172svh, (100% - 400px) * 1.5); aspect-ratio: 8 / 5; z-index: -1; }
 @keyframes lamp { from { opacity: 0; } }
 .still, .film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 100%; }
 .film { opacity: 0; transition: opacity .5s var(--out); }
@@ -38,17 +38,12 @@
 .page[data-scene='quiet'] .scene::after { background: linear-gradient(90deg, rgb(13 11 9 / 0) 56%, var(--ink) 71%); }
 .stage { padding: 30px 24px 0 var(--gutter); }
 .logo { display: inline-flex; align-items: center; min-height: 44px; font-size: 28px; line-height: 1; color: var(--text); }
-.story { max-width: 13em; animation: lamp .7s .2s var(--out) both; transition: opacity .35s var(--out); margin-top: clamp(16px, 5svh, 56px); font-size: clamp(38px, min(4.3vw, 7.4svh), 76px); font-weight: 400; line-height: 1.04; letter-spacing: -.022em; text-wrap: balance; }
+.story { max-width: 13em; transition: opacity .35s var(--out); margin-top: clamp(16px, 5svh, 56px); font-size: clamp(38px, min(4.3vw, 7.4svh), 76px); font-weight: 400; line-height: 1.04; letter-spacing: -.022em; text-wrap: balance; }
 .story span { display: block; text-wrap: balance; }
 .story span + span { transition: opacity .5s var(--out); }
-:global(html[data-film-wait]) .page[data-scene='mate'] .scene { animation: none; opacity: 0; }
-:global(html[data-film-wait]) .page[data-scene='mate'] .story span + span, .page:has([data-telling]) .story span + span { opacity: 0; transition: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .page[data-scene='quiet'] .scene::before { content: ''; position: absolute; inset: 0; background: url('/auth/quiet-dim.webp') 0 100% / cover no-repeat; }
-  .page[data-scene='quiet'] .scene { animation-duration: .5s; animation-delay: .1s; }
-  .page[data-scene='quiet'] .still { animation: lamp 1.1s .8s var(--out) both; }
-  .page[data-scene='quiet'] .story { animation-delay: .9s; }
-}
+:global(html[data-film-wait='on']) .page[data-scene='mate'] .scene::before { content: ''; position: absolute; inset: 0; background: url('/auth/mate-start.webp') 0 100% / cover no-repeat; }
+:global(html[data-film-wait='on']) .page[data-scene='mate'] .still { visibility: hidden; }
+:global(html[data-film-wait='on']) .page[data-scene='mate'] .story span + span, .page:has([data-telling]) .story span + span { opacity: 0; transition: none; }
 .intro { transition: opacity .35s var(--out); }
 :global(html[data-guest-wait]) .story, :global(html[data-guest-wait]) .intro { animation: lamp .3s 2.5s both; transition: none; }
 
@@ -126,7 +121,7 @@
 @media (max-width: 640px) {
   .scene { height: max(352px, 82vw); }
   .still, .film { inset-block-start: auto; bottom: 0; height: calc(100% - 26px); object-position: 40% 100%; }
-  .page[data-scene='quiet'] .scene::before { inset-block-start: 26px; background-image: url('/auth/quiet-phone-dim.webp'); background-position: 40% 100%; }
+  :global(html[data-film-wait='on']) .page[data-scene='mate'] .scene::before { inset-block-start: 26px; background-image: url('/auth/mate-phone-start.webp'); background-position: 40% 100%; }
   .stage { height: max(346px, calc(82vw - 6px)); padding: 4px 20px 0; }
   .logo { font-size: 19px; }
   .story { margin-top: 8px; }

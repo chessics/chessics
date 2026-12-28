@@ -10,7 +10,8 @@ const redis = new Redis({
 })
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
-  const sessionToken = new URL(req.url).searchParams.get('sessionToken')
+  const params = new URL(req.url).searchParams
+  const sessionToken = params.get('sessionToken')
   if (!sessionToken) {
     return NextResponse.json({ error: 'sessionToken is required' }, { status: 400 })
   }
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     typeof raw === 'string' ? JSON.parse(raw) : (raw as GuestSessionResult)
 
   const body = withoutTrainingPositions(result)
-  trackReportViewed(sessionToken)
+  if (params.get('for') !== 'signup') trackReportViewed(sessionToken)
   if (!reportV2Enabled()) return NextResponse.json(body)
   return NextResponse.json({
     ...body,

@@ -7,18 +7,22 @@ import { loadClient, preloadClient } from '@/lib/supabase/lazy-client'
 import { googleSignInEnabled } from '@/lib/auth/google'
 import { loginReviewPath } from '@/lib/auth/next-path'
 import { transferGuestSession } from '@/lib/auth/transfer'
+import AuthShell from '@/components/auth/AuthShell'
+import PasswordField from '@/components/auth/PasswordField'
+import { TOO_MANY, useAuthError } from '@/components/auth/useAuthError'
+import s from '@/components/auth/auth.module.css'
 
 export default function LoginPage() {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useAuthError(loading)
 
   async function authClient() {
     const client = await loadClient()
     if (!client) {
-      setError('Could not load sign-in. Please try again.')
+      setError({ text: 'The page did not finish loading. Check your connection and try again.' })
       setLoading(false)
     }
     return client
@@ -35,11 +39,13 @@ export default function LoginPage() {
 
     if (authError) {
       if (authError.message.toLowerCase().includes('invalid login credentials')) {
-        setError('Incorrect email or password. Please try again.')
+        setError({ field: 'password', text: 'Incorrect email or password. Please try again.' })
       } else if (authError.message.toLowerCase().includes('email not confirmed')) {
-        setError('Please confirm your email address before signing in.')
+        setError({ field: 'email', text: 'Please confirm your email address before signing in.' })
+      } else if (authError.status === 429) {
+        setError({ text: TOO_MANY })
       } else {
-        setError('Something went wrong. Please try again.')
+        setError({ text: 'You are not signed in. Check your connection and try again.' })
       }
       setLoading(false)
       return
@@ -53,85 +59,52 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)' }}>
-      <div className="w-full max-w-sm flex flex-col gap-6">
-        <div>
-          <Link href="/" className="font-logo" style={{ fontSize: 28, color: 'var(--text)' }}>
-            chess<span style={{ color: 'var(--gold)' }}>ics</span>
-          </Link>
-          <h1 className="mt-4 font-headline text-2xl font-medium" style={{ color: 'var(--text)' }}>Sign in</h1>
-          <p className="mt-2 text-sm" style={{ color: 'var(--text-muted)' }}>
-            Your reports, your training and more of your games. New here?{' '}
-            <Link href="/signup" style={{ color: 'var(--text)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-              Create an account
-            </Link>
-          </p>
-        </div>
+    <AuthShell scene="quiet" story="Your move.">
+      <div>
+        <h1 className={`font-headline ${s.title}`}>Sign in</h1>
+        <p className={s.lead}>
+          Your reports and training are here.<br />
+          New here?{' '}
+          <Link href="/signup" className={s.link}>Create an account</Link>
+        </p>
+      </div>
 
-        <form onFocus={preloadClient} onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1.5 text-sm" style={{ color: 'var(--text-muted)' }}>
-            Email
+      <form onFocus={preloadClient} onSubmit={handleSubmit} className={s.form}>
+        <div>
+          <div className={s.labelRow}>
+            <label htmlFor="auth-email">Email</label>
+          </div>
           <input
             type="email"
             placeholder="you@example.com"
-            aria-label="Email"
             autoComplete="email"
+            id="auth-email"
+            name="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => { setEmail(e.target.value); setError(null) }}
             required
             disabled={loading}
-            className="w-full px-4 py-3 text-sm outline-none"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--text)' }}
+            aria-invalid={error?.field === 'email' || undefined}
+            aria-describedby={error?.field === 'email' ? 'auth-error' : undefined}
+            className={s.input}
           />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm" style={{ color: 'var(--text-muted)' }}>
-            Password
-          <input
-            type="password"
-            aria-label="Password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            disabled={loading}
-            className="w-full px-4 py-3 text-sm outline-none"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--text)' }}
-          />
-          </label>
-          <Link href="/forgot-password" className="self-start text-sm text-gold underline">
-            Forgot password?
-          </Link>
+        </div>
+        <PasswordField value={password} onChange={(v) => { setPassword(v); setError(null) }} disabled={loading} autoComplete="current-password" invalid={error?.field === 'password'} />
+        <Link href="/forgot-password" className={s.link}>
+          Forgot password?
+        </Link>
 
-          {error && (
-            <p role="alert" className="text-xs px-1" style={{ color: 'var(--text)', borderLeft: '1px solid var(--oxblood)', paddingLeft: 8 }}>
-              {error}
-            </p>
-          )}
+        {error && <p role="alert" id="auth-error" className={s.error}>{error.text}</p>}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 text-sm font-medium transition-opacity"
-            style={{
-              background: 'var(--gold)',
-              color: 'var(--on-accent)',
-              opacity: loading ? 0.6 : 1,
-              cursor: loading ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {loading ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
+        <button type="submit" disabled={loading} className={s.submit}>
+          {loading ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
 
-        {googleSignInEnabled() && (
-          <>
-            <div className="flex items-center gap-3">
-              <div className="flex-1 h-px" style={{ background: 'var(--border)' }} />
-              <span className="text-xs" style={{ color: 'var(--text-dim)' }}>or</span>
-              <div className="flex-1 h-px" style={{ background: 'var(--border)' }} />
-            </div>
-
-            <button
+          {googleSignInEnabled() && (
+            <>
+              <p className={s.or}>or</p>
+              <button
               type="button"
               onClick={async () => {
                 const supabase = await authClient()
@@ -144,13 +117,7 @@ export default function LoginPage() {
                   options: { redirectTo: callback.toString() },
                 })
               }}
-              className="w-full py-3 text-sm font-medium flex items-center justify-center gap-3 transition-opacity hover:opacity-80"
-              style={{
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border-strong)',
-                color: 'var(--text)',
-                cursor: 'pointer',
-              }}
+              className={s.google}
             >
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
@@ -160,16 +127,13 @@ export default function LoginPage() {
               </svg>
               Continue with Google
             </button>
-          </>
-        )}
+            </>
+          )}
 
-        <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-          Just want a look first?{' '}
-          <Link href="/" style={{ color: 'var(--text-muted)', textDecoration: 'underline' }}>
-            Analyze 10 games without an account
-          </Link>
-        </p>
-      </div>
-    </main>
+      <p className={s.foot} style={{ display: 'block' }}>
+        Just want a look first?{' '}
+        <Link href="/">Analyze 10 games without an account</Link>
+      </p>
+    </AuthShell>
   )
 }

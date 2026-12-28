@@ -1,38 +1,82 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { loadClient, preloadClient } from '@/lib/supabase/lazy-client'
 import { googleSignInEnabled } from '@/lib/auth/google'
-import { EMAIL_CONFIRM_REDIRECT_PATH, signUpOutcome } from '@/lib/auth/signup'
+import { alreadyRegistered, EMAIL_CONFIRM_REDIRECT_PATH, signUpOutcome } from '@/lib/auth/signup'
 import { GUEST_SESSION_KEY, transferableGuestToken, transferGuestSession } from '@/lib/auth/transfer'
+import { GUEST_WAIT_SCRIPT, guestReport, markGuestWait } from '@/lib/auth/guest-report'
 import SignInFooter from '@/components/auth/SignInFooter'
+import { FILM_WAIT_SCRIPT } from '@/components/auth/film-wait'
+import AuthShell from '@/components/auth/AuthShell'
+import PasswordField from '@/components/auth/PasswordField'
+import { TOO_MANY, useAuthError } from '@/components/auth/useAuthError'
+import s from '@/components/auth/auth.module.css'
+
+const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect
+const REPORT_WAIT_MS = 800
 
 export default function SignupPage() {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useAuthError(loading)
   const [confirmFor, setConfirmFor] = useState<string | null>(null)
   const [guestInBrowser, setGuestInBrowser] = useState(false)
-  useEffect(() => {
+  const [report, setReport] = useState<{ found: string | null } | null>(null)
+  useBeforePaint(() => {
+    let off = false
+    let timer = 0
     try {
       const raw = localStorage.getItem(GUEST_SESSION_KEY)
-      setGuestInBrowser(Boolean(raw && transferableGuestToken(JSON.parse(raw))))
+      const token = raw ? transferableGuestToken(JSON.parse(raw)) : null
+      setGuestInBrowser(Boolean(token))
+      if (token) {
+        markGuestWait(true)
+        const settle = (r: { found: string | null } | null) => {
+          if (off) return
+          off = true
+          setReport(r)
+          markGuestWait(false)
+        }
+        timer = window.setTimeout(() => settle(null), REPORT_WAIT_MS)
+        void guestReport(token).then((r) => settle(r.ready ? { found: r.found } : null))
+      } else markGuestWait(false)
     } catch {
       setGuestInBrowser(false)
+      markGuestWait(false)
     }
+    return () => { off = true; window.clearTimeout(timer); markGuestWait(false) }
   }, [])
+
+  const confirmTitle = useRef<HTMLHeadingElement>(null)
+  const [changing, setChanging] = useState(false)
+  useEffect(() => {
+    if (confirmFor) confirmTitle.current?.focus()
+    else if (changing) document.getElementById('auth-email')?.focus()
+  }, [confirmFor, changing])
 
   async function authClient() {
     const client = await loadClient()
     if (!client) {
-      setError('Could not load sign-in. Please try again.')
+      setError({ text: 'The page did not finish loading. Check your connection and try again.' })
       setLoading(false)
     }
     return client
+  }
+
+  const [resent, setResent] = useState<'sending' | 'sent' | 'failed' | null>(null)
+  const sendAgain = async () => {
+    if (!confirmFor || resent === 'sending') return
+    setResent('sending')
+    const client = await loadClient()
+    const { error: failed } = client
+      ? await client.auth.resend({ type: 'signup', email: confirmFor, options: { emailRedirectTo: window.location.origin + EMAIL_CONFIRM_REDIRECT_PATH } })
+      : { error: true }
+    setResent(failed ? 'failed' : 'sent')
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -48,19 +92,25 @@ export default function SignupPage() {
       options: { emailRedirectTo: window.location.origin + EMAIL_CONFIRM_REDIRECT_PATH },
     })
 
-    if (authError) {
-      if (authError.message.toLowerCase().includes('already registered')) {
-        setError('An account with this email already exists. Try signing in.')
-      } else if (authError.message.toLowerCase().includes('password')) {
-        setError('Password must be at least 6 characters.')
+    if (authError || alreadyRegistered(data.user)) {
+      const message = authError?.message.toLowerCase() ?? 'already registered'
+      if (message.includes('already registered')) {
+        setError({ field: 'email', text: <>An account with this email already exists. <Link href="/login">Sign in instead</Link></> })
+      } else if (authError?.code === 'email_address_invalid') {
+        setError({ field: 'email', text: 'This email address was not accepted. Check it for typos or use another one.' })
+      } else if (authError?.status === 429) {
+        setError({ text: TOO_MANY })
+      } else if (message.includes('password')) {
+        setError({ field: 'password', text: 'Use a password with at least 6 characters.' })
       } else {
-        setError('Something went wrong. Please try again.')
+        setError({ text: 'The account was not created. Check your connection and try again.' })
       }
       setLoading(false)
       return
     }
 
     if (signUpOutcome(data.session) === 'confirm_email') {
+      setChanging(false)
       setConfirmFor(email)
       setLoading(false)
       return
@@ -78,95 +128,83 @@ export default function SignupPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4" style={{ background: 'var(--bg)' }}>
-      <div className="w-full max-w-sm flex flex-col gap-6">
-        <div>
-          <Link href="/" className="font-logo" style={{ fontSize: 28, color: 'var(--text)' }}>
-            chess<span style={{ color: 'var(--gold)' }}>ics</span>
-          </Link>
-          <h1 className="mt-4 font-headline text-2xl font-medium" style={{ color: 'var(--text)' }}>Create your account</h1>
-          {!confirmFor && (
-            <p className="mt-2 text-sm" style={{ color: 'var(--text-muted)' }}>
-              Keep your reports and practise positions from your own games.
-            </p>
-          )}
-        </div>
-
-        {confirmFor ? (
-          <div role="status" className="flex flex-col gap-3" style={{ borderTop: '1px solid var(--brass)', paddingTop: 16 }}>
-            <p className="text-sm" style={{ color: 'var(--text)' }}>
-              Check your email at {confirmFor} for a link to finish signing up.
+    <>
+    <script dangerouslySetInnerHTML={{ __html: GUEST_WAIT_SCRIPT + FILM_WAIT_SCRIPT }} />
+    <AuthShell
+      scene="mate"
+      story={report?.found ?? <><span>6.h3 looked harmless.</span> <span>Two moves later it was mate.</span></>}
+    >
+      {confirmFor ? (
+        <>
+          <div role="status">
+            <h1 ref={confirmTitle} tabIndex={-1} className={`font-headline focus-landing ${s.title}`}>Check your email</h1>
+            <p className={s.lead}>
+              We sent a link to <strong>{confirmFor}</strong>. Open it to finish creating your account.
             </p>
             {guestInBrowser && (
-              <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+              <p className={s.lead}>
                 If you open the link elsewhere, sign in on this browser afterwards to keep your guest report.
               </p>
             )}
-            <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+          </div>
+          <div className={s.foot}>
+            <p>
+              No email? Check your spam folder.{' '}
+              <button type="button" className={s.textButton} onClick={sendAgain}>Send it again</button>
+            </p>
+            <p role="status" className={s.note}>
+              {resent === 'sending' ? 'Sending…' : resent === 'sent' ? 'Sent again.' : resent === 'failed' ? 'It was not sent. Wait a minute and try again.' : ''}
+            </p>
+            <p>
               Already confirmed?{' '}
-              <Link href="/login" style={{ color: 'var(--brass)', textDecoration: 'underline' }}>
-                Sign in
-              </Link>
+              <Link href="/login">Sign in</Link>
+            </p>
+            <button type="button" className={s.textButton} onClick={() => { setConfirmFor(null); setResent(null); setChanging(true) }}>Use a different email</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className={s.intro}>
+            <h1 className={`font-headline ${s.title}`}>{report ? 'Keep your report' : 'Create your account'}</h1>
+            <p className={s.lead}>
+              {report
+                ? 'Guest reports are deleted after 7 days. With an account you keep yours and train on positions from your games.'
+                : 'Chessics finds the move where a loss began in your Chess.com or Lichess games, then has you find a better one.'}
             </p>
           </div>
-        ) : (
-        <form onFocus={preloadClient} onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <input
-            type="email"
-            placeholder="Email"
-            aria-label="Email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            disabled={loading}
-            className="w-full px-4 py-3 text-sm outline-none"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--text)' }}
-          />
-          <input
-            type="password"
-            placeholder="Password"
-            aria-label="Password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            disabled={loading}
-            className="w-full px-4 py-3 text-sm outline-none"
-            style={{ background: 'var(--surface)', border: '1px solid var(--border-strong)', color: 'var(--text)' }}
-          />
-
-          {error && (
-            <p role="alert" className="text-xs px-1" style={{ color: 'var(--text)', borderLeft: '1px solid var(--oxblood)', paddingLeft: 8 }}>
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 text-sm font-medium transition-opacity"
-            style={{
-              background: 'var(--gold)',
-              color: 'var(--on-accent)',
-              opacity: loading ? 0.6 : 1,
-              cursor: loading ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {loading ? 'Creating account…' : 'Create account'}
-          </button>
-        </form>
-        )}
-
-        {googleSignInEnabled() && (
-          <>
-            <div className="flex items-center gap-3">
-              <div className="flex-1 h-px" style={{ background: 'var(--border)' }} />
-              <span className="text-xs" style={{ color: 'var(--text-dim)' }}>or</span>
-              <div className="flex-1 h-px" style={{ background: 'var(--border)' }} />
+          <form onFocus={preloadClient} onSubmit={handleSubmit} className={s.form}>
+            <div>
+              <div className={s.labelRow}>
+                <label htmlFor="auth-email">Email</label>
+              </div>
+              <input
+                type="email"
+                placeholder="you@example.com"
+                autoComplete="email"
+                id="auth-email"
+                name="email"
+                value={email}
+                onChange={(e) => { setEmail(e.target.value); setError(null) }}
+                required
+                disabled={loading}
+                aria-invalid={error?.field === 'email' || undefined}
+                aria-describedby={error?.field === 'email' ? 'auth-error' : undefined}
+                className={s.input}
+              />
             </div>
+            <PasswordField value={password} onChange={(v) => { setPassword(v); setError(null) }} disabled={loading} autoComplete="new-password" minLength={6} hint="At least 6 characters" invalid={error?.field === 'password'} />
 
-            <button
+            {error && <p role="alert" id="auth-error" className={s.error}>{error.text}</p>}
+
+            <button type="submit" disabled={loading} className={s.submit}>
+              {loading ? 'Creating account…' : 'Create account'}
+            </button>
+          </form>
+
+          {googleSignInEnabled() && (
+            <>
+              <p className={s.or}>or</p>
+              <button
               type="button"
               onClick={async () => {
                 const supabase = await authClient()
@@ -178,13 +216,7 @@ export default function SignupPage() {
                   },
                 })
               }}
-              className="w-full py-3 text-sm font-medium flex items-center justify-center gap-3 transition-opacity hover:opacity-80"
-              style={{
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border-strong)',
-                color: 'var(--text)',
-                cursor: 'pointer',
-              }}
+              className={s.google}
             >
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" fill="#4285F4"/>
@@ -194,18 +226,20 @@ export default function SignupPage() {
               </svg>
               Continue with Google
             </button>
-          </>
-        )}
+            </>
+          )}
+        </>
+      )}
 
-        {!confirmFor && (
-          <p className="text-xs text-center" style={{ color: 'var(--text-dim)' }}>
-            What Chessics keeps, and why:{' '}
-            <Link href="/privacy" style={{ color: 'var(--gold-dim)', textDecoration: 'underline' }}>privacy policy</Link>
+      {!confirmFor && (
+        <div className={s.foot}>
+          <SignInFooter confirming={confirmFor !== null} guestInBrowser={guestInBrowser} />
+          <p>
+            What Chessics keeps, and why: <Link href="/privacy">privacy policy</Link>
           </p>
-        )}
-
-        <SignInFooter confirming={confirmFor !== null} guestInBrowser={guestInBrowser} />
-      </div>
-    </main>
+        </div>
+      )}
+    </AuthShell>
+    </>
   )
 }

@@ -91,6 +91,12 @@ main:has(> .analyze-page) { overflow: visible; }
 @media (hover: hover) { .analyze-segments button:hover { color: var(--text); } }
 
 .analyze-problem { padding-left: 10px; font-size: 14px; color: var(--text); border-left: 2px solid var(--blunder); }
+.analyze-limit { display: grid; gap: 8px; margin-top: 20px; font-size: 15px; line-height: 1.45; color: var(--text-muted); }
+.analyze-limit h2 { font-family: 'Newsreader', Georgia, serif; font-size: 28px; font-weight: 500; line-height: 1.15; color: var(--text); text-wrap: balance; }
+.analyze-limit .editorial-action { margin-block: 12px 4px; color: var(--text); background: transparent; border: 1px solid var(--border-strong); }
+@media (hover: hover) { .analyze-limit .editorial-action:hover { background: rgb(var(--accent-rgb) / 0.08); } }
+.analyze-limit p > a { padding-block: 13px; }
+.analyze-limit .editorial-action + p { font-size: 14px; }
 .analyze-controls .editorial-action { min-height: 52px; font-size: 16px; font-variant-numeric: tabular-nums; transition: transform 150ms var(--ease-out); }
 .analyze-controls .editorial-action:active { transform: scale(0.96); }
 .analyze-controls .editorial-action:disabled { opacity: 0.6; cursor: default; }

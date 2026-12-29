@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import AnalyzingView, { type StageStatus } from '@/components/analyzing/AnalyzingView'
 import { useProgressFavicon } from '@/components/layout/progress-favicon'
-import { POLL_INTERVAL_MS, createStatusPoller, syncErrorHref } from '@/lib/sync/poll'
+import { POLL_INTERVAL_MS, createStatusPoller, pacedTick, syncErrorHref } from '@/lib/sync/poll'
 import { planOnLoad } from '@/lib/sync/resume'
 import { gamesForCount } from '@/lib/sync/batch-games'
 import { useBatchGames } from '@/components/analyzing/use-batch-games'
@@ -35,6 +35,7 @@ export default function AnalyzingPage() {
   const [progress, setProgress] = useState<GamesProgress>({ done: 0, total: null })
   const [wait, setWait] = useState<AnalysisWait | null>(null)
   const [readyHref, setReadyHref] = useState<string | null>(null)
+  const [alreadyRunning, setAlreadyRunning] = useState(false)
   const touchedRef = useRef(false)
   const [jobId, setJobId] = useState<string | null>(null)
   const games = gamesForCount(useBatchGames(jobId), progress.total)
@@ -115,7 +116,7 @@ export default function AnalyzingPage() {
         },
       })
 
-      pollRef.current = setInterval(tick, POLL_INTERVAL_MS)
+      pollRef.current = setInterval(pacedTick(tick), POLL_INTERVAL_MS)
     },
     [router, finish]
   )
@@ -163,9 +164,10 @@ export default function AnalyzingPage() {
           return
         }
 
-        const data = (await res.json()) as { jobId: string; authed?: boolean; foreign?: boolean }
+        const data = (await res.json()) as { jobId: string; authed?: boolean; foreign?: boolean; alreadyRunning?: boolean }
         if (cancelled) return
         const authed = data.authed ?? !session!.sessionToken
+        setAlreadyRunning(authed && data.alreadyRunning === true)
 
         const raw = localStorage.getItem('chessics_session')
         if (raw) {
@@ -219,6 +221,7 @@ export default function AnalyzingPage() {
       wait={wait}
       readyHref={readyHref}
       puzzles={FLAGS.waitingPuzzles}
+      alreadyRunning={alreadyRunning}
       onTouched={() => {
         touchedRef.current = true
       }}

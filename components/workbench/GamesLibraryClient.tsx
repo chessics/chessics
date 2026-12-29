@@ -6,10 +6,10 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
 import type { LibraryGame } from '@/lib/games/read-accuracy'
-import { DAILY_CAP_CODE, dailyCapMessage, failureMessage } from '@/lib/ratelimit-message'
+import { limitMessage, failureMessage } from '@/lib/ratelimit-message'
 import { formatTimeControl } from '@/lib/review/time-control'
 import { countNoun } from '@/lib/count-noun'
-import { createStatusPoller, POLL_INTERVAL_MS } from '@/lib/sync/poll'
+import { createStatusPoller, pacedTick, POLL_INTERVAL_MS } from '@/lib/sync/poll'
 import { elapsedLabel, nextRowJob, rowJobAnnouncement, rowJobLabel, rowJobStep, STATUS_LOST_LABEL, type RowJob } from '@/lib/games/analyze-job'
 import { libraryNews } from '@/lib/games/library-news'
 import { forgetJob, rememberedJobs, rememberJob } from '@/lib/games/remembered-jobs'
@@ -322,7 +322,7 @@ export default function GamesLibraryClient({ games, newIds = NONE, now: today = 
       },
     })
     void tick()
-    timers.current.set(gameId, setInterval(() => void tick(), POLL_INTERVAL_MS))
+    timers.current.set(gameId, setInterval(pacedTick(tick), POLL_INTERVAL_MS))
   }
 
   const [batch, setBatch] = useState<readonly string[]>([])
@@ -366,9 +366,7 @@ export default function GamesLibraryClient({ games, newIds = NONE, now: today = 
       let refused: string | null = null
       if (!ok) {
         refused = res.status === 422 ? NOT_STANDARD_LABEL : failureMessage(res.status, RETRY_LABEL)
-        if (res.status === 429 && data?.error === DAILY_CAP_CODE) {
-          refused = dailyCapMessage(Number(res.headers.get('Retry-After')))
-        }
+        refused = limitMessage(data?.error, Number(res.headers.get('Retry-After'))) ?? refused
       }
       const atLimit = res.status === 429
       setLimited(atLimit ? refused : null)

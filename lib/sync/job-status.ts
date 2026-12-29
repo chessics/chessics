@@ -7,3 +7,5 @@ export function jobIsLost(record: { status?: unknown; updatedAt?: unknown }, now
   if (Number.isNaN(at)) return false
   return nowMs - at > LOST_AFTER_SILENT_MS
 }
+
+export const QUEUED_STATUS_TTL_S = 6 * 3600

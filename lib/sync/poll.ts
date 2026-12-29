@@ -1,6 +1,22 @@
-import { DAILY_CAP_CODE, dailyCapMessage, TOO_MANY_REQUESTS_CODE, TOO_MANY_REQUESTS_MESSAGE } from '@/lib/ratelimit-message'
+import { limitMessage, TOO_MANY_REQUESTS_CODE, TOO_MANY_REQUESTS_MESSAGE } from '@/lib/ratelimit-message'
 
 export const POLL_INTERVAL_MS = 2000
+
+export const HIDDEN_POLL_INTERVAL_MS = 15_000
+
+export function pacedTick(
+  tick: () => unknown,
+  hidden: () => boolean = () => typeof document !== 'undefined' && document.hidden,
+  now: () => number = Date.now
+): () => void {
+  let last = -Infinity
+  return () => {
+    const t = now()
+    if (hidden() && t - last < HIDDEN_POLL_INTERVAL_MS - POLL_INTERVAL_MS / 2) return
+    last = t
+    void tick()
+  }
+}
 
 export const LOST_AFTER_404S = 3
 
@@ -98,18 +114,18 @@ const MESSAGES: Record<string, string> = {
 export function syncErrorHref(code: string, retryAfter: string | null): string {
   const params = new URLSearchParams({ error: code })
   const seconds = Number(retryAfter)
-  if (code === DAILY_CAP_CODE && Number.isInteger(seconds) && seconds > 0 && seconds <= 86400) {
+  if (limitMessage(code, seconds) && Number.isInteger(seconds) && seconds > 0 && seconds <= 86400) {
     params.set('retryAt', String(Date.now() + seconds * 1000))
   }
   return `/?${params}`
 }
 
 export function landingErrorMessage(code: string | null, retryAt: string | null = null): string | null {
-  if (code === DAILY_CAP_CODE) {
+  if (limitMessage(code, 0)) {
     const reset = Number(retryAt)
     const remaining = (reset - Date.now()) / 1000
     if (reset > 0 && remaining <= 0) return null
-    return dailyCapMessage(remaining)
+    return limitMessage(code, remaining)
   }
   if (!code) return null
   return MESSAGES[code] ?? 'Something went wrong. Try again.'

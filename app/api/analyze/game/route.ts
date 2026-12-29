@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { checkLimits, RATE_LIMITS, SITE_KEY, tooManyRequests, userKey } from '@/lib/ratelimit'
+import { callerKey, checkLimits, newAnalysisChecks, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { pgnAnalysable, pgnParses } from '@/lib/sync/standard'
+import { QUEUED_STATUS_TTL_S } from '@/lib/sync/job-status'
 import { RUNNING_JOB_WINDOW_MS } from '@/lib/games/analyze-job'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -70,8 +71,8 @@ export async function POST(request: NextRequest) {
   const runningId = Array.isArray(running) ? (running[0] as { id?: unknown } | undefined)?.id : undefined
   if (typeof runningId === 'string') return NextResponse.json({ jobId: runningId, alreadyRunning: true })
 
-  const siteWide = await checkLimits([{ rule: RATE_LIMITS.allAnalyses, key: SITE_KEY }])
-  if (!siteWide.allowed) return tooManyRequests(siteWide)
+  const day = await checkLimits(newAnalysisChecks({ userId }, 1))
+  if (!day.allowed) return tooManyRequests(day)
 
   const { data: job, error: jobError } = await supabase
     .from('analysis_jobs')
@@ -109,6 +110,7 @@ export async function POST(request: NextRequest) {
         jobId: job.id,
         gameId,
         userId,
+        caller: callerKey({ userId }),
         calibrationLevel: profile?.preferred_calibration_override ?? profile?.calibration_level ?? 2,
         batchSize: 1,
         gameCount: 1,
@@ -119,7 +121,7 @@ export async function POST(request: NextRequest) {
     await redis.set(
       `job:${job.id}`,
       JSON.stringify({ status: 'queued', progress: 0, gameCount: 1, stage: 1, stageDetail: null }),
-      { ex: 3600 }
+      { ex: QUEUED_STATUS_TTL_S }
     )
   } catch (err) {
     console.error('[analyze/game] could not queue job:', err)

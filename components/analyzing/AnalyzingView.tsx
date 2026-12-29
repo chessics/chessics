@@ -37,6 +37,7 @@ export interface AnalyzingViewProps {
   wait: AnalysisWait | null
   readyHref: string | null
   puzzles: boolean
+  alreadyRunning?: boolean
   onTouched?: () => void
 }
 
@@ -65,6 +66,7 @@ export default function AnalyzingView({
   wait,
   readyHref,
   puzzles,
+  alreadyRunning = false,
   onTouched,
 }: AnalyzingViewProps) {
   const [wide, setWide] = useState(false)
@@ -102,7 +104,14 @@ export default function AnalyzingView({
       <div className={puzzles ? 'analyzing-layout' : 'analyzing-layout analyzing-layout--single'}>
         <div className="wait-reading">
           <header>
-            <h1>{finished ? 'Your report is ready' : 'Reading your games'}</h1>
+            <h1>{finished ? 'Your report is ready' : alreadyRunning ? 'One report at a time' : 'Reading your games'}</h1>
+            {alreadyRunning && (
+              <p className="wait-running">
+                {finished
+                  ? <>You can <a href="/analyze">start your new one</a> now.</>
+                  : `Your ${batchSize}-game report is still running. You\u00a0can start your new one when it’s done.`}
+              </p>
+            )}
             <div className="wait-status">
               <div role="status" aria-atomic="true" className={finished ? 'sr-only' : undefined}>
                 <p>{message}</p>

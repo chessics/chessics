@@ -1,7 +1,8 @@
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
 import { NextResponse } from 'next/server'
-import { DAILY_CAP_CODE, dailyCapMessage, TOO_MANY_REQUESTS_CODE, TOO_MANY_REQUESTS_MESSAGE } from '@/lib/ratelimit-message'
+import { guestKey } from '@/lib/analytics/events'
+import { DAILY_CAP_CODE, GUEST_CAP_CODE, limitMessage, OWN_LIMIT_CODE, TOO_MANY_REQUESTS_CODE, TOO_MANY_REQUESTS_MESSAGE } from '@/lib/ratelimit-message'
 
 export type Window = `${number} ${'s' | 'm' | 'h' | 'd'}`
 
@@ -16,6 +17,10 @@ export const RATE_LIMITS = {
   userAnalysis: { name: 'analysis-user', requests: 20, window: '1 h' },
   gameAnalysis: { name: 'analysis-game', requests: 30, window: '1 h' },
   allAnalyses: { name: 'analysis-all', requests: 1000, window: '1 d' },
+  guestAnalyses: { name: 'analysis-all-guests', requests: 800, window: '1 d' },
+  guestDay: { name: 'analysis-guest-day', requests: 40, window: '1 d' },
+  userDay: { name: 'analysis-user-day', requests: 100, window: '1 d' },
+  userGamesDay: { name: 'analysis-user-games-day', requests: 400, window: '1 d' },
   commit: { name: 'commit', requests: 60, window: '1 m' },
   gameImport: { name: 'import', requests: 90, window: '1 h' },
   playerLookup: { name: 'player-lookup', requests: 30, window: '1 h' },
@@ -35,12 +40,13 @@ export const LIMITER_TIMEOUT_MS = 1000
 export interface LimitCheck {
   rule: RateRule
   key: string
+  cost?: number
 }
 
 export type LimitResult = { allowed: true } | { allowed: false; ruleName: string; retryAfterSeconds: number }
 
 interface Limiter {
-  limit(key: string): Promise<{ success: boolean; reset: number; reason?: string }>
+  limit(key: string, opts?: { rate: number }): Promise<{ success: boolean; reset: number; reason?: string }>
 }
 
 const limiters = new Map<string, Limiter>()
@@ -73,12 +79,12 @@ export async function checkLimits(
   now: () => number = Date.now,
   env: Record<string, string | undefined> = process.env
 ): Promise<LimitResult> {
-  for (const { rule, key } of checks) {
+  for (const { rule, key, cost } of checks) {
     const limiter = limiterFor(rule, env)
     if (!limiter) return { allowed: true }
     let result: Awaited<ReturnType<Limiter['limit']>>
     try {
-      result = await limiter.limit(key)
+      result = cost === undefined ? await limiter.limit(key) : await limiter.limit(key, { rate: cost })
     } catch (err) {
       console.error(`[ratelimit] ${rule.name}: Redis unreachable, allowing the request:`, err)
       continue
@@ -110,13 +116,38 @@ export function ipKey(headers: Headers): string {
 
 export const SITE_KEY = 'all'
 
+export function newAnalysisChecks(caller: { userId: string } | { headers: Headers }, games: number): LimitCheck[] {
+  const site = { rule: RATE_LIMITS.allAnalyses, key: SITE_KEY }
+  if ('userId' in caller) {
+    const key = userKey(caller.userId)
+    return [{ rule: RATE_LIMITS.userDay, key }, { rule: RATE_LIMITS.userGamesDay, key, cost: games }, site]
+  }
+  return [{ rule: RATE_LIMITS.guestDay, key: ipKey(caller.headers) }, { rule: RATE_LIMITS.guestAnalyses, key: SITE_KEY }, site]
+}
+
+export function callerKey(caller: { userId: string } | { headers: Headers }): string {
+  return 'userId' in caller ? `u:${caller.userId}` : `g:${guestKey(clientIp(caller.headers))}`
+}
+
+const LIMIT_CODES: Record<string, string> = {
+  [RATE_LIMITS.allAnalyses.name]: DAILY_CAP_CODE,
+  [RATE_LIMITS.guestAnalyses.name]: GUEST_CAP_CODE,
+  [RATE_LIMITS.guestAnalysis.name]: OWN_LIMIT_CODE,
+  [RATE_LIMITS.userAnalysis.name]: OWN_LIMIT_CODE,
+  [RATE_LIMITS.gameAnalysis.name]: OWN_LIMIT_CODE,
+  [RATE_LIMITS.guestDay.name]: OWN_LIMIT_CODE,
+  [RATE_LIMITS.userDay.name]: OWN_LIMIT_CODE,
+  [RATE_LIMITS.userGamesDay.name]: OWN_LIMIT_CODE,
+}
+
 export function tooManyRequests(
   result: Extract<LimitResult, { allowed: false }>,
   headers: Record<string, string> = {}
 ): NextResponse {
+  const code = LIMIT_CODES[result.ruleName]
   return NextResponse.json(
-    result.ruleName === RATE_LIMITS.allAnalyses.name
-      ? { error: DAILY_CAP_CODE, message: dailyCapMessage(result.retryAfterSeconds) }
+    code
+      ? { error: code, message: limitMessage(code, result.retryAfterSeconds) }
       : { error: TOO_MANY_REQUESTS_CODE, message: TOO_MANY_REQUESTS_MESSAGE },
     { status: 429, headers: { ...headers, 'Retry-After': String(result.retryAfterSeconds) } }
   )

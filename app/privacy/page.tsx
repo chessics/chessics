@@ -10,7 +10,7 @@ export const metadata = publicPageMetadata(
   'What Chessics keeps when it reviews your chess games, why, who handles it, how long it stays, and how to get a copy or have it deleted.',
 )
 
-const UPDATED = 'December 25, 2026'
+const UPDATED = 'December 29, 2026'
 
 type Line = readonly [string, ReactNode]
 
@@ -34,7 +34,7 @@ const SECTIONS: ReadonlyArray<{ heading: string; before?: ReactNode; lines?: rea
       ['Your report', 'The username you type, up to 10 of that player’s recent games and the report made from them. They are deleted after 7 days.'],
       ['A random code', 'Kept in your browser, so you can come back to the report.'],
       ['A few steps', 'Such as starting an analysis, linked to a scrambled version of that code. If you sign up, they can be linked to your account.'],
-      ['Your internet address', 'Used for a few hours to stop one visitor from overloading the site.'],
+      ['Your internet address', 'Used for up to two days to stop one visitor from overloading the site.'],
     ],
   },
   {

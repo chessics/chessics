@@ -6,9 +6,11 @@ import { useEffect, useRef, useState } from 'react'
 import OptionPicker from '@/components/ui/OptionPicker'
 import { accountLabel, PLATFORM_LABEL, type AccountPlatform } from '@/lib/accounts/rules'
 import { rememberJob } from '@/lib/games/remembered-jobs'
-import { DAILY_CAP_CODE, dailyCapMessage, failureMessage } from '@/lib/ratelimit-message'
+import { failureMessage, limitMessage, OWN_LIMIT_CODE } from '@/lib/ratelimit-message'
 import type { Result } from '@/lib/supabase/types'
+import ContactLink from '@/components/layout/ContactLink'
 import { landingErrorMessage } from '@/lib/sync/poll'
+import { useLimitNotice } from '@/lib/use-limit-notice'
 import { prefersReducedMotion } from '@/lib/motion'
 import { countNoun } from '@/lib/count-noun'
 import { dateSpan, tally, type WaitingGame } from '@/lib/analyze/wall'
@@ -63,7 +65,8 @@ export default function AnalyzeForm({
     setFilter(pref('games'))
   }, [])
   const [starting, setStarting] = useState(false)
-  const [problem, setProblem] = useState<string | null>(() => landingErrorMessage(errorCode, retryAt))
+  const [problem, setProblem] = useState<string | null>(() => (limitMessage(errorCode, 0) ? null : landingErrorMessage(errorCode)))
+  const limit = useLimitNotice(errorCode, retryAt, true)
   const nameField = useRef<HTMLInputElement>(null)
   const [nameMissing, setNameMissing] = useState(false)
   const [held, setHeld] = useState<Result | null>(null)
@@ -116,7 +119,8 @@ export default function AnalyzeForm({
         router.push('/games')
         return null
       }
-      if (res.status === 429 && data?.error === DAILY_CAP_CODE) return dailyCapMessage(Number(res.headers.get('Retry-After')))
+      const limit = limitMessage(data?.error, Number(res.headers.get('Retry-After')))
+      if (limit) return limit
       if (res.status === 422) return 'That game is a variant and can’t be analyzed.'
       return failureMessage(res.status, failed)
     } catch {
@@ -126,7 +130,7 @@ export default function AnalyzeForm({
 
   async function start(e: React.FormEvent) {
     e.preventDefault()
-    if (starting) return
+    if (starting || limit) return
     const who = account
       ? { username: account.username, platform: account.platform }
       : username.trim()
@@ -276,6 +280,14 @@ export default function AnalyzeForm({
           </p>
         )}
 
+        {limit ? (
+          <div role="alert" className="analyze-limit">
+            <h2>{limit.title}</h2>
+            <p>{limit.why}</p>
+            <Link href="/reports" className="editorial-action">See your reports</Link>
+            {errorCode === OWN_LIMIT_CODE && <p>Coach, or need more? Email <ContactLink /></p>}
+          </div>
+        ) : (<>
         <button type="submit" className="editorial-action" disabled={starting}>
           {starting ? 'Starting…' : `Analyze ${size} games`}
         </button>
@@ -294,6 +306,7 @@ export default function AnalyzeForm({
             {which}
           </div>
         )}
+        </>)}
       </div>
 
       <GameWall key={accountId} games={games} size={size} starting={starting} settled={settled} mark={mark} onAnalyze={analyzeOne} />

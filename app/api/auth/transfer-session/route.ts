@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { Redis } from '@upstash/redis'
 import type { GuestSessionResult } from '@/types/guest'
+import { isShared, readGuestResult } from '@/lib/sync/running'
 import { checkLimits, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { trackSignup } from '@/lib/analytics/track'
 import { linkedAccountsEnabled } from '@/lib/flags'
@@ -117,13 +118,10 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
     }
   }
 
-  const raw = await redis.get(`guest:${sessionToken}:result`)
-  if (!raw) {
+  const guestResult = await readGuestResult<GuestSessionResult>(redis, sessionToken)
+  if (!guestResult) {
     return NextResponse.json({ error: 'no_data' }, { status: 404 })
   }
-
-  const guestResult: GuestSessionResult =
-    typeof raw === 'string' ? JSON.parse(raw) : (raw as GuestSessionResult)
 
   const accountFor = new Map<string, string>()
   for (const platform of Array.from(new Set(guestResult.games.map(g => g.platform)))) {
@@ -369,9 +367,10 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
     }
 
     try {
+      const keep = await isShared(redis, sessionToken)
       await Promise.all([
         redis.del(`guest:${sessionToken}:games`),
-        redis.del(`guest:${sessionToken}:result`),
+        keep ? null : redis.del(`guest:${sessionToken}:result`),
         redis.del(appendsKey),
       ])
     } catch (err) {

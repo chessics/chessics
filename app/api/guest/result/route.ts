@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Redis } from '@upstash/redis'
 import type { GuestSessionResult } from '@/types/guest'
 import { trackReportViewed } from '@/lib/analytics/track'
+import { readGuestResult } from '@/lib/sync/running'
 import { chaptersEnabled, reportV2Enabled } from '@/lib/flags'
 
 const redis = new Redis({
@@ -16,13 +17,10 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'sessionToken is required' }, { status: 400 })
   }
 
-  const raw = await redis.get(`guest:${sessionToken}:result`)
-  if (!raw) {
+  const result = await readGuestResult<GuestSessionResult>(redis, sessionToken)
+  if (!result) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 })
   }
-
-  const result: GuestSessionResult =
-    typeof raw === 'string' ? JSON.parse(raw) : (raw as GuestSessionResult)
 
   const body = withoutTrainingPositions(result)
   if (params.get('for') !== 'signup') trackReportViewed(sessionToken)

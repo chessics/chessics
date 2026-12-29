@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { Redis } from '@upstash/redis'
 import { createClient } from '@/lib/supabase/server'
@@ -5,7 +6,7 @@ import { fetchChessComGames } from '@/lib/sync/chess-com'
 import { fetchLichessGames } from '@/lib/sync/lichess'
 import type { SyncedGame } from '@/lib/sync/chess-com'
 import type { LichessSyncedGame } from '@/lib/sync/lichess'
-import { checkLimits, ipKey, RATE_LIMITS, SITE_KEY, tooManyRequests, userKey } from '@/lib/ratelimit'
+import { callerKey, checkLimits, ipKey, newAnalysisChecks, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { ALL_GAMES_ANALYSED, batchSizeAllowed, noGamesCode, parseSyncBody, SIGN_UP_FOR_LARGER_BATCHES } from '@/lib/sync/request'
 import { accountMayHold, NOT_YOUR_USERNAME, OWNER_SAMPLE } from '@/lib/sync/owner'
 import { batchFromLibrary, type LibraryBatch } from '@/lib/import/analyse'
@@ -17,6 +18,8 @@ import { linkAccount, listAccounts } from '@/lib/accounts/store'
 import { checkName } from '@/lib/accounts/exists'
 import { onAccount, syncTarget } from '@/lib/accounts/rules'
 import { activeCookie } from '@/lib/accounts/cookie'
+import { QUEUED_STATUS_TTL_S } from '@/lib/sync/job-status'
+import { batchKey, findRunning, reuseKey, guestShareKey, RUNNING_TTL_S, SHARE_TTL_S, shareGuestResult, takeRunning, type Found } from '@/lib/sync/running'
 import { BATCH_GAMES_TTL_S, batchGameIdsKey, batchGamesKey, storedBatchGame } from '@/lib/sync/batch-games'
 
 export const maxDuration = 30
@@ -71,6 +74,20 @@ async function rememberBatchGames(jobId: string, gameCount: number, read: () => 
     if (games.length === gameCount) await redis.set(batchGamesKey(jobId), JSON.stringify(games.map(storedBatchGame)), { ex: BATCH_GAMES_TTL_S })
   } catch (err) {
     console.error('[sync] batch games not kept:', err)
+  }
+}
+
+function sameReport(platform: string, username: string, level: number, games: ShownGame[]): string {
+  const ids = games.map((g) => ('platform_game_id' in g && g.platform_game_id) || g.pgn)
+  return createHash('sha256').update(JSON.stringify([platform, username.toLowerCase(), level, ids])).digest('hex')
+}
+
+async function lookFor(key: string): Promise<{ found: Found | null; seen: string }> {
+  try {
+    return await findRunning(redis, key)
+  } catch (err) {
+    console.error('[sync] could not look for a running analysis:', err)
+    return { found: null, seen: '' }
   }
 }
 
@@ -151,6 +168,22 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
   }
 
+  const batchOf = accountUserId ? batchKey(accountUserId, accountId ?? platform) : null
+  const following = (jobId: string, gameCount: number) => {
+    const res = NextResponse.json({
+      jobId,
+      gameCount,
+      authed: !!accountUserId,
+      ...(userId && !accountUserId ? { foreign: true } : {}),
+      alreadyRunning: true,
+      estimatedMinutes: estimatedMinutes(gameCount),
+    })
+    if (accountUserId && accountId) res.cookies.set(activeCookie(accountId))
+    return res
+  }
+  let running = batchOf ? await lookFor(batchOf) : { found: null, seen: '' }
+  if (running.found) return following(running.found.held.jobId, running.found.held.gameCount)
+
   type AnyGame = SyncedGame | LichessSyncedGame
 
   let ratingsOf: Array<number | null>
@@ -209,9 +242,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     gameCount = games.length
   }
 
-  const siteWide = await checkLimits([{ rule: RATE_LIMITS.allAnalyses, key: SITE_KEY }])
-  if (!siteWide.allowed) return tooManyRequests(siteWide)
-
   const jobId = crypto.randomUUID()
 
   const ratings = ratingsOf
@@ -233,6 +263,44 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
   }
 
+  const shareKey = guestGames ? guestShareKey(sameReport(platform, username, finalCalibration, guestGames)) : null
+  const followGuest = async ({ held, state }: Found) => {
+    await shareGuestResult(redis, sessionToken!, held.token)
+    if (state === 'running') return following(held.jobId, held.gameCount)
+    await redis.set(
+      `job:${jobId}`,
+      JSON.stringify({ status: 'complete', progress: 100, gameCount: held.gameCount, stage: 4, stageDetail: 'Done!' }),
+      { ex: QUEUED_STATUS_TTL_S }
+    )
+    return following(jobId, held.gameCount)
+  }
+  if (shareKey) {
+    running = await lookFor(shareKey)
+    if (running.found) {
+      try {
+        return await followGuest(running.found)
+      } catch (err) {
+        console.error('[sync] could not share a report, analysing again:', err)
+      }
+    }
+  }
+
+  const caller = userId ? { userId } : { headers: req.headers }
+  const day = await checkLimits(newAnalysisChecks(caller, gameCount))
+  if (!day.allowed) return tooManyRequests(day)
+
+  const key = (shareKey ?? batchOf)!
+  try {
+    const held = { jobId, token: guestGames ? sessionToken! : '', gameCount, at: Date.now() }
+    if (!(await takeRunning(redis, key, running.seen, held, guestGames ? SHARE_TTL_S : RUNNING_TTL_S))) {
+      const { found } = await findRunning(redis, key)
+      if (found) return guestGames ? await followGuest(found) : following(found.held.jobId, found.held.gameCount)
+    }
+  } catch (err) {
+    console.error('[sync] running analysis not marked:', err)
+  }
+  const letGo = () => redis.del(key).catch(() => {})
+
   if (guestGames) {
     try {
       await redis.set(
@@ -242,6 +310,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       )
     } catch (err) {
       console.error('[sync] redis guest save error:', err)
+      await letGo()
       return NextResponse.json({ error: 'Failed to store guest games' }, { status: 500 })
     }
   }
@@ -256,6 +325,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         batchSize,
         calibrationLevel: finalCalibration,
         userId: accountUserId ?? null,
+        caller: callerKey(caller),
+        ...(guestGames ? { reuseKey: reuseKey(platform, username, finalCalibration) } : {}),
         ...(accountUserId && accountId ? { accountId } : {}),
         sessionToken: sessionToken ?? null,
         gameCount,
@@ -272,10 +343,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         stage: 1,
         stageDetail: null,
       }),
-      { ex: 3600 }
+      { ex: QUEUED_STATUS_TTL_S }
     )
   } catch (err) {
     console.error('[sync] redis error:', err)
+    await letGo()
     return NextResponse.json({ error: 'Failed to queue analysis job' }, { status: 500 })
   }
 

@@ -3,7 +3,9 @@
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { landingErrorMessage } from '@/lib/sync/poll'
-import { DAILY_CAP_CODE } from '@/lib/ratelimit-message'
+import { DAILY_CAP_CODE, limitMessage, OWN_LIMIT_CODE } from '@/lib/ratelimit-message'
+import { CONTACT_EMAIL } from '@/lib/site'
+import { useLimitNotice } from '@/lib/use-limit-notice'
 import { landingPlan } from '@/lib/sync/resume'
 import { uuid } from '@/lib/uuid'
 import styles from './landing.module.css'
@@ -23,8 +25,6 @@ interface ChessicsSession {
 }
 
 type ResumeState = 'idle' | 'checking' | 'ready' | 'processing'
-
-const exampleLink = <a href="/example">See an example report</a>
 
 export const STORAGE_MESSAGE = 'Allow browser storage to start your analysis.'
 
@@ -54,14 +54,16 @@ export default function GuestAnalysis() {
   const [platform, setPlatform] = useState<Platform>('chess.com')
   const [resumeState, setResumeState] = useState<ResumeState>('checking')
   const [resumeSession, setResumeSession] = useState<ChessicsSession | null>(null)
-  const [error, setError] = useState<{ message: string; showExample?: boolean } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [refused, setRefused] = useState<{ code: string; retryAt: string | null } | null>(null)
+  const limit = useLimitNotice(refused?.code ?? null, refused?.retryAt ?? null)
   const router = useRouter()
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const code = params.get('error')
-    const message = landingErrorMessage(code, params.get('retryAt'))
-    setError(message ? { message, showExample: code === DAILY_CAP_CODE } : null)
+    if (code && limitMessage(code, 0)) setRefused({ code, retryAt: params.get('retryAt') })
+    else setError(landingErrorMessage(code))
 
     async function checkResume() {
       let raw: string | null
@@ -110,7 +112,7 @@ export default function GuestAnalysis() {
     e.preventDefault()
     if (!username.trim()) { inputRef.current?.focus(); return }
     if (!saveGuestSession(username, platform)) {
-      setError({ message: STORAGE_MESSAGE })
+      setError(STORAGE_MESSAGE)
       return
     }
     router.push('/analyzing')
@@ -127,12 +129,7 @@ export default function GuestAnalysis() {
 
   return (
     <div className={styles.access}>
-        {error && (
-          <p role="alert" className={styles.alert}>
-            {error.message}
-            {error.showExample && exampleLink}
-          </p>
-        )}
+        {error && <p role="alert" className={styles.alert}>{error}</p>}
 
         {resumeState === 'ready' && resumeSession && (
           <div className={styles.resume}>
@@ -153,7 +150,27 @@ export default function GuestAnalysis() {
           </div>
         )}
 
-        {showForm && (
+        {showForm && limit && (
+          <div role="alert" className={styles.limit}>
+            <h2>{limit.title}</h2>
+            <p>{limit.why}</p>
+            <div className={styles.resumeActions}>
+              {refused?.code === DAILY_CAP_CODE ? (
+                <a href="/example" className={styles.primary}>See an example report</a>
+              ) : (
+                <>
+                  <a href="/signup" className={styles.primary}>Sign up free</a>
+                  <a href="/login" className={styles.secondary}>Sign in</a>
+                </>
+              )}
+            </div>
+            {refused?.code === OWN_LIMIT_CODE && (
+              <p className={styles.limitContact}>Coach, or need more? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
+            )}
+          </div>
+        )}
+
+        {showForm && !limit && (
           <form onSubmit={handleSubmit} className={styles.form}>
             <div className={styles.fields}>
               <div className={styles.platformPicker} role="group" aria-label="Platform">
@@ -186,7 +203,7 @@ export default function GuestAnalysis() {
             </div>
             <p className={styles.note}>
               <span>Your last 10 games, analyzed for free. No signup needed.</span>
-              {!error?.showExample && exampleLink}
+              <a href="/example">See an example report</a>
               <a href="/login">Have an account? Sign in</a>
             </p>
           </form>

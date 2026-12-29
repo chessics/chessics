@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Redis } from '@upstash/redis'
 import { jobIsLost } from '@/lib/sync/job-status'
+import { guestResultExists } from '@/lib/sync/running'
 
 const redis = new Redis({
   url: process.env.UPSTASH_REDIS_REST_URL!,
@@ -16,8 +17,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'sessionToken is required' }, { status: 400 })
   }
 
-  const resultExists = await redis.exists(`guest:${sessionToken}:result`)
-  if (resultExists) {
+  if (await guestResultExists(redis, sessionToken)) {
     return NextResponse.json({ status: 'ready' })
   }
 

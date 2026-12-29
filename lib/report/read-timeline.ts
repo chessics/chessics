@@ -56,7 +56,7 @@ export function timelineOf(rows: readonly TimelineRow[], leads: readonly Instanc
     lead,
     games: inPlayOrder(rows.map((g) => ({ ...g, playedAt: g.played_at }))).map((g) => {
       const l = slips.get(g.id)
-      const end = finalBoard(g.pgn ?? '')
+      const end = l ? null : finalBoard(g.pgn ?? '')
       return {
         id: g.id,
         opponent: g.opponent_username,
@@ -64,7 +64,7 @@ export function timelineOf(rows: readonly TimelineRow[], leads: readonly Instanc
         playedAt: g.playedAt,
         timeControl: g.time_control,
         color: g.user_color,
-        plies: end && pgnSanMoves(g.pgn).length,
+        plies: l || end ? pgnSanMoves(g.pgn ?? '').length || null : null,
         end,
         moment: l
           ? {
@@ -81,10 +81,15 @@ export function timelineOf(rows: readonly TimelineRow[], leads: readonly Instanc
   }
 }
 
-export async function loadTimeline(supabase: SupabaseClient, userId: string, reportId: string, v2: boolean): Promise<Timeline | null> {
-  const { data: report, error } = await supabase
+export interface TimelineReport { game_ids: string[] | null; game_count: number | null; pattern_groups: BatchPatternGroup[] | null }
+
+export async function loadTimeline(
+  supabase: SupabaseClient, userId: string, reportId: string, v2: boolean,
+  { report: held, verified }: { report?: TimelineReport; verified?: PromiseLike<unknown> } = {},
+): Promise<Timeline | null> {
+  const { data: report, error } = held ? { data: held, error: null } : await supabase
     .from('batch_reports').select('game_ids, game_count, pattern_groups').eq('user_id', userId).eq('id', reportId)
-    .maybeSingle<{ game_ids: string[] | null; game_count: number | null; pattern_groups: BatchPatternGroup[] | null }>()
+    .maybeSingle<TimelineReport>()
   if (error) throw new Error(error.message)
   if (!report) return null
   const ids = Array.from(new Set(report.game_ids ?? []))
@@ -106,7 +111,7 @@ export async function loadTimeline(supabase: SupabaseClient, userId: string, rep
     const { data: analyses, error: failed } = await supabase.from('game_analyses').select('id, game_id').in('game_id', ids)
     if (!failed) {
       const known = rows.flatMap((g) => (g.user_color ? [{ ...g, user_color: g.user_color }] : []))
-      const { groups: recounted, instances } = await loadBatchDiagnosis(supabase, userId, groups, ids, known, analyses ?? [])
+      const { groups: recounted, instances } = await loadBatchDiagnosis(supabase, userId, groups, ids, known, analyses ?? [], verified)
       const head = habitOf(recounted, v2)
       const habit = habitLeads(head, instances)
       if (head && habit.length > 0) return timelineOf(rows, habit, null, 'habit', { text: habitVerdict(head.tag, head.label, head.frequency, gameCount), tag: head.tag })

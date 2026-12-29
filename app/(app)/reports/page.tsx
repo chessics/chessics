@@ -2,17 +2,20 @@ import type { Metadata } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import { earlyUser } from '@/lib/supabase/early-user'
 import ReportsView from '@/components/reports/ReportsView'
-import { loadWorkbenchReport } from '@/lib/workbench/load'
+import { loadReportsPage } from '@/lib/workbench/reports-page'
 import { reportV2Enabled } from '@/lib/flags'
+import { isUuid } from '@/lib/uuid'
 
 export const metadata: Metadata = { title: 'Reports' }
 
-export default async function ReportsPage() {
+export default async function ReportsPage({ searchParams }: { searchParams: { report?: string | string[] } }) {
   const supabase = await createClient()
   const { userId, verified, confirmed } = await earlyUser(supabase)
-  const reportRead = userId ? loadWorkbenchReport(supabase, userId, { verified }) : null
-  reportRead?.catch(() => undefined)
-  const report = (await confirmed) ? await reportRead : null
+  const asked = searchParams.report
+  const shown = typeof asked === 'string' && isUuid(asked) ? asked : null
+  const pageRead = userId ? loadReportsPage(supabase, userId, { verified, shown }) : null
+  pageRead?.catch(() => undefined)
+  const page = (await confirmed) ? await pageRead : null
 
-  return <ReportsView report={report} reportV2={reportV2Enabled()} />
+  return <ReportsView report={page?.report ?? null} lines={page?.lines} reportV2={reportV2Enabled()} />
 }

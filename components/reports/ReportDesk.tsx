@@ -10,8 +10,9 @@ import { headlineDoor } from '@/lib/report/timeline'
 import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import { findingHref } from '@/lib/workbench/finding-link'
 import type { ReportRow } from '@/lib/workbench/report-choice'
+import type { ReportLines } from '@/lib/workbench/reports-page'
 import ReportStage from './ReportStage'
-import { useTimeline } from './use-timeline'
+import { SentLines, useTimeline } from './use-timeline'
 
 function OlderReport({ report, first, onBack }: { report: ReportRow; first: number | null; onBack: () => void }) {
   const timeZone = useDisplayTimeZone()
@@ -38,7 +39,7 @@ function OlderReport({ report, first, onBack }: { report: ReportRow; first: numb
   )
 }
 
-export default function ReportDesk({ earlier, children }: { earlier: readonly ReportRow[];  children: ReactNode }) {
+export default function ReportDesk({ earlier, lines = null, children }: { earlier: readonly ReportRow[];  lines?: ReportLines | null;  children: ReactNode }) {
   const id = useSearchParams()?.get('report') ?? null
   const [pressed, setPressed] = useState<{ id: string; first: number | null } | null>(null)
   const top = useRef<HTMLDivElement>(null)
@@ -62,11 +63,11 @@ export default function ReportDesk({ earlier, children }: { earlier: readonly Re
     top.current?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
   }
   return (
-    <>
+    <SentLines.Provider value={lines}>
       <div ref={top} className="report-top">
         {older ? <OlderReport key={`${older.id}:${first}`} report={older} first={first} onBack={() => show(null)} /> : children}
       </div>
       <EarlierReports reports={earlier} shown={olderId} onShow={(next, line) => show({ id: next, first: line })} />
-    </>
+    </SentLines.Provider>
   )
 }

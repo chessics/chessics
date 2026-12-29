@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import BatchReportSummary from '@/components/workbench/BatchReportSummary'
 import type { WorkbenchReport } from '@/lib/workbench/load'
+import type { ReportLines } from '@/lib/workbench/reports-page'
 import ReportDesk from './ReportDesk'
 import ReportFrame from './ReportFrame'
 import './reports.css'
 
-export default function ReportsView({ report, reportV2 }: { report: WorkbenchReport | null; reportV2: boolean }) {
+export default function ReportsView({ report, lines, reportV2 }: { report: WorkbenchReport | null;  lines?: ReportLines | null; reportV2: boolean }) {
   const title = <h1 className="report-title">Reports</h1>
   if (!report) {
     return (
@@ -49,7 +50,7 @@ export default function ReportsView({ report, reportV2 }: { report: WorkbenchRep
   }
   return (
     <div className="reports-page">
-      <ReportDesk earlier={report.earlier}>
+      <ReportDesk earlier={report.earlier} lines={lines ?? null}>
         <BatchReportSummary
           latestBatch={report.latestBatch}
           trajectories={report.trajectories}

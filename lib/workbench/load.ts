@@ -31,6 +31,7 @@ interface ReportOptions {
   store?: RecountStore | null
   verified?: PromiseLike<unknown>
   games?: PromiseLike<ReadonlyMap<string, ReportGame>>
+  onLead?: (row: BatchReport) => void
 }
 
 type HomeReport = Pick<WorkbenchReport, 'scope' | 'recounted' | 'suddenGameIds' | 'loadFailed'> & {
@@ -72,6 +73,7 @@ async function readReport(
         .order('generated_at', { ascending: false }).limit(1).maybeSingle<BatchReport>(),
     ).catch(() => null),
   }
+  if (options.onLead) void early.lead.then((held) => { if (held?.data) options.onLead!(held.data) })
   const recountGames = async (gameIds: string[]): Promise<{ data: ReportGame[] | null; error: unknown }> => {
     const held = rowsFor<ReportGame>(await early.games, gameIds)
     return held

@@ -49,6 +49,27 @@ export function saveGuestSession(username: string, platform: Platform): boolean 
   return true
 }
 
+function ErrorNotice({ text, onClose }: { text: string; onClose: () => void }) {
+  const end = text.indexOf('. ')
+  return (
+    <div role="alert" className={styles.alert}>
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 6.5v7M12 16v2" />
+      </svg>
+      <p>
+        <strong>{end < 0 ? text : text.slice(0, end + 1)}</strong>
+        {end >= 0 && <> <span>{text.slice(end + 2)}</span></>}
+      </p>
+      <button type="button" onClick={onClose} aria-label="Close" className={styles.alertClose}>
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+          <path d="M2.5 2.5l11 11M13.5 2.5l-11 11" />
+        </svg>
+      </button>
+    </div>
+  )
+}
+
 export default function GuestAnalysis() {
   const [username, setUsername] = useState('')
   const [platform, setPlatform] = useState<Platform>('chess.com')
@@ -118,6 +139,14 @@ export default function GuestAnalysis() {
     router.push('/analyzing')
   }
 
+  const closeError = () => {
+    setError(null)
+    const url = new URL(window.location.href)
+    url.searchParams.delete('error')
+    window.history.replaceState(null, '', url)
+    inputRef.current?.focus({ preventScroll: true })
+  }
+
   const handleStartFresh = () => {
     try { localStorage.removeItem('chessics_session') } catch {  }
     setResumeState('idle')
@@ -129,7 +158,7 @@ export default function GuestAnalysis() {
 
   return (
     <div className={styles.access}>
-        {error && <p role="alert" className={styles.alert}>{error}</p>}
+        {error && <ErrorNotice text={error} onClose={closeError} />}
 
         {resumeState === 'ready' && resumeSession && (
           <div className={styles.resume}>

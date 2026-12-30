@@ -85,7 +85,13 @@
 
 .accountLinks { white-space: nowrap; }
 
-.alert { padding-top: 8px; border-top: 1px solid #c0455a; font-size: 14px; line-height: 1.45; color: var(--ivory); }
+.alert { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border: 2px solid var(--ivory); background: #1d1914; color: var(--ivory); }
+.alert svg { flex-shrink: 0; }
+.alert p { font: 400 16px/1.4 var(--sans); text-wrap: pretty; }
+.alert strong { display: block; font-weight: 600; font-size: 18px; line-height: 24px; }
+.alertClose { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; margin: -10px -14px -10px auto; color: var(--ivory); opacity: .75; transition: opacity 150ms ease-out; }
+.alertClose:focus-visible { opacity: 1; outline-offset: -6px; }
+@media (hover: hover) { .alertClose:hover { opacity: 1; } }
 
 .limit { display: flex; flex-direction: column; font: 400 16px/1.45 var(--sans); color: var(--ivory-2); }
 .limit h2 { font: 400 clamp(28px, 2.4vw, 34px)/1.12 var(--serif); letter-spacing: -.01em; color: var(--ivory); text-wrap: balance; }

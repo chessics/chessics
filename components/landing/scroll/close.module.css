@@ -10,7 +10,7 @@
     linear-gradient(90deg, rgba(13, 11, 9, .88) 0, rgba(13, 11, 9, .5) 36%, rgba(13, 11, 9, 0) 62%); }
 .closeInner { position: relative; padding: 22vh var(--gutter) 8vh; max-width: 940px; }
 .closeTitle { font: 400 clamp(52px, 7vw, 132px)/.96 var(--serif); letter-spacing: -.02em; text-wrap: balance; }
-.closeForm { width: min(640px, 100%); margin-top: 40px; }
+.closeForm { --field-h: 48px; --field-text: 16px; --pick-text: 15px; width: min(560px, 100%); margin-top: 40px; }
 .footer { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 28px var(--gutter) 32px; font: 400 14px/1.5 var(--sans); color: var(--ivory-dim); }
 .footerMark { font: 500 24px/1 var(--serif); color: var(--ivory); }
 .footer nav { display: flex; flex-wrap: wrap; gap: 4px 6px; }

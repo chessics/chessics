@@ -63,6 +63,7 @@ export default async function ChapterPage({ params, searchParams }: { params: { 
     <ChapterStudy
       steps={props.steps}
       games={props.games}
+      next={props.next}
       checkUrl="/api/course/check"
       finishUrl="/api/course/try"
       lesson={props.lesson ? '/course/landing-square' : undefined}

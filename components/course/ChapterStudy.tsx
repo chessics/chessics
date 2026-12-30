@@ -6,11 +6,14 @@ import { CHAPTER_STEPS } from '@/lib/course/steps-names'
 import type { ChapterSteps, ProofShown, TryPosition } from '@/lib/course/steps'
 import type { CheckedMove, CourseAnswer } from '@/lib/course/answer'
 import { framesOf } from '@/lib/course/landing-flow'
+import type { NextChapter } from '@/lib/course/pages'
+import type { PathBoard } from '@/lib/course/path-boards'
 import { reachStep } from '@/lib/course/place'
 import { practiceStep, sendProgress, UNSAVED_START, type PracticeState, type ProgressTarget } from '@/lib/course/progress-step'
 import { scrollBehavior } from '@/lib/motion'
 import { GameRows, GameStage } from './GameBoards'
-import { FinishPractice, FinishProve, type Sitting } from './Finish'
+import { FinishPractice, FinishProve, Learned, PracticeDone, Waiting, type Sitting } from './Finish'
+import { Analyze, MoreGames, NextDoor, NextPanel, Panel, ruleOf, useSeen } from './Kept'
 import { Board, GamesStrip, Plays, plural } from './shared'
 import { DrawStation, PlayBoard, post, Station, Track, type Stage } from './Station'
 import './chapter.css'
@@ -24,8 +27,9 @@ export default function ChapterStudy({
   base = '/course',
   progress,
   lesson,
-  at = 0,
+  at: asked = 0,
   finishUrl,
+  next = null,
 }: {
   steps: ChapterSteps
   games: number
@@ -35,10 +39,12 @@ export default function ChapterStudy({
   lesson?: string
   at?: number
   finishUrl?: string
+  next?: NextChapter | null
 }) {
+  const at = asked === 3 && steps.finish?.phase === 'practice' ? 2 : asked
   const [step, setStep] = useState(at)
   const [finish, setFinish] = useState(steps.finish)
-  const sitting = useRef<Sitting>({ answered: new Set(), held: 0 })
+  const sitting = useRef<Sitting>({ answered: new Set(), held: 0, kept: [] })
   const practice = useRef<PracticeState>({ sawPractice: at === 2, recorded: false })
   const [unsaved, setUnsaved] = useState(false)
 
@@ -72,28 +78,32 @@ export default function ChapterStudy({
 
   return (
     <div className="course-root ls-root" data-testid="chapter-study">
-      <Track label="Chapter steps" steps={STEPS} at={step} back={base} onGo={go} />
+      <Track label="Chapter steps" steps={STEPS} at={step} back={base} shut={finish?.phase === 'practice' ? { at: 3, until: 'after Practice' } : undefined} onGo={go} />
       {step === 0 && <SeeIt steps={steps} lesson={lesson} onNext={() => forward(1)} />}
-      {step === 1 && (steps.tryFirst ? <Try key="learn" position={steps.tryFirst} checkUrl={checkUrl} hint withRule onNext={() => forward(2)} /> : <NoTryYet rule={steps.rule} onNext={() => forward(2)} />)}
+      {step === 1 && (steps.tryFirst ? <Try key="learn" position={steps.tryFirst} checkUrl={checkUrl} hint withRule onNext={() => forward(2)} /> : <NoTryYet rule={steps.rule} board={steps.seeIt[steps.seeIt.length - 1]} theirs={steps.key === 'lastmove'} practice={finish ? finish.phase !== 'practice' || finish.boards.length > 0 : steps.practice.length > 0} onNext={() => forward(2)} />)}
       {finish && finishUrl ? (
         <>
-          {step === 2 && (
+          {step === 2 && finish.phase === 'practice' && (
             <FinishPractice
+              steps={steps}
               finish={finish}
               url={finishUrl}
-              base={base}
               sitting={sitting.current}
-              onEnd={next => {
-                setFinish(next)
+              next={next}
+              base={base}
+              onEnd={over => {
+                setFinish(over)
                 forward(3)
               }}
-              onProve={() => go(3)}
             />
           )}
-          {step === 3 && <FinishProve steps={steps} finish={finish} url={finishUrl} base={base} sitting={sitting.current} onEnd={setFinish} onPractice={() => go(2)} />}
+          {step === 2 && finish.phase !== 'practice' && <PracticeDone steps={steps} finish={finish} next={next} base={base} onProve={() => go(3)} />}
+          {step === 3 && finish.phase === 'check' && <FinishProve steps={steps} finish={finish} url={finishUrl} sitting={sitting.current} next={next} base={base} onEnd={setFinish} />}
+          {step === 3 && finish.phase === 'waiting' && <Waiting steps={steps} finish={finish} next={next} base={base} />}
+          {step === 3 && finish.phase === 'learned' && <Learned steps={steps} finish={finish} next={next} base={base} />}
         </>
       ) : null}
-      {step === 2 && !finish && <Practice positions={steps.practice} checkUrl={checkUrl} habit={steps.habit} onEnd={() => reach(3)} onNext={() => forward(3)} />}
+      {step === 2 && !finish && <Practice positions={steps.practice} steps={steps} checkUrl={checkUrl} habit={steps.habit} onEnd={() => reach(3)} onNext={() => forward(3)} />}
       {step === 3 && !finish && <ProveIt steps={steps} games={games} unsaved={unsaved} base={base} />}
     </div>
   )
@@ -168,7 +178,7 @@ export function Try<A extends CourseAnswer>({ position, checkUrl, hint, withRule
     },
     [checkUrl, position.ref, onAnswer]
   )
-  const eyebrow = `Move ${position.moveNumber.replace(/\.+$/, '')} of one of your games. You are ${position.color === 'white' ? 'White' : 'Black'}.`
+  const eyebrow = `You are ${position.color === 'white' ? 'White' : 'Black'}. Move ${position.moveNumber.replace(/\.+$/, '')} of your game.`
   if (answer) {
     return (
       <Answered
@@ -336,15 +346,44 @@ function Rule({ text }: { text: string }) {
   )
 }
 
-export function NoTryYet({ rule, onNext }: { rule: string; onNext: () => void }) {
+export function NoTryYet({ rule, board, theirs = false, practice = true, onNext }: { rule: string;  board?: PathBoard;  theirs?: boolean;  practice?: boolean; onNext: () => void }) {
+  const seen = useSeen(board, theirs)
   return (
-    <Station focusKey="no-try" title="No position to try here yet." eyebrow="Your reports already show the boards from this chapter's games." board={null} actions={<Next onNext={onNext} />}>
-      <Rule text={rule} />
+    <Station focusKey="no-try" title={ruleOf({ rule })} eyebrow="The rule" board={seen.board} actions={practice ? <Next onNext={onNext}>Go to Practice</Next> : <ToTrain />}>
+      {seen.words}
+      {practice ? <Panel row={['Next: Practice', 'Positions from your own games.']} look=" is-extra" /> : null}
     </Station>
   )
 }
 
-function Practice({ positions, checkUrl, habit, onEnd, onNext }: { positions: TryPosition[]; checkUrl: string; habit: string;  onEnd: () => void; onNext: () => void }) {
+const ToTrain = () => (
+  <>
+    <NextDoor next={null} base="" />
+    <Analyze />
+  </>
+)
+
+function NoPractice({ steps }: { steps: ChapterSteps }) {
+  const seen = useSeen(steps.seeIt[0], steps.key === 'lastmove')
+  return (
+    <Station
+      focusKey="no-practice"
+      title="No positions to practice yet."
+      eyebrow={
+        <span className="ch-news">
+          <MoreGames>to get some.</MoreGames>
+        </span>
+      }
+      board={seen.board}
+      actions={<ToTrain />}
+    >
+      {seen.words}
+      <NextPanel next={null} base="" rule={ruleOf(steps)} />
+    </Station>
+  )
+}
+
+function Practice({ positions, steps, checkUrl, habit, onEnd, onNext }: { positions: TryPosition[];  steps: ChapterSteps; checkUrl: string; habit: string;  onEnd: () => void; onNext: () => void }) {
   const [i, setI] = useState(0)
   const [games, setGames] = useState<Record<string, CourseAnswer['game']>>({})
   const ref = positions[i]?.ref
@@ -353,19 +392,7 @@ function Practice({ positions, checkUrl, habit, onEnd, onNext }: { positions: Tr
     return <PracticeEnd boards={positions.flatMap(p => (games[p.ref] ? [{ position: p, game: games[p.ref] }] : []))} habit={habit} onNext={onNext} />
   }
   const p = positions[i]
-  if (!p) {
-    return (
-      <Station focusKey="no-practice" title="No more positions in this chapter yet." board={null} actions={<Next onNext={onNext} />}>
-        <p className="ls-say">
-          Your mixed set, with positions from every habit, is in{' '}
-          <Link className="ls-link" href="/train">
-            Train
-          </Link>
-          .
-        </p>
-      </Station>
-    )
-  }
+  if (!p) return <NoPractice steps={steps} />
   return (
     <Try
       key={p.ref}

@@ -5,7 +5,7 @@ import type { FinishTarget, TryResult, TryRow } from './finish'
 import { isChapterKey } from './progress'
 import { openText, sealText, UUID } from './try-ref'
 
-const COLUMNS = 'chapter, game_id, ply_number, stage, result, ends_set, created_at'
+const COLUMNS = 'chapter, game_id, ply_number, stage, move, result, ends_set, created_at'
 const MOST_MS = 24 * 60 * 60 * 1000
 
 export async function readTries(supabase: SupabaseClient, userId: string, account: string | null): Promise<TryRow[] | null> {

@@ -1,4 +1,5 @@
 import type { ChapterKey, Course, CourseInstance } from './course'
+import { keptBoard, type Kept, type KeptBoard } from './kept'
 import { courseLesson, lessonGames } from './landing-lesson'
 import { courseSplits, tried, type TryPosition } from './steps'
 
@@ -20,6 +21,7 @@ export interface TryRow {
   game_id: string
   ply_number: number
   stage: Stage
+  move: string | null
   result: TryResult
   ends_set: boolean
   created_at: string
@@ -36,11 +38,12 @@ export interface FinishTarget {
 }
 export type SealFinish = (t: FinishTarget) => string
 
-export type FinishShown =
+export type FinishShown = { kept: Kept } & (
   | { phase: 'practice'; boards: TryPosition[];  need: number; started: boolean }
   | { phase: 'waiting'; on: string; again: boolean }
   | { phase: 'check'; boards: TryPosition[]; started: boolean;  owed: boolean }
   | { phase: 'learned'; at: string }
+)
 
 const idOf = (x: { game_id: string; ply_number: number }) => `${x.game_id}:${x.ply_number}`
 const idAt = (x: CourseInstance) => `${x.gameId}:${x.ply}`
@@ -48,6 +51,7 @@ const idAt = (x: CourseInstance) => `${x.gameId}:${x.ply}`
 interface Answered {
   held: boolean
   at: number
+  move: string | null
 }
 
 export interface Standing {
@@ -74,7 +78,7 @@ export function standing(rows: readonly TryRow[]): Standing {
     }
     if (r.stage === 'practice') {
       if (s.practiceDone !== null || s.practice.has(id)) continue
-      s.practice.set(id, { held, at: t })
+      s.practice.set(id, { held, at: t, move: r.move })
       if (held) s.held++
       if (r.ends_set || s.held >= PRACTICE_HELD || s.practice.size >= PRACTICE_MOST) s.practiceDone = t
       continue
@@ -82,7 +86,7 @@ export function standing(rows: readonly TryRow[]): Standing {
     if (s.practiceDone === null || t < s.practiceDone + OPENS_MS || s.learnedAt !== null) continue
     const before = s.check.get(id)
     if (before && (before.held || t < before.at + OPENS_MS)) continue
-    s.check.set(id, { held, at: t })
+    s.check.set(id, { held, at: t, move: r.move })
     unread.delete(id)
     ended ||= r.ends_set
     if (s.check.size >= CHECK_BOARDS || (ended && !unread.size)) s.setOver = true
@@ -107,12 +111,17 @@ export interface Pool {
   seen: CourseInstance[]
 }
 
+function canStillMate(fen: string, color: CourseInstance['color']): boolean {
+  const own = (fen.split(' ')[0].match(color === 'white' ? /[PNBRQ]/g : /[pnbrq]/g) ?? []).join('').toLowerCase()
+  return own.length > 1 || /[prq]/.test(own)
+}
+
 export function poolOf(course: Course, key: ChapterKey): Pool {
   const split = courseSplits(course).splits.get(key)
   const lesson = courseLesson(course)
   const asked = new Set(lessonGames(lesson))
   const learnt = key === 'moved' && lesson ? [lesson.opener, ...lesson.fading, lesson.fresh] : split?.tryFirst ? [split.tryFirst] : []
-  const saves = course.saves ?? []
+  const saves = (course.saves ?? []).filter(x => canStillMate(x.fenBefore, x.color))
   return {
     slips: (split?.practice ?? []).filter(x => !asked.has(x.gameId)),
     saves: saves.filter(x => x.key === key),
@@ -158,26 +167,33 @@ const day = (t: number) => new Date(t).toISOString()
 export function finishOf(course: Course, key: ChapterKey, rows: readonly TryRow[], now: number, seal: SealFinish): FinishShown {
   const all = boardsOf(course)
   const s = standing(triesOf(rows, key, all))
-  if (s.learnedAt !== null) return { phase: 'learned', at: day(s.learnedAt) }
   const pool = poolOf(course, key)
   const elsewhere = new Set(rows.filter(r => r.chapter !== key).map(idOf))
   const slips = new Set(course.chapters.flatMap(c => c.instances.map(idAt)))
+  const missed = Array.from(s.check).filter(([, a]) => !a.held)
+  const coming = new Set([...checkBoards(pool, s, elsewhere).map(idAt), ...missed.map(([id]) => id)])
+  const held = (tries: ReadonlyMap<string, Answered>): KeptBoard[] =>
+    Array.from(tries).sort(([, a], [, b]) => a.at - b.at).flatMap(([id, a]) => {
+      const x = a.held && !coming.has(id) ? all.get(id) : undefined
+      return (x && keptBoard(x, a.move, slips.has(id))) ?? []
+    })
+  const kept: Kept = { practice: held(s.practice), check: held(s.check) }
+  if (s.learnedAt !== null) return { phase: 'learned', at: day(s.learnedAt), kept }
   const send = (xs: readonly CourseInstance[], stage: Stage, endsSet: boolean) =>
     xs.map((x, i) => tried(x, t => seal({ ...t, chapter: key, key: x.key, kind: slips.has(idAt(x)) ? 'slip' : 'save', stage, last: endsSet && i === xs.length - 1 })))
 
   if (s.practiceDone === null) {
-    return { phase: 'practice', boards: send(practiceBoards(pool, s, elsewhere), 'practice', true), need: PRACTICE_HELD - s.held, started: s.practice.size > 0 }
+    return { phase: 'practice', boards: send(practiceBoards(pool, s, elsewhere), 'practice', true), need: PRACTICE_HELD - s.held, started: s.practice.size > 0, kept }
   }
-  if (now < s.practiceDone + OPENS_MS) return { phase: 'waiting', on: day(s.practiceDone + GAP_MS), again: false }
+  if (now < s.practiceDone + OPENS_MS) return { phase: 'waiting', on: day(s.practiceDone + GAP_MS), again: false, kept }
 
-  const missed = Array.from(s.check).filter(([, a]) => !a.held)
   if (!s.setOver) {
-    return { phase: 'check', boards: send(checkBoards(pool, s, elsewhere), 'check', true), started: s.check.size > 0, owed: missed.length > 0 }
+    return { phase: 'check', boards: send(checkBoards(pool, s, elsewhere), 'check', true), started: s.check.size > 0, owed: missed.length > 0, kept }
   }
   const due = missed.filter(([, a]) => now >= a.at + OPENS_MS).map(([id]) => id)
-  if (!due.length) return { phase: 'waiting', on: day(Math.min(...missed.map(([, a]) => a.at)) + GAP_MS), again: true }
+  if (!due.length) return { phase: 'waiting', on: day(Math.min(...missed.map(([, a]) => a.at)) + GAP_MS), again: true, kept }
   const again = due.flatMap(id => all.get(id) ?? [])
-  return { phase: 'check', boards: send(again, 'check', true), started: true, owed: due.length < missed.length }
+  return { phase: 'check', boards: send(again, 'check', true), started: true, owed: due.length < missed.length, kept }
 }
 
 export type FinishPlace = { phase: 'practice' | 'check' | 'learned' } | { phase: 'waiting'; on: string }

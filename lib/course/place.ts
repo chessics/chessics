@@ -40,6 +40,11 @@ export function reachStep(slug: string, step: number, store: Store | null = own(
   }
 }
 
+export function chapterDoor(chapter: { n: number; slug: string }, at: number, base: string, ready = false): { label: string; href: string } {
+  if (ready) return { label: `Prove chapter ${chapter.n}`, href: `${base}/${chapter.slug}?step=prove` }
+  return { label: `${at ? 'Continue' : 'Start'} chapter ${chapter.n}`, href: `${base}/${chapter.slug}${at ? `?step=${CHAPTER_STEPS[at].key}` : ''}` }
+}
+
 export function pathDoor(chapter: { n: number; slug: string; start: string }, at: number): { label: string; href: string } {
   if (at >= 3) return { label: 'Practice again', href: `${chapter.slug}?step=practice` }
   if (at === 2) return { label: 'Continue to Practice', href: `${chapter.slug}?step=practice` }

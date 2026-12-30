@@ -19,6 +19,7 @@ export function Board({
   lift = false,
   label,
   coordinates = true,
+  quick = false,
   onReady,
 }: {
   fen: string
@@ -28,6 +29,7 @@ export function Board({
   lift?: boolean
   label: string
   coordinates?: boolean
+  quick?: boolean
   onReady?: () => void
 }) {
   return (
@@ -39,6 +41,7 @@ export function Board({
         shapes={shapes}
         lastMove={lastMove ? [lastMove.from, lastMove.to] : null}
         coordinates={coordinates}
+        quick={quick}
         onReady={onReady}
         viewOnly
       />

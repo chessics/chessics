@@ -107,7 +107,7 @@ function OpenBeat({ position, checkUrl, onAnswer, onNext }: { position: TryPosit
     },
     [checkUrl, position, onAnswer]
   )
-  const eyebrow = `Move ${position.moveNumber.replace(/\.+$/, '')} of one of your games. You are ${sideName(position.color)}.`
+  const eyebrow = `You are ${sideName(position.color)}. Move ${position.moveNumber.replace(/\.+$/, '')} of your game.`
   if (phase.name === 'board') {
     return (
       <DrawStation

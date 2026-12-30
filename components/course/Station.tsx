@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import TrainingBoard, { type DrawnArrow } from '@/components/training/TrainingBoard'
 import type { BoardShape } from '@/components/workbench/ChessBoard'
@@ -46,7 +46,14 @@ export async function post<T>(url: string, body: unknown): Promise<{ ok: true; d
   }
 }
 
+export interface SetSays {
+  lead: string
+  then?: string
+}
+export const SetLine = createContext<SetSays | null>(null)
+
 const INTRO_MS = 420
+const FIRST_INTRO_MS = 1100
 
 export function DrawStation({
   eyebrow,
@@ -87,6 +94,7 @@ export function DrawStation({
 }) {
   const [arrow, setArrow] = useState<DrawnArrow | null>(null)
   const [say, setSay] = useState<string | null>(null)
+  const set = useContext(SetLine)
   const wrap = useRef<HTMLDivElement>(null)
   const size = useWidth(wrap)
   const sent = useRef<string | null>(null)
@@ -155,7 +163,7 @@ export function DrawStation({
         >
           <p className="course-sr">{boardText(fen)}</p>
           <p className="course-sr" aria-live="polite">
-            {say ?? (san ? `Pending: ${san}. Press Enter or Commit.` : `${movingSide === 'white' ? 'White' : 'Black'} to play.`)}
+            {say ?? (san ? `Pending: ${san}. Press Enter or Commit.` : `${last ? `They played ${last.san}. ` : ''}${movingSide === 'white' ? 'White' : 'Black'} to play.`)}
           </p>
           {size === null ? (
             <div style={{ width: '100%', aspectRatio: '1' }} />
@@ -174,7 +182,7 @@ export function DrawStation({
               onSelectArrow={() => undefined}
               size={size}
               onAnnounce={setSay}
-              introDelay={INTRO_MS}
+              introDelay={set ? FIRST_INTRO_MS : INTRO_MS}
             />
           )}
           {target ? <Target square={target} side={orientation} /> : null}
@@ -195,6 +203,8 @@ export function DrawStation({
         </>
       )}
     >
+      {set ? <p className="ls-set">{set.lead}</p> : null}
+      {set?.then ? <p className="ls-say">{set.then}</p> : null}
       {hint ? <p className="ls-say">Drag a piece to draw your move. It snaps back until you commit.</p> : null}
       {children}
     </Station>
@@ -301,7 +311,7 @@ export function PlayBoard({
   )
 }
 
-export function Track({ label, steps, at, back, within = 1, onGo }: { label: string; steps: readonly string[]; at: number; back: string;  within?: number; onGo?: (i: number) => void }) {
+export function Track({ label, steps, at, back, within = 1, onGo, shut }: { label: string; steps: readonly string[]; at: number; back: string;  within?: number; onGo?: (i: number) => void;  shut?: { at: number; until: string } }) {
   return (
     <div className="ls-top">
       <Link className="ls-back" href={back} aria-label="Your path">
@@ -313,12 +323,15 @@ export function Track({ label, steps, at, back, within = 1, onGo }: { label: str
       <ol className="ls-track" aria-label={label}>
         {steps.map((name, i) => (
           <li key={name} aria-current={i === at ? 'step' : undefined} className={i < at ? 'is-done' : undefined} style={{ ['--p' as string]: i < at ? 1 : i > at ? 0 : within }}>
-            {onGo ? (
+            {onGo && shut?.at !== i ? (
               <button type="button" onClick={() => onGo(i)}>
                 <span className="ls-track-label">{name}</span>
               </button>
             ) : (
-              <span className="ls-track-label">{name}</span>
+              <span className="ls-track-label">
+                {name}
+                {shut?.at === i ? `, ${shut.until}` : null}
+              </span>
             )}
           </li>
         ))}

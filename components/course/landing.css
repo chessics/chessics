@@ -29,7 +29,7 @@
 .ls-feedback { min-height: 1.5em; }
 .ls-quiet { color: var(--text-muted); font-size: 14px; margin: 18px 0 0; }
 .ls-next { margin-top: 28px; }
-.ls-link { color: var(--text); text-underline-offset: 3px; }
+.ls-link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }
 .ls-tap { display: inline-flex; align-items: center; min-height: 44px; }
 .ls-tap-in { padding: 13px 2px; margin: 0 -2px; }
 .ls-foot .course-btn { font-size: 16px; padding: 12px 20px; }
@@ -123,7 +123,7 @@ button.ls-clip:active svg { transform: scale(0.96); }
   .ls-board { width: 100%; max-width: var(--ls-board); }
   .ls-head { min-height: 66px; margin-bottom: 14px; }
   .ls-head :is(h1, h2) { font-size: 28px; }
-  .ls-sub { font-size: 15px; margin-top: 4px; max-width: none; }
+  .ls-sub { font-size: 15px; margin-top: 4px; max-width: none; text-wrap: balance; }
   .ls-body { padding: 14px 0 0; }
   .ls-check > div { display: grid; padding: 8px 0 9px; }
   .ls-check dd { font-size: 20px; min-height: 27px; margin-top: 1px; }

@@ -1,8 +1,8 @@
 'use client'
 
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
-import { pathDoor, rawPlaces, readPlaces } from '@/lib/course/place'
+import { chapterDoor, pathDoor } from '@/lib/course/place'
 import { CHAPTER_STEPS } from '@/lib/course/steps-names'
 import type { PathChapter, PathCurrent, PathProps } from '@/lib/course/props'
 import type { FinishPlace } from '@/lib/course/finish'
@@ -11,14 +11,9 @@ import { GameRows, GameStage, how } from './GameBoards'
 import { useDay } from './Finish'
 import { EXAMPLES } from './path-examples'
 import { Plays, plural } from './shared'
+import { usePlaces } from './usePlaces'
 import './course.css'
 import './path.css'
-
-const listen = (changed: () => void) => {
-  window.addEventListener('storage', changed)
-  return () => window.removeEventListener('storage', changed)
-}
-const usePlaces = () => readPlaces(useSyncExternalStore(listen, () => rawPlaces(), () => null))
 
 const DONE = CHAPTER_STEPS.length - 1
 
@@ -158,11 +153,11 @@ function mainDoor(current: PathCurrent, at: number, base: string, next: PathChap
     return { label: door.label, href: `${base}/${door.href}` }
   }
   if (!next) return { label: 'Analyze new games', href: '/games' }
-  return { label: `${nextAt ? 'Continue' : 'Start'} chapter ${next.n}`, href: `${base}/${next.slug}${nextAt ? `?step=${CHAPTER_STEPS[nextAt].key}` : ''}` }
+  return chapterDoor(next, nextAt, base)
 }
 
 function Now({ current, games, base, at, next, nextAt, place, ready }: { current: PathCurrent; games: number; base: string; at: number; next: PathChapter | null; nextAt: number; place?: FinishPlace;  ready: PathChapter | null }) {
-  const door = ready ? { label: `Prove chapter ${ready.n}`, href: `${base}/${ready.slug}?step=prove` } : mainDoor(current, at, base, next, nextAt)
+  const door = ready ? chapterDoor(ready, DONE, base, true) : mainDoor(current, at, base, next, nextAt)
   const again = pathDoor(current, at)
   const [k, setK] = useState(0)
   const [plays, setPlays] = useState(0)

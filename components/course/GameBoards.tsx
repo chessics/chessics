@@ -9,7 +9,7 @@ import './course.css'
 import './path.css'
 
 const MOVE_AT = 700
-const ARROW = 9
+export const ARROW = 9
 type Beat = 'before' | 'reply'
 
 export const how = (g: { result: PathBoard['result']; playedAt: string | null }) => [resultWord(g.result), shortDate(g.playedAt)].filter(Boolean).join(', ')

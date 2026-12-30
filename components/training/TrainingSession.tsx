@@ -84,14 +84,14 @@ function sessionStore(): SessionStore | null {
   }
 }
 
-const loadSession = () => loadStoredSession(sessionStore(), Date.now(), () => uuid())
-const newSession = () => newStoredSession(sessionStore(), Date.now(), () => uuid())
+const loadSession = (report: string | null) => loadStoredSession(sessionStore(), Date.now(), () => uuid(), report)
+const newSession = (report: string | null) => newStoredSession(sessionStore(), Date.now(), () => uuid(), report)
 
 type NextFetch = { kind: 'ok'; body: NextResponse } | { kind: 'signin' } | { kind: 'error' }
 
-async function fetchNext(mode: TrainingMode, s: StoredSession): Promise<NextFetch> {
+async function fetchNext(mode: TrainingMode, s: StoredSession, report: string | null): Promise<NextFetch> {
   try {
-    const url = nextUrl(mode, s.id, s.startedAt)
+    const url = nextUrl(mode, s.id, s.startedAt, report)
     const res = await (takeEarlyNext(url) ?? fetch(url, { cache: 'no-store' }))
     if (res.status === 401) return { kind: 'signin' }
     if (!res.ok) return { kind: 'error' }
@@ -115,7 +115,7 @@ export function revealPlayHref(mode: TrainingMode, commit: CommitResponse): stri
   return playHref(mode === 'live' ? 'live' : 'fixture', from.game_id, from.ply, 'train')
 }
 
-export default function TrainingSession({ mode, signedIn = true }: { mode: TrainingMode; signedIn?: boolean }) {
+export default function TrainingSession({ mode, signedIn = true, report = null }: { mode: TrainingMode; signedIn?: boolean; report?: string | null }) {
   const [session, setSession] = useState<StoredSession | null>(null)
   const [phase, setPhase] = useState<Phase>(signedIn ? { name: 'loading' } : { name: 'signin' })
   const [arrows, setArrows] = useState<DrawnArrow[]>([])
@@ -145,13 +145,13 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
 
   useEffect(() => {
     if (!signedIn) setPhase({ name: 'signin' })
-    else if (introSeen()) begin(loadSession())
+    else if (introSeen()) begin(loadSession(report))
     else setPhase({ name: 'intro' })
-  }, [signedIn])
+  }, [signedIn, report])
 
   const startFromIntro = () => {
     markIntroSeen()
-    begin(loadSession())
+    begin(loadSession(report))
   }
 
   const show = useCallback((body: NextResponse) => {
@@ -174,12 +174,12 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
     setUpcoming(null)
     const early = asking.current
     asking.current = null
-    let r = early ? await early : await fetchNext(mode, s)
-    if (early && r.kind === 'error') r = await fetchNext(mode, s)
+    let r = early ? await early : await fetchNext(mode, s, report)
+    if (early && r.kind === 'error') r = await fetchNext(mode, s, report)
     if (r.kind === 'signin') return setPhase({ name: 'signin' })
     if (r.kind === 'error') return setPhase({ name: 'error', message: 'The next position did not load.' })
     show(r.body)
-  }, [mode, show])
+  }, [mode, show, report])
 
   useEffect(() => {
     if (session) loadNext(session)
@@ -212,8 +212,8 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
         const result = (await res.json()) as CommitResponse
         setUnsaved(null)
         answered.current = true
-        markAnswered(sessionStore(), session)
-        const after = fetchNext(mode, session)
+        markAnswered(sessionStore(), session, report)
+        const after = fetchNext(mode, session, report)
         asking.current = after
         after.then(r => {
           if (asking.current === after && r.kind === 'ok') setUpcoming(r.body)
@@ -226,7 +226,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
         setPhase({ name: 'error', message: COMMIT_NOT_RECORDED })
       }
     },
-    [phase, session, mode, arrows, goal, unsaved]
+    [phase, session, mode, arrows, goal, unsaved, report]
   )
 
   const needsReason = (phase.name === 'board' || phase.name === 'committing') && phase.position.ask_reason === true && goal === null
@@ -282,7 +282,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
   const restart = () => {
     setUpcoming(null)
     asking.current = null
-    begin(newSession())
+    begin(newSession(report))
   }
 
   const lastMoveShown = usePrefs().prefs.intro === 'on'
@@ -371,7 +371,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
               </p>
               {showStakes && (
                 <p className="training-stakes">
-                  From your own games, just before the slide.
+                  From {report ? 'this report’s' : 'your own'} games, just before the slide.
                 </p>
               )}
             </header>
@@ -532,7 +532,7 @@ export default function TrainingSession({ mode, signedIn = true }: { mode: Train
         </div>
       )}
 
-      {phase.name === 'done' && <SessionEnd openLoop={phase.openLoop} summary={phase.summary} onAgain={restart} size={size} />}
+      {phase.name === 'done' && <SessionEnd openLoop={phase.openLoop} summary={phase.summary} onAgain={restart} size={size} report={report} mode={mode} />}
 
       {phase.name === 'signin' && <SignedOutTraining size={size} />}
 

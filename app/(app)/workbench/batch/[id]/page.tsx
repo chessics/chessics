@@ -1,32 +1,24 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { accuracyForReport, withAccuracy } from '@/lib/games/accuracy'
 import {
   readGameAccuracies, readGamesWithAccuracy, readNameFromGames, startReportHistory, verifiedDelta,
   type ReportGameRow,
 } from '@/lib/games/read-accuracy'
+import ReportView from '@/components/report/ReportView'
 import { one } from '@/lib/supabase/embed'
 import { createClient } from '@/lib/supabase/server'
 import { earlyUser } from '@/lib/supabase/early-user'
-import GameStrip from '@/components/report/GameStrip'
-import BatchControls from '@/components/workbench/BatchControls'
-import Diagnosis from '@/components/diagnosis/Diagnosis'
-import SittingLine from '@/components/diagnosis/SittingLine'
-import { PROSE_MEASURE, REPORT_COLUMN } from '@/components/report/column'
 import { lossesIn } from '@/lib/report/headline'
 import { headlineGameIds, withoutStripResults } from '@/lib/report/game-strip'
 import { loadBatchDiagnosis, reportBlundersOf, startDiagnosisReads } from '@/lib/diagnosis/load'
 import { buildFindings } from '@/lib/diagnosis/finding'
 import { reportFindings } from '@/lib/report/spine'
 import { blunderReport } from '@/lib/report/blunder-report'
-import BlunderReport from '@/components/diagnosis/BlunderReport'
 import { loadLeadMoves, loadLeadPgns } from '@/lib/report/lead-moves'
 import { namedGroups } from '@/lib/report/named-groups'
 import { chaptersEnabled, reportV2Enabled } from '@/lib/flags'
-import { ANALYZE_MORE_ID, MORE_GAMES_HINT } from '@/lib/diagnosis/verdict'
 import { checkBatchProse } from '@/lib/prose/check'
-import { countNoun } from '@/lib/count-noun'
 import { openFinding } from '@/lib/workbench/finding-link'
 import { loadAccountSittings } from '@/lib/diagnosis/sittings-load'
 import type { BatchPatternGroup, BatchReport, Profile } from '@/lib/supabase/types'
@@ -36,14 +28,6 @@ export const metadata: Metadata = { title: 'Batch report' }
 interface BatchPageProps {
   params: { id: string }
   searchParams?: { finding?: string | string[] }
-}
-
-function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
 }
 
 export default async function BatchReportPage({ params, searchParams }: BatchPageProps) {
@@ -187,167 +171,27 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
     }),
     affected
   )
-  const stripGames = orderedGames.map((g) => ({ id: g.id, result: g.result, opponent: g.opponent_username, playedAt: g.played_at }))
 
   return (
-    <div className={`flex flex-col gap-10 ${REPORT_COLUMN}`}>
-      <div className="flex flex-col gap-3">
-        <Link
-          href="/workbench"
-          className="text-sm transition-opacity hover:opacity-70 w-fit"
-          style={{ color: 'var(--text-dim)' }}
-        >
-          ← Back to your report
-        </Link>
-        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-          {countNoun(batch.game_count, 'game')} · {formatDate(batch.generated_at)}
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-6">
-        <GameStrip
-          reportId={batch.id}
-          verdict={verdict?.text ?? null}
-          fixedHeadlineCount={!!blunders}
-          games={stripGames}
-          headlineIds={Array.from(affected)}
-          reviewLinks
-          restTarget="games-in-batch"
-        >
-        {verdict?.line && <p className="text-lg" style={{ color: 'var(--text-muted)' }} data-headline-line>{verdict.line}</p>}
-        {verdict?.needsMoreGames && (
-          <a
-            href={`#${ANALYZE_MORE_ID}`}
-            className="text-base w-fit transition-opacity hover:opacity-80"
-            style={{ color: 'var(--brass)', textDecoration: 'underline', textUnderlineOffset: 3 }}
-          >
-            {MORE_GAMES_HINT} ↓
-          </a>
-        )}
-        </GameStrip>
-        {prose.tail && (
-          <p className="text-base" style={{ color: 'var(--text-muted)', lineHeight: 1.7, maxWidth: PROSE_MEASURE }}>
-            {prose.tail}
-          </p>
-        )}
-      </div>
-
-      {blunders ? (
-        <BlunderReport report={blunders} reviewLinks initialSlice={[searchParams?.finding].flat()[0]} />
-      ) : (
-        <Diagnosis findings={findings} reviewLinks initialTag={openFinding(findings, searchParams?.finding)} />
-      )}
-
-      <SittingLine line={fatigue} reviewLinks />
-
-      <div className="flex flex-col gap-3">
-        <hr className="hairline" />
-        <div className="flex items-center gap-8 flex-wrap py-2">
-          <div>
-            <p className="text-xs" style={{ color: 'var(--text-dim)' }}>Rating</p>
-            <p className="text-lg font-mono" style={{ color: 'var(--text)' }}>
-              {syncedRating ?? '—'}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs" style={{ color: 'var(--text-dim)' }}>Accuracy</p>
-            <p className="text-lg font-mono" style={{ color: 'var(--text)' }}>
-              {accuracy !== null ? `${accuracy}%` : '—'}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs" style={{ color: 'var(--text-dim)' }}>Vs previous batch</p>
-            <p
-              className="text-lg font-mono"
-              style={{
-                color:
-                  delta === null
-                    ? 'var(--text-dim)'
-                    : delta >= 0
-                      ? 'var(--good)'
-                      : 'var(--oxblood)',
-              }}
-            >
-              {delta === null
-                ? '—'
-                : `${delta >= 0 ? '+' : ''}${delta}%`}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <hr className="hairline" />
-        <h2 id="games-in-batch" className="text-base font-medium py-3" style={{ color: 'var(--text)', scrollMarginTop: 24 }}>
-          Games in this batch
-        </h2>
-        {orderedGames.map((game) => {
-          const isAffected = affected.has(game.id)
-          return (
-            <Link
-              key={game.id}
-              href={`/games/${game.id}/review`}
-              prefetch={false}
-              className="flex items-center gap-4 py-2.5 transition-opacity hover:opacity-75"
-              style={{ borderTop: '1px solid var(--border)', textDecoration: 'none' }}
-            >
-              <span
-                style={{
-                  width: 3,
-                  alignSelf: 'stretch',
-                  background: isAffected ? 'var(--brass)' : 'transparent',
-                }}
-              />
-              <span className="text-sm flex-1 truncate" style={{ color: 'var(--text)' }}>
-                {game.opponent_username || 'Unknown opponent'}
-              </span>
-              <span className="text-xs" style={{ color: 'var(--text-dim)' }}>
-                {game.played_at ? formatDate(game.played_at) : '—'}
-              </span>
-              <span
-                className="text-sm capitalize"
-                style={{
-                  width: 44,
-                  color:
-                    game.result === 'win'
-                      ? 'var(--good)'
-                      : game.result === 'loss'
-                        ? 'var(--oxblood)'
-                        : 'var(--text-muted)',
-                }}
-              >
-                {game.result ?? '—'}
-              </span>
-              <span
-                className="text-xs font-mono text-right"
-                style={{ width: 44, color: 'var(--text-muted)' }}
-              >
-                {game.overall_accuracy !== null ? `${game.overall_accuracy}%` : game.evaluated ? '—' : 'Not analyzed'}
-              </span>
-            </Link>
-          )
-        })}
-        {orderedGames.length === 0 && (
-          <p className="text-sm py-3" style={{ color: 'var(--text-dim)' }}>
-            No game data available for this batch.
-          </p>
-        )}
-      </div>
-
-      <Link
-        href="/train"
-        className="text-sm px-5 py-2.5 w-fit font-medium transition-opacity hover:opacity-80"
-        style={{ color: 'var(--bg)', background: 'var(--brass)' }}
-      >
-        Train these positions
-      </Link>
-
-      <BatchControls
-        username={platformUsername}
-        platform={platform}
-        calibrationLevel={profile?.preferred_calibration_override ?? batch.calibration_level_used}
-        isGuest={false}
-      />
-    </div>
+    <ReportView
+      id={batch.id}
+      gameCount={batch.game_count}
+      generatedAt={batch.generated_at}
+      verdict={verdict}
+      tail={prose.tail}
+      games={orderedGames.map((g) => ({ id: g.id, result: g.result, opponent: g.opponent_username, playedAt: g.played_at, accuracy: g.overall_accuracy, evaluated: g.evaluated, opening: g.opening_name, color: g.user_color }))}
+      affected={affected}
+      blunders={blunders}
+      findings={findings}
+      opened={[searchParams?.finding].flat()[0]}
+      initialTag={openFinding(findings, searchParams?.finding)}
+      fatigue={fatigue}
+      rating={syncedRating}
+      accuracy={accuracy}
+      delta={delta}
+      username={platformUsername}
+      platform={platform}
+      calibrationLevel={profile?.preferred_calibration_override ?? batch.calibration_level_used}
+    />
   )
 }

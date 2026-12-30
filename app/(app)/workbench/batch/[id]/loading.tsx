@@ -1,6 +1,13 @@
-import PageLoading from '@/components/layout/PageLoading'
-import { REPORT_COLUMN } from '@/components/report/column'
+import { REPORT_COLUMN_WIDE } from '@/components/report/column'
+import '@/components/report/sheet/sheet.css'
 
 export default function Loading() {
-  return <PageLoading label="Loading the report" width={REPORT_COLUMN} />
+  return (
+    <div className={REPORT_COLUMN_WIDE}>
+      <div className="sheet sheet-loading">
+        <div className="sheet-head"><p role="status">Loading the report</p></div>
+        <div className="sheet-stage"><div className="stage"><div className="stage-top" /><div className="stage-wood" /></div></div>
+      </div>
+    </div>
+  )
 }

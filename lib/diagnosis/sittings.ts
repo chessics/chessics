@@ -159,7 +159,7 @@ export type NotCountedReason =
   | 'unplaced'
 
 export const NOT_COUNTED_WORDS: Record<NotCountedReason, string> = {
-  not_analysed: 'not analysed',
+  not_analysed: 'not analyzed',
   no_evals: 'no engine evals stored',
   unknown_colour: 'your colour is not on record',
   undated: 'no date on record',
@@ -307,6 +307,7 @@ export function sittingTallies(history: HistoryGame[], scope: ScopeGame[], blund
 export interface FatigueSentence {
   text: string
   door?: boolean
+  share?: { n: number; of: number }
 }
 
 export interface FatigueLine {
@@ -323,7 +324,7 @@ export const FATIGUE_RULE = [
 
 export const SCOPE_RULE = {
   report: FATIGUE_RULE[2]!,
-  account: 'All your analysed games are counted, except the ones listed below as not counted, each with its reason.',
+  account: 'All your analyzed games are counted, except the ones listed below as not counted, each with its reason.',
 } as const
 
 export const UNSEEN_RULE = 'Games not on record here, such as bullet games, are not seen, even when played in between.'
@@ -341,8 +342,8 @@ const EARLY_WORDS = ['', 'first game', 'first two games', 'first three games']
 function fatigueSentences(t: SittingTallies, lateSittings: number): FatigueSentence[] | null {
   if (t.early.games < MIN_GAMES_EACH_SIDE || t.late.games < MIN_GAMES_EACH_SIDE || lateSittings < MIN_LATE_SITTINGS) return null
   const out: FatigueSentence[] = [
-    { text: `In the ${EARLY_WORDS[EARLY_GAMES]} of a sitting, you blundered in ${t.early.blundered} of ${t.early.games}.`, door: true },
-    { text: `From game ${EARLY_GAMES + 1} on, you blundered in ${t.late.blundered} of ${t.late.games}.`, door: true },
+    { text: `In the ${EARLY_WORDS[EARLY_GAMES]} of a sitting, you blundered in ${t.early.blundered} of ${t.early.games}.`, door: true, share: { n: t.early.blundered, of: t.early.games } },
+    { text: `From game ${EARLY_GAMES + 1} on, you blundered in ${t.late.blundered} of ${t.late.games}.`, door: true, share: { n: t.late.blundered, of: t.late.games } },
   ]
   if (t.early.blundered * t.late.games === t.late.blundered * t.early.games) out.push({ text: SAME_RATE })
   return out
@@ -353,8 +354,8 @@ function tiltSentences(t: SittingTallies): FatigueSentence[] | null {
   const o = t.otherwise
   if (a.games < MIN_GAMES_EACH_SIDE || o.games < MIN_GAMES_EACH_SIDE || a.sittings < MIN_AFTER_LOSS_SITTINGS) return null
   const out: FatigueSentence[] = [
-    { text: `After a loss in the same sitting, you blundered in ${a.blundered} of ${a.games} games.`, door: true },
-    { text: `Otherwise, you blundered in ${o.blundered} of ${o.games}.`, door: true },
+    { text: `After a loss in the same sitting, you blundered in ${a.blundered} of ${a.games} games.`, door: true, share: { n: a.blundered, of: a.games } },
+    { text: `Otherwise, you blundered in ${o.blundered} of ${o.games}.`, door: true, share: { n: o.blundered, of: o.games } },
   ]
   if (a.blundered * o.games === o.blundered * a.games) out.push({ text: SAME_RATE })
   return out
@@ -396,7 +397,7 @@ export function sittingReport(
   const counted = t.early.games + t.late.games
   const coverage =
     scopeKind === 'account'
-      ? `These counts cover ${counted} of your ${scope.length} analysed games.`
+      ? `These counts cover ${counted} of your ${scope.length} analyzed games.`
       : `These counts cover ${counted} of the ${scope.length} games in this report.`
   return {
     coverage: { text: coverage, door: true },

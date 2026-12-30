@@ -46,9 +46,9 @@ export interface CommitResponse {
 
 export type TrainingMode = 'live' | 'fixture'
 
-export function nextUrl(mode: TrainingMode, sessionId: string, startedAt: number): string {
+export function nextUrl(mode: TrainingMode, sessionId: string, startedAt: number, report: string | null = null): string {
   const base = mode === 'live' ? '/api/training/next' : '/api/dev/training/next'
-  return `${base}?session_id=${encodeURIComponent(sessionId)}&started=${startedAt}`
+  return `${base}?session_id=${encodeURIComponent(sessionId)}&started=${startedAt}${report ? `&report=${encodeURIComponent(report)}` : ''}`
 }
 
 export function commitUrl(mode: TrainingMode, positionId: string): string {

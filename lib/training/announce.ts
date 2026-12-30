@@ -1,5 +1,5 @@
 import { revealVerdict, type RevealKind } from './reveal'
-import { NOTHING_TO_TRAIN, NOTHING_TO_TRAIN_TITLE } from './empty'
+import { NOTHING_TO_TRAIN, NOTHING_TO_TRAIN_TITLE, nothingServed } from './empty'
 
 export type AnnouncePhase =
   | { name: 'loading' | 'intro' | 'signin' | 'committing' }
@@ -29,7 +29,8 @@ export function announcement(p: AnnouncePhase): string {
     case 'counterfactual':
       return 'A play-out from the move that held is on the board.'
     case 'done':
-      return p.openLoop === NOTHING_TO_TRAIN ? NOTHING_TO_TRAIN_TITLE : 'Session finished.'
+      if (p.openLoop === NOTHING_TO_TRAIN) return NOTHING_TO_TRAIN_TITLE
+      return p.openLoop && nothingServed(p.openLoop) ? p.openLoop : 'Session finished.'
     case 'error':
       return p.message
     default:

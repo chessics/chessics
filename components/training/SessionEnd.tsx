@@ -8,7 +8,9 @@ import ChessBoard from '@/components/workbench/ChessBoard'
 import type { SessionSummary, Stakes } from '@/lib/training/summary'
 import { returnDayLabel, returnLabel, stakesSentences } from '@/lib/training/summary'
 import { reminderLabel, trainingCalendar } from '@/lib/training/calendar'
-import { NOTHING_TO_TRAIN, NOTHING_TO_TRAIN_HINT, NOTHING_TO_TRAIN_TITLE } from '@/lib/training/empty'
+import { NOTHING_TO_TRAIN, NOTHING_TO_TRAIN_HINT, NOTHING_TO_TRAIN_TITLE, nothingServed } from '@/lib/training/empty'
+import { reportHref } from '@/lib/training/report-scope'
+import type { TrainingMode } from '@/lib/training/api-types'
 
 function sanOf(fen: string, uci: string): string {
   try {
@@ -34,6 +36,8 @@ interface SessionEndProps {
   summary?: SessionSummary
   onAgain: () => void
   size?: number
+  report?: string | null
+  mode?: TrainingMode
 }
 
 const CARD_GAP = 20
@@ -53,21 +57,21 @@ export function heldBoardGap(count: number, size: number): number {
   return Math.floor((size - heldBoardSize(count, size) * across) / (across - 1))
 }
 
-export default function SessionEnd({ openLoop, summary, onAgain, size = 560 }: SessionEndProps) {
+export default function SessionEnd({ openLoop, summary, onAgain, size = 560, report = null, mode = 'live' }: SessionEndProps) {
   const locked = summary?.locked_in ?? []
   const stakes = summary?.stakes ?? null
   const titleRef = useFocusWhenLost<HTMLHeadingElement>(openLoop)
-  const empty = openLoop === NOTHING_TO_TRAIN
+  const empty = nothingServed(openLoop)
   const nextReturn = !empty && summary?.earliest_return_at ? new Date(summary.earliest_return_at) : null
 
   return (
     <div className="session-end">
       <div className="training-panel">
         <h1 ref={titleRef} tabIndex={-1} className="training-title focus-landing">
-          {empty ? NOTHING_TO_TRAIN_TITLE : 'Session done.'}
+          {!empty ? 'Session done.' : openLoop === NOTHING_TO_TRAIN ? NOTHING_TO_TRAIN_TITLE : openLoop}
         </h1>
 
-        <p className="training-open-loop">{empty ? NOTHING_TO_TRAIN_HINT : openLoop}</p>
+        {(!empty || openLoop === NOTHING_TO_TRAIN) && <p className="training-open-loop">{empty ? NOTHING_TO_TRAIN_HINT : openLoop}</p>}
 
         {nextReturn && (
           <div className="session-return">
@@ -82,14 +86,19 @@ export default function SessionEnd({ openLoop, summary, onAgain, size = 560 }: S
           </div>
         )}
 
-        <div className="training-actions">
-          <a className="training-btn training-btn-primary" href="/workbench">
+        <div className={`training-actions${report ? ' session-ways' : ''}`}>
+          <a className="training-btn training-btn-primary" href={report ? reportHref(report) : '/workbench'}>
             Back to your report
           </a>
           {!empty && (
             <button className="training-btn training-btn-quiet" onClick={onAgain}>
               Another session
             </button>
+          )}
+          {report && (
+            <a className="training-btn training-btn-quiet" href={mode === 'live' ? '/train' : '/dev/train'}>
+              Train from all your games
+            </a>
           )}
         </div>
       </div>

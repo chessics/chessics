@@ -2,6 +2,7 @@
 
 import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import Link from 'next/link'
+import { trainReportHref } from '@/lib/training/report-scope'
 import ReportStage from '@/components/reports/ReportStage'
 import type { BatchPatternGroup, Trajectory } from '@/lib/supabase/types'
 import { firstSentence } from '@/lib/first-sentence'
@@ -149,7 +150,7 @@ export default function BatchReportSummary({
       )}
       <div className="report-actions">
         <Link href={`/workbench/batch/${latestBatch.id}`} className="editorial-action">Open the report</Link>
-        <Link href="/train" className="report-link">Train these positions</Link>
+        <Link href={trainReportHref(latestBatch.id)} className="report-link">Train positions from this report</Link>
       </div>
     </ReportStage>
   )

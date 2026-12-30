@@ -28,19 +28,28 @@ const HEAD = 0.36
 const HALF_HEAD = 0.26
 const HALF_SHAFT = 0.11
 
-export function arrowOf(mark: Mark, side: Side): Array<[number, number]> {
+export function arrowOf(mark: Mark, side: Side, drawn = 1): Array<[number, number]> {
   const [ax, ay] = cornerOf(mark.from, side).map(n => n + 0.5)
-  const [bx, by] = cornerOf(mark.to, side).map(n => n + 0.5)
+  let [bx, by] = cornerOf(mark.to, side).map(n => n + 0.5)
   const wide = Math.abs(bx - ax)
   const tall = Math.abs(by - ay)
   const knight = Math.min(wide, tall) === 1 && Math.max(wide, tall) === 2
-  const corner: [number, number] | null = knight ? (wide > tall ? [bx, ay] : [ax, by]) : null
+  let corner: [number, number] | null = knight ? (wide > tall ? [bx, ay] : [ax, by]) : null
   const step = (from: [number, number], to: [number, number]): [number, number] => {
     const d = Math.hypot(to[0] - from[0], to[1] - from[1])
     return [(to[0] - from[0]) / d, (to[1] - from[1]) / d]
   }
   const [ux, uy] = step([ax, ay], corner ?? [bx, by])
-  const [vx, vy] = step(corner ?? [ax, ay], [bx, by])
+  let [vx, vy] = step(corner ?? [ax, ay], [bx, by])
+  if (drawn < 1) {
+    const first = corner ? Math.hypot(corner[0] - ax, corner[1] - ay) : 0
+    const whole = first + Math.hypot(bx - (corner ?? [ax])[0], by - (corner ?? [ax, ay])[1])
+    const reach = TAIL + Math.max(HEAD, (whole - TAIL) * drawn)
+    if (corner && reach < first + HEAD + HALF_SHAFT) {
+      const along = Math.min(reach, first)
+      ;[bx, by, vx, vy, corner] = [ax + ux * along, ay + uy * along, ux, uy, null]
+    } else [bx, by] = [(corner?.[0] ?? ax) + vx * (reach - first), (corner?.[1] ?? ay) + vy * (reach - first)]
+  }
   const tail: [number, number] = [ax + ux * TAIL, ay + uy * TAIL]
   const neck: [number, number] = [bx - vx * HEAD, by - vy * HEAD]
   const edge = (hand: 1 | -1): Array<[number, number]> => {

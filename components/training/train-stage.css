@@ -1574,6 +1574,25 @@ main:has(.training-session) {
   }
 }
 
+@container training (width < 700px) {
+  .training-session .training-panel > .training-actions.session-ways {
+    flex-wrap: wrap;
+  }
+
+  .training-session .training-panel > .training-actions.session-ways > .training-btn.training-btn:not(.training-btn-quiet) {
+    order: 0;
+    flex: 1 0 100%;
+  }
+
+  .training-session .training-panel > .training-actions.session-ways > .training-btn-quiet {
+    min-height: 44px;
+  }
+
+  .training-session .session-end .training-title {
+    white-space: normal;
+  }
+}
+
 @media (hover: none) {
   .training-session .replay-keys {
     display: none;

@@ -56,7 +56,7 @@ function sprite(name: string, size: number): HTMLCanvasElement | null {
   return c
 }
 
-export function paintBoard(canvas: HTMLCanvasElement, b: FinalBoard, flip: boolean, px: number) {
+export function paintBoard(canvas: HTMLCanvasElement, b: FinalBoard, flip: boolean, px: number, under?: (ctx: CanvasRenderingContext2D, square: number) => void) {
   const sq = Math.max(3, Math.round(px / 8))
   canvas.width = canvas.height = sq * 8
   const ctx = canvas.getContext('2d')
@@ -74,6 +74,7 @@ export function paintBoard(canvas: HTMLCanvasElement, b: FinalBoard, flip: boole
       ctx.fillRect(x, y, sq, sq)
     }
   }
+  under?.(ctx, sq)
   b.board.split('/').forEach((rank, row) => {
     let file = 0
     for (const ch of rank) {

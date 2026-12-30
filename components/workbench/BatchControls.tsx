@@ -1,11 +1,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { loadClient } from '@/lib/supabase/lazy-client'
 import { ANALYZE_MORE_ID } from '@/lib/diagnosis/verdict'
 import { uuid } from '@/lib/uuid'
+import { sentenceCase } from '@/lib/diagnosis/finding'
+import NextReport from './NextReport'
+import './batch-controls.css'
 
 type TimeControlFilter = 'rapid_blitz' | 'all'
 
@@ -27,6 +29,7 @@ interface BatchControlsProps {
   platform: 'chess.com' | 'lichess' | null
   calibrationLevel: number
   isGuest: boolean
+  gameCount?: number
 }
 
 export default function BatchControls({
@@ -34,6 +37,7 @@ export default function BatchControls({
   platform,
   calibrationLevel,
   isGuest,
+  gameCount = 0,
 }: BatchControlsProps) {
   const router = useRouter()
   const [level, setLevel] = useState(calibrationLevel)
@@ -118,111 +122,63 @@ export default function BatchControls({
     }
   }
 
+  const busy = starting !== null || (!isGuest && !who)
+  if (!isGuest) return (
+    <NextReport
+      id={ANALYZE_MORE_ID}
+      current={gameCount}
+      filter={filter}
+      filters={FILTER_OPTIONS}
+      onFilter={(v) => changeFilter(v as TimeControlFilter)}
+      level={level}
+      levels={COACHING_LEVELS}
+      onLevel={changeLevel}
+      saving={saving}
+      saveFailed={saveFailed}
+      starting={starting !== null}
+      disabled={busy}
+      onStart={startBatch}
+    />
+  )
   return (
-    <div id={ANALYZE_MORE_ID} className="flex flex-col gap-5 p-5" style={{ borderTop: '1px solid var(--border)' }}>
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-          {isGuest ? 'Sign up to analyze more games' : <>New report on your newest games, or <Link href="/analyze?older=1" className="underline underline-offset-4" style={{ color: 'var(--text)' }}>older ones</Link></>}
-        </p>
+    <section id={ANALYZE_MORE_ID} className="more" aria-labelledby="more-title">
+      <div className="more-head">
+        <h2 id="more-title">Sign up to analyze more games</h2>
         <div className="flex flex-wrap gap-2">
           {[25, 50, 100].map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => (isGuest ? router.push('/signup') : startBatch(n))}
-              disabled={starting !== null || (!isGuest && !who)}
-              className="px-4 py-2 text-sm transition-colors hover:bg-[rgb(var(--accent-rgb)/0.22)] active:bg-[rgb(var(--accent-rgb)/0.34)] disabled:opacity-40"
-              style={{
-                background: starting === n ? 'rgb(var(--accent-rgb) / 0.34)' : 'rgb(var(--accent-rgb) / 0.08)',
-                border: '1px solid var(--brass)',
-                color: 'var(--brass)',
-                cursor: isGuest || who ? 'pointer' : 'not-allowed',
-              }}
-            >
-              {starting === n ? 'Starting…' : isGuest ? `Analyze ${n} more` : `Newest ${n}`}
+            <button key={n} type="button" className="more-go" onClick={() => (isGuest ? router.push('/signup') : startBatch(n))} disabled={busy}>
+              {starting === n ? 'Starting…' : `Analyze ${n} more`}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-          This report is written for{' '}
-          <span style={{ color: 'var(--text)' }}>{COACHING_LEVELS[level]}</span>
-          {saveFailed && <span role="alert"> Couldn’t save. Please try again.</span>}
-          {saving && <span style={{ color: 'var(--text-dim)' }}> (saving…)</span>}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {COACHING_LEVELS.map((label, i) => (
-            <button
-              key={i}
-              type="button"
-              disabled={saving}
-              onClick={() => changeLevel(i)}
-              title={`Write for ${label}`}
-              className="px-2.5 py-1.5 text-xs transition-colors hover:bg-[rgb(var(--accent-rgb)/0.18)]"
-              style={{
-                background: level === i ? 'rgb(var(--accent-rgb) / 0.28)' : 'rgb(var(--text-rgb) / 0.06)',
-                border: level === i ? '1px solid var(--brass)' : '1px solid var(--border-strong)',
-                color: level === i ? 'var(--brass)' : 'var(--text)',
-                cursor: 'pointer',
-              }}
-            >
-              {i}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-          Analyze{' '}
-          <span style={{ color: 'var(--text)' }}>
-            {filter === 'rapid_blitz' ? 'rapid & blitz games only' : 'all games'}
-          </span>
-          {filter === 'rapid_blitz' && (
-            <span style={{ color: 'var(--text-dim)' }}> (bullet and daily excluded)</span>
-          )}
-        </p>
-        <div className="flex flex-wrap gap-2">
+      <div className="more-set" role="group" aria-label="Which games">
+        <p>Which games</p>
+        <div className="flex flex-wrap more-options">
           {FILTER_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => changeFilter(opt.value)}
-              className="px-2.5 py-1.5 text-xs transition-colors hover:bg-[rgb(var(--accent-rgb)/0.18)]"
-              style={{
-                background: filter === opt.value ? 'rgb(var(--accent-rgb) / 0.28)' : 'rgb(var(--text-rgb) / 0.06)',
-                border: filter === opt.value ? '1px solid var(--brass)' : '1px solid var(--border-strong)',
-                color: filter === opt.value ? 'var(--brass)' : 'var(--text)',
-                cursor: 'pointer',
-              }}
-            >
-              {opt.label}
-            </button>
+            <button key={opt.value} type="button" aria-pressed={filter === opt.value} onClick={() => changeFilter(opt.value)}>{opt.label}</button>
           ))}
         </div>
+        {filter === 'rapid_blitz' && <p className="more-note">Bullet and daily games are left out.</p>}
       </div>
-      <p className="text-xs" style={{ color: 'var(--text-dim)' }}>
-        Level and filter apply to your next analysis.
-      </p>
+
+      <div className="more-set" role="group" aria-label="Written for">
+        <p>Written for</p>
+        <div className="flex flex-wrap more-options">
+          {COACHING_LEVELS.map((label, i) => (
+            <button key={i} type="button" disabled={saving} aria-pressed={level === i} onClick={() => changeLevel(i)}>{sentenceCase(label)}</button>
+          ))}
+        </div>
+        {saveFailed && <p role="alert" className="more-note">Couldn’t save. Please try again.</p>}
+      </div>
 
       {isGuest && (
-        <div
-          className="flex items-center justify-between gap-4 flex-wrap p-4"
-          style={{ border: '1px solid var(--border-strong)' }}
-        >
-          <p className="text-sm" style={{ color: 'var(--text)' }}>
-            Save this so you don&apos;t lose it across devices.
-          </p>
-          <a
-            href="/signup"
-            className="px-4 py-2 text-sm font-medium transition-opacity hover:opacity-80"
-            style={{ background: 'var(--brass)', color: 'var(--on-accent)', textDecoration: 'none' }}
-          >
-            Sign up and keep your report →
-          </a>
+        <div className="more-keep">
+          <p>Save this so you don&apos;t lose it across devices.</p>
+          <a href="/signup" className="editorial-action">Sign up and keep your report</a>
         </div>
       )}
-    </div>
+    </section>
   )
 }

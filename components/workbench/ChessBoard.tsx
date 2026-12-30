@@ -43,6 +43,7 @@ interface ChessBoardProps {
   onReady?: () => void
   viewOnly?: boolean
   quick?: boolean
+  pace?: number
   sounds?: boolean
 }
 
@@ -57,6 +58,7 @@ export default function ChessBoard({
   onReady,
   viewOnly = false,
   quick = false,
+  pace = 200,
   sounds = false,
 }: ChessBoardProps) {
   const elRef = useRef<HTMLDivElement>(null)
@@ -94,7 +96,7 @@ export default function ChessBoard({
         movable: { free: false, color: undefined },
         draggable: { enabled: false },
         selectable: { enabled: false },
-        animation: boardAnimation(200),
+        animation: boardAnimation(pace),
         highlight: { lastMove: true, check: false },
         lastMove: latestLastMove.current
           ? (latestLastMove.current as [Key, Key])
@@ -150,7 +152,7 @@ export default function ChessBoard({
     cgRef.current.set({
       fen,
       lastMove: lastMove ? (lastMove as [Key, Key]) : undefined,
-      animation: quick ? { enabled: false } : boardAnimation(200),
+      animation: quick ? { enabled: false } : boardAnimation(pace),
       drawable: {
         shapes: shapes.map(toDrawShape),
       },
@@ -159,7 +161,7 @@ export default function ChessBoard({
     drawn.current = shapes
     if (!elRef.current || !before) return
     return enterArrows(elRef.current, shapes.filter(s => !before.some(b => b.orig === s.orig && b.dest === s.dest && b.brush === s.brush)))
-  }, [fen, lastMove, shapes, quick])
+  }, [fen, lastMove, shapes, quick, pace])
 
   const drawnSize = useRef(size)
   useEffect(() => {

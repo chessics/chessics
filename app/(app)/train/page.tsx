@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Metadata } from 'next'
 import { earlyNextSrc } from '@/lib/training/early-next'
+import { reportParam } from '@/lib/training/report-scope'
 import TrainingSession from '@/components/training/TrainingSession'
 import GuestTransferRetry from '@/components/auth/GuestTransferRetry'
 import { createClient } from '@/lib/supabase/server'
@@ -9,7 +10,8 @@ export const metadata: Metadata = { title: 'Train' }
 
 export const dynamic = 'force-dynamic'
 
-export default async function TrainPage() {
+export default async function TrainPage({ searchParams }: { searchParams?: { report?: string | string[] } }) {
+  const report = reportParam(searchParams?.report)
   const supabase = await createClient()
   const {
     data: { session },
@@ -18,8 +20,8 @@ export default async function TrainPage() {
   return (
     <>
       <GuestTransferRetry signedIn={!!session} />
-      {session && <script async src={earlyNextSrc(randomUUID())} />}
-      <TrainingSession mode="live" signedIn={!!session} />
+      {session && <script async src={earlyNextSrc(randomUUID(), report)} />}
+      <TrainingSession mode="live" key={report ?? 'all'} report={report} signedIn={!!session} />
     </>
   )
 }

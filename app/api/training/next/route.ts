@@ -7,6 +7,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { allRows } from '@/lib/supabase/row-cap'
 import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
 import { previousMove } from '@/lib/training/previous-move'
+import { inReport, reportParam } from '@/lib/training/report-scope'
 import { sessionSummary, type SummaryGame } from '@/lib/training/summary'
 import { linkedAccountsEnabled, reasonGateEnabled, standaloneBlunderPositionsEnabled, trainingHumanOrderEnabled, trainingPoolsEnabled } from '@/lib/flags'
 import { ROOT_SCORE_MOVE_SELECT, readPositions, rootScoreLookups, rootScores, type RootMoveScoreRow } from '@/lib/training/human-order'
@@ -60,8 +61,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
   const startedAt = clampStartedAt(url.searchParams.get('started'), Date.now())
 
+  const reportId = reportParam(url.searchParams.get('report'))
+  if (!reportId && url.searchParams.has('report')) {
+    return (await confirmed) ? json({ error: 'report must be a UUID' }, 400) : json({ error: 'Unauthorized' }, 401)
+  }
+
   const linked = linkedAccountsEnabled()
-  const [positionsResult, interactionsResult, scope] = await Promise.all([
+  const [positionsResult, interactionsResult, scope, reportResult] = await Promise.all([
     verified.then(() => allRows<QueueRow>((from, to) =>
       ownedPositions(userId, TRAINING_QUEUE_COLUMNS, linked ? `account_id, ${TRAINING_QUEUE_GAME_COLUMNS}` : TRAINING_QUEUE_GAME_COLUMNS)
         .eq('games.game_analyses.user_id', userId)
@@ -85,17 +91,21 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       console.error('[training/next] linked accounts:', err)
       return null
     }),
+    reportId
+      ? supabase.from('batch_reports').select('game_ids').eq('id', reportId).eq('user_id', userId).maybeSingle<{ game_ids: string[] | null }>()
+      : null,
   ])
   if (!(await confirmed)) return json({ error: 'Unauthorized' }, 401)
 
-  if (positionsResult.error || interactionsResult.error || scope === null) {
+  if (positionsResult.error || interactionsResult.error || scope === null || reportResult?.error) {
     return json({ error: 'Lookup failed' }, 500)
   }
 
-  const accountId = scopeAccountId(scope)
-  const selected = (positionsResult.data ?? [])
+  const accountId = reportId ? undefined : scopeAccountId(scope)
+  const pool = (positionsResult.data ?? [])
     .filter(row => accountId === undefined || (accountId !== null && one(row.games)?.account_id === accountId))
     .map(fromQueueSelectRow)
+  const selected = reportId ? inReport(pool, reportResult?.data?.game_ids ?? []) : pool
 
   const queries = preTerminalQueries(preTerminalLookups(selected))
   const interactions = (interactionsResult.data ?? []).map(i => ({
@@ -111,6 +121,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const plainOptions = {
     reasonGate: reasonGateEnabled('live'),
     standaloneBlunders: standaloneBlunderPositionsEnabled(),
+    report: reportId !== null,
   }
   const priorMove = (row: NextStepRow | undefined) => row && row.root_ply > 1
     ? Promise.resolve(supabase.from('moves')

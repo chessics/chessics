@@ -1,10 +1,10 @@
-import type { PieceSymbol } from 'chess.js'
+import { Chess, type PieceSymbol } from 'chess.js'
 import { countNoun } from '../count-noun'
 import { CHAPTERS, type ChapterKey, type CourseMove } from '../course/course'
 import { MAX_BOARDS, RECURRING_GAMES, chronological, moveNumber, type EvidenceBoard, type InstanceFacts, type SourceRow } from '../diagnosis/finding'
 import { EARLY_PLIES, SUDDEN_RULE, SUDDEN_TAG } from '../diagnosis/out-of-nowhere'
 import { drawnIn, kindsOf, reportHeadline, type ReportHeadline } from './headline'
-import { LOW_CLOCK_MS, PIECE, boardCaption, leadClocks, leadFacts, type BoardFact } from './names'
+import { LOW_CLOCK_MS, PIECE, boardCaption, leadClocks, leadFacts, rowsByPly, type BoardFact } from './names'
 
 export interface Slice {
   id: string
@@ -16,6 +16,12 @@ export interface Slice {
   link: { href: string; text: string } | null
 }
 
+export interface PlayedBoard extends EvidenceBoard {
+  san: string
+  after: string | null
+  reply: { san: string; from: string; to: string; fen: string } | null
+}
+
 export interface BlunderReport {
   headline: ReportHeadline
   open: Slice & { status: string; sentence: string;  pattern: string | null }
@@ -25,7 +31,7 @@ export interface BlunderReport {
   others: Slice[]
   when: Slice[]
   all: Slice
-  boards: Record<string, EvidenceBoard>
+  boards: Record<string, PlayedBoard>
   sources: Record<string, SourceRow>
 }
 
@@ -46,8 +52,8 @@ const keyOf = (i: InstanceFacts) => `${i.gameId}:${i.rootPly}`
 const sourceGame = (key: string) => key.slice(0, key.lastIndexOf(':'))
 
 const ONE_BOARD = 'Each game is counted once, and can be in more than one group.'
-const TAKEN = 'Counted when your sudden blunder left a piece where taking it wins them material'
-const HOW = 'Worked out from the captures on that square and what taking there would leave open elsewhere, and counted only when they took it and the engine agrees they were right to.'
+const TAKEN = 'Counted when your sudden blunder left a piece your opponent could win'
+const HOW = 'They took it, and the engine agrees they were right to.'
 const MATE_HOW = 'Found by trying their moves on the board, not by an engine search.'
 
 const HOW_TAKEN: { kind: Taken['kind']; label: string; all: string; rule: string; chapter: ChapterKey | null }[] = [
@@ -56,6 +62,24 @@ const HOW_TAKEN: { kind: Taken['kind']; label: string; all: string; rule: string
   { kind: 'guard', label: 'Left without its guard', all: 'left without their guard', rule: 'the piece you moved was guarding it', chapter: null },
 ]
 const PIECES: PieceSymbol[] = ['p', 'n', 'b', 'r', 'q']
+
+export function playedOn(lead: InstanceFacts, rows: ReadonlyMap<string, CourseMove>): Pick<PlayedBoard, 'after' | 'reply'> {
+  try {
+    const game = new Chess(lead.fenBefore)
+    game.move(lead.rootSan)
+    const after = game.fen()
+    const next = rows.get(`${lead.gameId}:${lead.rootPly + 1}`)
+    if (!next || next.fen_before !== after) return { after, reply: null }
+    try {
+      const move = game.move(next.san)
+      return { after, reply: { san: move.san, from: move.from, to: move.to, fen: game.fen() } }
+    } catch {
+      return { after, reply: null }
+    }
+  } catch {
+    return { after: null, reply: null }
+  }
+}
 
 const byCount = (a: Slice, b: Slice) => b.n - a.n
 
@@ -71,6 +95,7 @@ export function blunderReport(input: BlunderReportInput): BlunderReport | null {
   const clocks = leadClocks(kinds.first, input.pgns ?? new Map())
   const all = withFact(kinds.first)
   const drawn = drawnIn(kinds.first)
+  const rows = rowsByPly(input.moves)
   const early = (x: Lead) => x.lead.rootPly <= EARLY_PLIES
 
   const slice = (id: string, label: string, list: readonly Lead[], rule: string, extra: { note?: string | null; chapter?: ChapterKey | null } = {}): Slice => {
@@ -170,7 +195,7 @@ export function blunderReport(input: BlunderReportInput): BlunderReport | null {
     others,
     when,
     all: everything,
-    boards: Object.fromEntries(shown.flatMap((i): [string, EvidenceBoard][] => i.from === null || i.to === null || !drawn(i) ? [] : [[keyOf(i), {
+    boards: Object.fromEntries(shown.flatMap((i): [string, PlayedBoard][] => i.from === null || i.to === null || !drawn(i) ? [] : [[keyOf(i), {
       key: keyOf(i),
       label: `Move ${moveNumber(i.rootPly)}: ${i.rootSan}`,
       caption: boardCaption(i, factAt.get(keyOf(i)) ?? null),
@@ -178,6 +203,8 @@ export function blunderReport(input: BlunderReportInput): BlunderReport | null {
       orientation: i.userColor,
       from: i.from,
       to: i.to,
+      san: i.rootSan,
+      ...playedOn(i, rows),
     }]])),
     sources: Object.fromEntries(shown.map((i): [string, SourceRow] => [keyOf(i), {
       key: keyOf(i),
@@ -192,7 +219,7 @@ export function blunderReport(input: BlunderReportInput): BlunderReport | null {
   }
 }
 
-export function sliceEvidence(report: BlunderReport, slice: Pick<Slice, 'keys'>): { boards: EvidenceBoard[]; sources: SourceRow[] } {
+export function sliceEvidence(report: BlunderReport, slice: Pick<Slice, 'keys'>): { boards: PlayedBoard[]; sources: SourceRow[] } {
   return {
     boards: slice.keys.flatMap((k) => report.boards[k] ?? []).slice(0, MAX_BOARDS),
     sources: slice.keys.flatMap((k) => report.sources[k] ?? []),

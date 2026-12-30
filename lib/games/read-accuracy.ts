@@ -13,7 +13,7 @@ export type LibraryGame = Pick<Game, typeof listFields[number]>
 export const GAME_LIST_COLUMNS = listFields.join(', ')
 
 const reportFields = [
-  'id', 'platform', 'played_at', 'user_color', 'opponent_username', 'result', 'user_rating_at_time', 'account_id',
+  'id', 'platform', 'played_at', 'user_color', 'opponent_username', 'result', 'user_rating_at_time', 'account_id', 'opening_name',
 ] as const
 interface ReportAnalysis {
   id?: string

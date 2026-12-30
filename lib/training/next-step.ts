@@ -116,7 +116,7 @@ export interface NextStepInteraction {
 }
 
 export { NOTHING_TO_TRAIN } from './empty'
-import { NOTHING_TO_TRAIN } from './empty'
+import { NONE_IN_REPORT, NOTHING_TO_TRAIN, REPORT_LEARNED } from './empty'
 
 export interface NextStepOptions {
   reasonGate?: boolean
@@ -125,6 +125,7 @@ export interface NextStepOptions {
   scoresRead?: ReadonlySet<string>
   humanOrder?: boolean
   pools?: boolean
+  report?: boolean
 }
 
 function newPositionSelector(rows: NextStepRow[], options: NextStepOptions): ((fresh: QueueCandidate[]) => QueueCandidate[]) | undefined {
@@ -228,6 +229,7 @@ export function nextStepBody(
   }
 
   if (step.reason === 'empty' && sessionRows.length === 0) {
+    if (options.report) return { done: true, open_loop: trainingCandidates(rows, options).length > 0 ? REPORT_LEARNED : NONE_IN_REPORT }
     return { done: true, open_loop: NOTHING_TO_TRAIN }
   }
 

@@ -19,11 +19,10 @@ function beforeWord(g: SittingDoorGame): string {
 interface SittingLineProps {
   line: SittingReport | null
   reviewLinks: boolean
-  rows?: boolean
   defaultOpen?: boolean
 }
 
-export default function SittingLine({ line, reviewLinks, rows = false, defaultOpen = false }: SittingLineProps) {
+export default function SittingLine({ line, reviewLinks, defaultOpen = false }: SittingLineProps) {
   const timeZone = useDisplayTimeZone()
   const [open, setOpen] = useState(defaultOpen)
   if (!line) return null
@@ -52,17 +51,6 @@ export default function SittingLine({ line, reviewLinks, rows = false, defaultOp
     </p>
   )
 
-  const counts = (list: FatigueSentence[], data: string) => rows ? (
-    <div className="sitting-rows" {...{ [data]: true }}>
-      {list.map((s) => s.share ? (
-        <button key={s.text} type="button" className="tally-row" aria-expanded={open} aria-controls="sitting-sources" onClick={() => setOpen((o) => !o)}>
-          <span>{s.text}</span>
-          <span className="tally-share" aria-hidden="true">{Array.from({ length: s.share.of }, (_, i) => <i key={i} data-off={i < s.share!.n ? undefined : ''} />)}</span>
-        </button>
-      ) : <p key={s.text} className="sitting-same">{s.text}</p>)}
-    </div>
-  ) : sentences(list, data)
-
   const row = (key: string, gameId: string, cells: React.ReactNode) =>
     reviewLinks ? (
       <Link key={key} href={`/games/${gameId}/review`} prefetch={false} className="diagnosis-source">
@@ -81,8 +69,8 @@ export default function SittingLine({ line, reviewLinks, rows = false, defaultOp
         Within a sitting
       </h2>
       {sentences([line.coverage], 'data-coverage')}
-      {line.fatigue && counts(line.fatigue, 'data-fatigue-line')}
-      {line.tilt && counts(line.tilt, 'data-tilt-line')}
+      {line.fatigue && sentences(line.fatigue, 'data-fatigue-line')}
+      {line.tilt && sentences(line.tilt, 'data-tilt-line')}
       {open && (
         <div id="sitting-sources" className="flex flex-col gap-3 pt-1" data-sitting-sources>
           <div className="flex flex-col gap-1">

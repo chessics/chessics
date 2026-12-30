@@ -24,7 +24,7 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 
 const ARRIVE_MS = 1100
 
-export default function ReportSheet({ id, meta, headline, line, tail, report, games, opened, reviewLinks, facts, children, after }: {
+export default function ReportSheet({ id, meta, headline, line, tail, report, games, opened, reviewLinks, facts, after }: {
   id: string
   meta: ReactNode
   headline: string | null
@@ -35,7 +35,6 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
   opened?: string
   reviewLinks: boolean
   facts: ReactNode
-  children?: ReactNode
   after?: ReactNode
 }) {
   const asked = opened ? sliceById(report, opened) : null
@@ -211,7 +210,6 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
       <Sections report={report} moves={moves} openings={openings} looks={looks} reviewLinks={reviewLinks} names={names} colors={colors} now={key} pressed={pressed} counted={over ?? pressed} lit={pointed ?? lit} first={lit} points={points} onSlice={press} onGames={toGames} />
 
       <div className="sheet-rest">
-        {children}
         <Link href={trainReportHref(id)} className="editorial-action sheet-end">Train positions from this report</Link>
         <Ledger
           key={pressed?.id ?? 'all'}

@@ -20,7 +20,6 @@ import { namedGroups } from '@/lib/report/named-groups'
 import { chaptersEnabled, reportV2Enabled } from '@/lib/flags'
 import { checkBatchProse } from '@/lib/prose/check'
 import { openFinding } from '@/lib/workbench/finding-link'
-import { loadAccountSittings } from '@/lib/diagnosis/sittings-load'
 import type { BatchPatternGroup, BatchReport, Profile } from '@/lib/supabase/types'
 
 export const metadata: Metadata = { title: 'Batch report' }
@@ -35,8 +34,6 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
 
   const { userId, verified, confirmed } = await earlyUser(supabase)
   if (!userId) notFound()
-  const fatigueRead = loadAccountSittings(supabase, userId)
-  fatigueRead.catch(() => undefined)
   const previousReport = startReportHistory(supabase, userId)
 
   const [batchResult, profileResult] = await Promise.all([
@@ -155,7 +152,6 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
   })
   const verdict = prose.verdict
 
-  const fatigue = await fatigueRead
   const affected = headlineGameIds({
     suddenLeads: !!verdict?.suddenLeads,
     suddenGameIds: blunders?.headline.gameIds ?? suddenBlunders.map((i) => i.gameId),
@@ -185,7 +181,6 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
       findings={findings}
       opened={[searchParams?.finding].flat()[0]}
       initialTag={openFinding(findings, searchParams?.finding)}
-      fatigue={fatigue}
       rating={syncedRating}
       accuracy={accuracy}
       delta={delta}

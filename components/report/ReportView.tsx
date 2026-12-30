@@ -1,11 +1,9 @@
 import Link from 'next/link'
 import BatchControls from '@/components/workbench/BatchControls'
 import Diagnosis from '@/components/diagnosis/Diagnosis'
-import SittingLine from '@/components/diagnosis/SittingLine'
 import { REPORT_COLUMN_WIDE } from '@/components/report/column'
 import type { Verdict } from '@/lib/diagnosis/verdict'
 import type { Finding } from '@/lib/diagnosis/finding'
-import type { SittingReport } from '@/lib/diagnosis/sittings'
 import type { BlunderReport as BlunderReportData } from '@/lib/report/blunder-report'
 import type { StripGame } from '@/lib/report/game-strip'
 import PlainSheet from '@/components/report/sheet/PlainSheet'
@@ -31,7 +29,6 @@ export interface ReportViewProps {
   findings: Finding[]
   opened?: string
   initialTag?: string
-  fatigue: SittingReport | null
   rating: number | null
   accuracy: number | null
   delta: number | null
@@ -48,7 +45,7 @@ function formatDate(dateStr: string): string {
   })
 }
 
-export default function ReportView({ id, gameCount, generatedAt, verdict, tail, games, affected, blunders, findings, opened, initialTag, fatigue, rating, accuracy, delta, username, platform, calibrationLevel }: ReportViewProps) {
+export default function ReportView({ id, gameCount, generatedAt, verdict, tail, games, affected, blunders, findings, opened, initialTag, rating, accuracy, delta, username, platform, calibrationLevel }: ReportViewProps) {
   const meta = (
     <div className="sheet-meta">
       <Link href="/reports" className="sheet-link">Back to reports</Link>
@@ -63,16 +60,14 @@ export default function ReportView({ id, gameCount, generatedAt, verdict, tail, 
     </dl>
   )
   const shared = { meta, facts, headline: verdict?.text ?? null, line: verdict?.line ?? null, needsMoreGames: !!verdict?.needsMoreGames, tail, games }
-  const sitting = fatigue && <SittingLine line={fatigue} reviewLinks rows />
   const more = <BatchControls username={username} platform={platform} calibrationLevel={calibrationLevel} isGuest={false} gameCount={gameCount} />
   return (
     <div className={`flex flex-col gap-[72px] ${REPORT_COLUMN_WIDE}`}>
       {blunders ? (
-        <ReportSheet id={id} {...shared} report={blunders} opened={opened} reviewLinks after={more}>{sitting}</ReportSheet>
+        <ReportSheet id={id} {...shared} report={blunders} opened={opened} reviewLinks after={more} />
       ) : (
         <PlainSheet id={id} {...shared} affected={Array.from(affected)}>
           {(findings.length > 0 || !verdict?.needsMoreGames) && <Diagnosis findings={findings} reviewLinks initialTag={initialTag} />}
-          {sitting}
         </PlainSheet>
       )}
       {!blunders && more}

@@ -23,6 +23,7 @@ export default function LandingPage() {
           <nav aria-label="Main navigation">
             <Link href="/about">How it works</Link>
             <Link href="/login" className={styles.signIn}>Sign in</Link>
+            <Link href="/signup" className={styles.signUp}>Create account</Link>
           </nav>
         </header>
 

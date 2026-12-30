@@ -204,7 +204,7 @@ export default function GuestAnalysis() {
             <p className={styles.note}>
               <span>Your last 10 games, analyzed for free. No signup needed.</span>
               <a href="/example">See an example report</a>
-              <a href="/login">Have an account? Sign in</a>
+              <span className={styles.accountLinks}><a href="/signup">Create an account</a> or <a href="/login">sign in</a></span>
             </p>
           </form>
         )}

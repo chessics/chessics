@@ -33,6 +33,7 @@ export default function CloseSection() {
         <nav aria-label="Footer">
           <Link href="/about">How it works</Link>
           <Link href="/privacy">Privacy</Link>
+          <Link href="/signup">Create account</Link>
           <Link href="/login">Sign in</Link>
           <span className={s.footerSource}><SourceLink /></span>
         </nav>

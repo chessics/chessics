@@ -56,8 +56,9 @@
 .logo { font: 500 28px/1 var(--serif); letter-spacing: -.01em; color: var(--ivory); text-decoration: none; }
 .top nav { display: flex; gap: 8px; }
 .top nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; font: 500 14px var(--sans); color: var(--ivory-2); text-decoration: none; text-underline-offset: 5px; }
-.top nav a.signIn { border: 1px solid var(--hair); color: var(--ivory); padding: 0 16px; }
-@media (hover: hover) { .top nav a.signIn:hover { border-color: var(--ivory-dim); background: rgba(239, 230, 212, .06); } }
+.top nav a.signIn { color: var(--ivory); }
+.top nav a.signUp { border: 1px solid rgba(239, 230, 212, .5); color: var(--ivory); padding: 0 16px; white-space: nowrap; }
+@media (hover: hover) { .top nav a.signUp:hover { border-color: var(--ivory-dim); background: rgba(239, 230, 212, .06); } }
 
 .band { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 48px; padding: 0 48px 40px; animation: enter .7s .5s var(--ease-out) both; }
 .intro { min-width: 0; padding-bottom: 32px; }
@@ -81,6 +82,8 @@
 .note { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 16px; row-gap: 4px; font: 400 15px/1.45 var(--sans); color: var(--ivory-2); }
 .note span { text-wrap: balance; }
 .note a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -11px; color: var(--ivory); font-weight: 500; text-decoration: underline; text-decoration-color: rgba(239, 230, 212, .55); text-decoration-thickness: 1px; text-underline-offset: 4px; transition: text-decoration-color .15s ease; }
+
+.accountLinks { white-space: nowrap; }
 
 .alert { padding-top: 8px; border-top: 1px solid #c0455a; font-size: 14px; line-height: 1.45; color: var(--ivory); }
 
@@ -137,6 +140,8 @@
   .logo { font-size: 25px; }
   .top nav { gap: 0; }
   .top nav a { font-size: 13px; padding: 0 8px; }
+  .top nav a.signIn { padding: 0 12px; }
+  .top nav a.signUp { padding: 0 12px; }
   .band { flex: none; padding: 0 20px 24px; gap: 20px; }
   .intro h1 { font-size: 42px; line-height: 1; }
   .subhead { margin-top: 10px; }
@@ -151,6 +156,8 @@
   .pauseButton { left: 8px; }
   .limit .resumeActions a { flex: 1; min-height: 52px; font-size: 15px; }
 }
+
+@media (max-width: 480px) { .top { gap: 8px; padding-right: 20px; } .top nav a[href='/about'] { display: none; } }
 
 @media (max-width: 760px) and (max-height: 660px) {
   .hero { min-height: 100svh; }

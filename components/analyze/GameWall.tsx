@@ -78,12 +78,13 @@ function useTravel(place: Place, shown: boolean): string {
   return was.current.how
 }
 
-const Tile = memo(function Tile({ i, place, shown, empty, faded, show, flip, px }: {
+const Tile = memo(function Tile({ i, place, shown, empty, faded, done, show, flip, px }: {
   i: number
   place: Place
   shown: boolean
   empty: boolean
   faded: boolean
+  done: boolean
   show: FinalBoard | null | undefined
   flip: boolean
   px: number
@@ -96,6 +97,7 @@ const Tile = memo(function Tile({ i, place, shown, empty, faded, show, flip, px 
       data-out={shown ? undefined : ''}
       data-empty={empty ? '' : undefined}
       data-faded={faded ? '' : undefined}
+      data-done={done ? '' : undefined}
       style={{
         '--i': i,
         zIndex: place.side > 0.2 ? 1 : undefined,
@@ -146,6 +148,7 @@ export default function GameWall({ games, size, starting, settled, mark, onAnaly
   }
 
   const count = Math.min(size, games.length)
+  const mixed = games.slice(0, count).some((g) => !g.analyzed)
   const at = activeId === null || starting ? -1 : games.findIndex((g) => g.id === activeId)
   const active = at >= 0 && at < count ? at : null
   const lifted = active === null ? null : games[active]
@@ -279,6 +282,7 @@ export default function GameWall({ games, size, starting, settled, mark, onAnaly
               shown={i < size}
               empty={!g}
               faded={mark !== null && g?.result !== mark}
+              done={mixed && mark === null && !!g?.analyzed}
               show={!ready || !g ? null : (i === 0 && arrival) || boards.get(g.id)}
               flip={g?.color === 'black'}
               px={place.side * width * dpr}
@@ -322,7 +326,7 @@ export default function GameWall({ games, size, starting, settled, mark, onAnaly
                   setSending(false)
                 }}
               >
-                {sending ? 'Starting…' : 'Analyze only this game'}
+                {lifted.analyzed ? 'Open its review' : sending ? 'Starting…' : 'Analyze only this game'}
               </button>
               {why && <p id="wall-refused" role="alert" className="wall-refused">{why}</p>}
             </>

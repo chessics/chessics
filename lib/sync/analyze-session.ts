@@ -10,6 +10,7 @@ export function analyzeSession(input: {
   batchSize: number
   timeControlFilter: AnalyzeFilter
   calibrationLevel: number
+  older?: boolean
 }) {
   return {
     username: input.username,
@@ -17,5 +18,6 @@ export function analyzeSession(input: {
     batchSize: input.batchSize,
     calibrationLevel: input.calibrationLevel,
     timeControlFilter: input.timeControlFilter,
+    ...(input.older ? { older: true } : {}),
   }
 }

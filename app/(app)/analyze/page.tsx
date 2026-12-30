@@ -4,13 +4,13 @@ import SignedOut from '@/components/layout/SignedOut'
 import AnalyzeForm, { type AnalyzeAccount } from '@/components/analyze/AnalyzeForm'
 import { accountScope } from '@/lib/accounts/active'
 import { onAccount } from '@/lib/accounts/rules'
-import { accountOwners } from '@/lib/import/account'
+import { accountOwners, analysedUpTo, takenByReport } from '@/lib/import/account'
 import { MAX_BOARDS, waitingGame, type WaitingGame } from '@/lib/analyze/wall'
 import { autoImportEnabled } from '@/lib/flags'
 
 export const metadata: Metadata = { title: 'Analyze games' }
 
-export default async function AnalyzePage({ searchParams }: { searchParams: { error?: string; retryAt?: string } }) {
+export default async function AnalyzePage({ searchParams }: { searchParams: { error?: string; retryAt?: string; older?: string } }) {
   const supabase = await createClient()
   const {
     data: { session },
@@ -52,17 +52,23 @@ export default async function AnalyzePage({ searchParams }: { searchParams: { er
     activeId = accounts[0]?.id ?? null
   }
 
+  const older = searchParams.older === '1'
   const waiting: Record<string, number> = {}
   const upNext: Record<string, WaitingGame[]> = {}
   await Promise.all(
     accounts.map(async (a) => {
-      const base = supabase
-        .from('games')
-        .select('id, opponent_username, result, played_at, time_control, user_color', { count: 'exact' })
-        .eq('user_id', userId)
-        .eq('is_analyzed', false)
-      const query = scope?.scoped ? onAccount(base, a.id) : base.eq('platform', a.platform)
-      const { data, count, error } = await query.order('played_at', { ascending: false }).limit(MAX_BOARDS)
+      const accountId = scope?.scoped ? a.id : undefined
+      const upTo = older ? await analysedUpTo(supabase, userId, a.platform, accountId).catch(() => undefined) : null
+      if (upTo === undefined) return
+      const all = onAccount(
+        supabase
+          .from('games')
+          .select('id, opponent_username, result, played_at, time_control, user_color, is_analyzed', { count: 'exact' })
+          .eq('user_id', userId)
+          .eq('platform', a.platform),
+        accountId
+      )
+      const { data, count, error } = await takenByReport(all, older, upTo).limit(MAX_BOARDS)
       if (error) return
       if (typeof count === 'number') waiting[a.id] = count
       upNext[a.id] = ((data ?? []) as Parameters<typeof waitingGame>[0][]).map(waitingGame)
@@ -77,12 +83,14 @@ export default async function AnalyzePage({ searchParams }: { searchParams: { er
   return (
     <div className="collection-page analyze-page">
       <AnalyzeForm
+        key={older ? 'older' : 'newest'}
         accounts={accounts}
         activeId={activeId}
         linked={!!scope?.scoped}
         waiting={waiting}
         upNext={upNext}
-        live={autoImportEnabled()}
+        older={older}
+        live={autoImportEnabled() && !older}
         calibrationLevel={calibrationLevel}
         errorCode={typeof searchParams.error === 'string' ? searchParams.error : null}
         retryAt={typeof searchParams.retryAt === 'string' ? searchParams.retryAt : null}

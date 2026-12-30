@@ -1,14 +1,14 @@
 import type { TimeControlFilter } from '@/lib/sync/chess-com'
-import { fetchOlder, importAccountPlatform, ImportWriteError, nextBatchGames, type AccountImportArgs } from './account'
+import { fetchOlder, importAccountPlatform, ImportWriteError, reportGames, type AccountImportArgs, type ReportGame } from './account'
 
 export interface LibraryBatch {
-  games: Array<{ id: string; user_rating_at_time: number | null }>
+  games: ReportGame[]
   cut: boolean
   fetchError: (Error & { status?: number; code?: string }) | null
 }
 
 export async function batchFromLibrary(
-  a: AccountImportArgs & { batchSize: number; filter: TimeControlFilter }
+  a: AccountImportArgs & { batchSize: number; filter: TimeControlFilter; older?: boolean }
 ): Promise<LibraryBatch> {
   let cut = false
   let fetchError: LibraryBatch['fetchError'] = null
@@ -23,12 +23,12 @@ export async function batchFromLibrary(
     fetchFailed(err)
   }
 
-  let games = await nextBatchGames(a.supabase, a.userId, a.batchSize, a.accountId)
+  let games = await reportGames(a)
   if (games.length < a.batchSize && !fetchError) {
     try {
       const older = await fetchOlder({ ...a, needed: a.batchSize - games.length, filter: a.filter })
       if (!older.complete) cut = true
-      if (older.inserted > 0) games = await nextBatchGames(a.supabase, a.userId, a.batchSize, a.accountId)
+      if (older.inserted > 0) games = await reportGames(a)
     } catch (err) {
       fetchFailed(err)
     }

@@ -198,7 +198,7 @@ export default function GuestAnalysis() {
               />
 
               <button type="submit" className={styles.analyzeButton}>
-                Analyze 10 games
+                Analyze 10 games <span aria-hidden="true">→</span>
               </button>
             </div>
             <p className={styles.note}>

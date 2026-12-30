@@ -7,6 +7,7 @@ export interface WaitingGame {
   playedAt: string | null
   timeControl: string | null
   color: Color | null
+  analyzed?: boolean
 }
 
 interface StoredGame {
@@ -16,6 +17,7 @@ interface StoredGame {
   played_at: string | null
   time_control: string | null
   user_color: Color | null
+  is_analyzed?: boolean | null
 }
 
 export const waitingGame = (g: StoredGame): WaitingGame => ({
@@ -25,6 +27,7 @@ export const waitingGame = (g: StoredGame): WaitingGame => ({
   playedAt: g.played_at,
   timeControl: g.time_control,
   color: g.user_color,
+  analyzed: g.is_analyzed === true,
 })
 
 export function addWaiting(games: readonly WaitingGame[], arrived: readonly WaitingGame[]): WaitingGame[] {

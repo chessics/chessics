@@ -38,6 +38,7 @@ export interface AnalyzingViewProps {
   readyHref: string | null
   puzzles: boolean
   alreadyRunning?: boolean
+  reused?: number
   onTouched?: () => void
 }
 
@@ -67,6 +68,7 @@ export default function AnalyzingView({
   readyHref,
   puzzles,
   alreadyRunning = false,
+  reused = 0,
   onTouched,
 }: AnalyzingViewProps) {
   const [wide, setWide] = useState(false)
@@ -117,7 +119,8 @@ export default function AnalyzingView({
                 <p>{message}</p>
                 {estimate && <p>{estimate}</p>}
               </div>
-              {finished && <p>{batchSize === 1 ? 'The game is checked.' : `All ${batchSize} games are checked.`}</p>}
+              {finished && <p>{reused > 0 ? `All ${batchSize + reused} games are in it.` : batchSize === 1 ? 'The game is checked.' : `All ${batchSize} games are checked.`}</p>}
+              {!finished && reused > 0 && <p className="wait-reused">{`Your other ${reused === 1 ? 'game is' : `${reused} games are`} already analyzed.`}</p>}
             </div>
           </header>
 

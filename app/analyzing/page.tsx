@@ -9,7 +9,7 @@ import { planOnLoad } from '@/lib/sync/resume'
 import { gamesForCount } from '@/lib/sync/batch-games'
 import { useBatchGames } from '@/components/analyzing/use-batch-games'
 import { FLAGS } from '@/lib/flags'
-import { findReport, finishPlan } from '@/lib/sync/finish'
+import { findReport, finishPlan, reportHref } from '@/lib/sync/finish'
 import { tellAnalysisDone } from '@/lib/settings/notify'
 import { createAnalysisWait, INITIAL_ESTIMATE, nextGamesProgress, type AnalysisWait, type GamesProgress } from '@/lib/sync/progress'
 
@@ -21,6 +21,8 @@ interface ChessicsSession {
   timeControlFilter?: 'rapid_blitz' | 'all'
   sessionToken?: string
   jobId?: string
+  older?: boolean
+  reused?: number
   authed?: boolean
 }
 
@@ -36,6 +38,7 @@ export default function AnalyzingPage() {
   const [wait, setWait] = useState<AnalysisWait | null>(null)
   const [readyHref, setReadyHref] = useState<string | null>(null)
   const [alreadyRunning, setAlreadyRunning] = useState(false)
+  const [reused, setReused] = useState(0)
   const touchedRef = useRef(false)
   const [jobId, setJobId] = useState<string | null>(null)
   const games = gamesForCount(useBatchGames(jobId), progress.total)
@@ -154,6 +157,7 @@ export default function AnalyzingPage() {
             calibrationLevel: session!.calibrationLevel,
             timeControlFilter: session!.timeControlFilter ?? 'rapid_blitz',
             sessionToken: session!.sessionToken,
+            older: session!.older,
           }),
         })
 
@@ -164,16 +168,18 @@ export default function AnalyzingPage() {
           return
         }
 
-        const data = (await res.json()) as { jobId: string; authed?: boolean; foreign?: boolean; alreadyRunning?: boolean }
+        const data = (await res.json()) as { jobId: string; authed?: boolean; foreign?: boolean; alreadyRunning?: boolean; reused?: number; reportId?: string }
         if (cancelled) return
+        if (data.reportId) return router.replace(reportHref(true, data.reportId))
         const authed = data.authed ?? !session!.sessionToken
         setAlreadyRunning(authed && data.alreadyRunning === true)
+        setReused(data.reused ?? 0)
 
         const raw = localStorage.getItem('chessics_session')
         if (raw) {
           try {
             const stored = JSON.parse(raw) as ChessicsSession
-            localStorage.setItem('chessics_session', JSON.stringify({ ...stored, jobId: data.jobId, authed, ...(data.foreign ? { foreign: true } : {}) }))
+            localStorage.setItem('chessics_session', JSON.stringify({ ...stored, jobId: data.jobId, authed, reused: data.reused, ...(data.foreign ? { foreign: true } : {}) }))
           } catch {  }
         }
 
@@ -192,6 +198,7 @@ export default function AnalyzingPage() {
       if (cancelled) return
       const authed = session!.authed ?? !session!.sessionToken
       if (plan.kind === 'resume') {
+        setReused(session!.reused ?? 0)
         setStages(['complete', 'pending', 'pending', 'pending'])
         setWait({ message: 'Checking the progress of your analysis.', estimate: INITIAL_ESTIMATE })
         startPolling(plan.jobId, authed)
@@ -222,6 +229,7 @@ export default function AnalyzingPage() {
       readyHref={readyHref}
       puzzles={FLAGS.waitingPuzzles}
       alreadyRunning={alreadyRunning}
+      reused={reused}
       onTouched={() => {
         touchedRef.current = true
       }}

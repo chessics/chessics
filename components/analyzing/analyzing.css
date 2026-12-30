@@ -21,7 +21,7 @@
 @media (max-width: 359px) { .wait-reading h1 { font-size: 30px; } }
 .wait-status { min-height: 48px; margin-top: 12px; font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .wait-status p { font-weight: 500; color: var(--text); }
-.wait-status p + p { font-weight: 400; }
+.wait-status p + p, .wait-status .wait-reused { font-weight: 400; color: var(--text-muted); }
 .wait-status p + p, .wait-note { color: var(--text-muted); }
 .wait-note { font-size: 14px; line-height: 1.45; text-wrap: pretty; }
 .wait-note[data-over] { visibility: hidden; }

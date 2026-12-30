@@ -174,19 +174,48 @@ export async function fetchOlder(
   return { inserted: await insertNewGames(a.supabase, a.userId, games, a.accountId, a.onStored), complete }
 }
 
-export async function nextBatchGames(
-  supabase: SupabaseClient,
-  userId: string,
-  batchSize: number,
-  accountId?: string
-): Promise<Array<{ id: string; user_rating_at_time: number | null }>> {
+export interface ReportGame {
+  id: string
+  user_rating_at_time: number | null
+  is_analyzed: boolean | null
+}
+
+export async function analysedUpTo(supabase: SupabaseClient, userId: string, platform: Platform, accountId?: string): Promise<string | null> {
   const { data, error } = await onAccount(
-    supabase.from('games').select('id, user_rating_at_time').eq('user_id', userId),
+    supabase.from('games').select('played_at').eq('user_id', userId).eq('platform', platform),
     accountId
   )
-    .eq('is_analyzed', false)
+    .eq('is_analyzed', true)
+    .not('played_at', 'is', null)
     .order('played_at', { ascending: false })
-    .limit(batchSize)
-  if (error) throw new ImportWriteError(`read unanalysed: ${error.message}`)
-  return (data ?? []) as Array<{ id: string; user_rating_at_time: number | null }>
+    .limit(1)
+  if (error) throw new ImportWriteError(`read newest analysed: ${error.message}`)
+  return (data as Array<{ played_at: string }> | null)?.[0]?.played_at ?? null
+}
+
+interface GameQuery<Q> {
+  eq(column: string, value: boolean): Q
+  lt(column: string, value: string): Q
+  order(column: string, options: { ascending: boolean }): Q
+}
+
+export function takenByReport<Q extends GameQuery<Q>>(games: Q, older: boolean, upTo: string | null): Q {
+  let query = games
+  if (older) query = query.eq('is_analyzed', false)
+  if (older && upTo) query = query.lt('played_at', upTo)
+  return query.order('played_at', { ascending: false })
+}
+
+export async function reportGames(
+  a: Pick<AccountImportArgs, 'supabase' | 'userId' | 'platform' | 'accountId'> & { batchSize: number; older?: boolean }
+): Promise<ReportGame[]> {
+  const older = a.older === true
+  const upTo = older ? await analysedUpTo(a.supabase, a.userId, a.platform, a.accountId) : null
+  const games = onAccount(
+    a.supabase.from('games').select('id, user_rating_at_time, is_analyzed').eq('user_id', a.userId).eq('platform', a.platform),
+    a.accountId
+  )
+  const { data, error } = await takenByReport(games, older, upTo).limit(a.batchSize)
+  if (error) throw new ImportWriteError(`read the report's games: ${error.message}`)
+  return (data ?? []) as ReportGame[]
 }

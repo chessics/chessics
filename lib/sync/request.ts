@@ -28,6 +28,7 @@ export interface SyncRequest {
   calibrationLevel: number | undefined
   sessionToken: string | undefined
   timeControlFilter: TimeControlFilter
+  older: boolean
 }
 
 export function parseSyncBody(raw: unknown): SyncRequest | string {
@@ -67,5 +68,6 @@ export function parseSyncBody(raw: unknown): SyncRequest | string {
     calibrationLevel: calibrationLevel as number | undefined,
     sessionToken: sessionToken as string | undefined,
     timeControlFilter: timeControlFilter as TimeControlFilter,
+    older: b.older === true,
   }
 }

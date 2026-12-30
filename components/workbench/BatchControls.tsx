@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { loadClient } from '@/lib/supabase/lazy-client'
 import { ANALYZE_MORE_ID } from '@/lib/diagnosis/verdict'
@@ -121,7 +122,7 @@ export default function BatchControls({
     <div id={ANALYZE_MORE_ID} className="flex flex-col gap-5 p-5" style={{ borderTop: '1px solid var(--border)' }}>
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-          {isGuest ? 'Sign up to analyze more games' : 'Analyze more games'}
+          {isGuest ? 'Sign up to analyze more games' : <>New report on your newest games, or <Link href="/analyze?older=1" className="underline underline-offset-4" style={{ color: 'var(--text)' }}>older ones</Link></>}
         </p>
         <div className="flex flex-wrap gap-2">
           {[25, 50, 100].map((n) => (
@@ -138,7 +139,7 @@ export default function BatchControls({
                 cursor: isGuest || who ? 'pointer' : 'not-allowed',
               }}
             >
-              {starting === n ? 'Starting…' : `Analyze ${n} more`}
+              {starting === n ? 'Starting…' : isGuest ? `Analyze ${n} more` : `Newest ${n}`}
             </button>
           ))}
         </div>

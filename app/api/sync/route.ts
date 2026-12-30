@@ -20,6 +20,7 @@ import { onAccount, syncTarget } from '@/lib/accounts/rules'
 import { activeCookie } from '@/lib/accounts/cookie'
 import { QUEUED_STATUS_TTL_S } from '@/lib/sync/job-status'
 import { batchKey, findRunning, reuseKey, guestShareKey, RUNNING_TTL_S, SHARE_TTL_S, shareGuestResult, takeRunning, type Found } from '@/lib/sync/running'
+import { sameGamesReport } from '@/lib/sync/finish'
 import { BATCH_GAMES_TTL_S, batchGameIdsKey, batchGamesKey, storedBatchGame } from '@/lib/sync/batch-games'
 
 export const maxDuration = 30
@@ -104,7 +105,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (typeof parsed === 'string') {
     return NextResponse.json({ error: parsed }, { status: 400 })
   }
-  const { username, platform, batchSize, calibrationLevel, sessionToken, timeControlFilter } = parsed
+  const { username, platform, batchSize, calibrationLevel, sessionToken, timeControlFilter, older } = parsed
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -188,6 +189,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   let ratingsOf: Array<number | null>
   let gameCount: number
+  let newGames: number
+  let reportIds: string[] = []
   let guestGames: AnyGame[] | null = null
   let libraryIds: string[] = []
   if (accountUserId) {
@@ -202,6 +205,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         accountId,
         batchSize,
         filter: timeControlFilter,
+        older,
         deadline: startedAt + IMPORT_BUDGET_MS,
       })
     } catch (err) {
@@ -211,14 +215,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (batch.games.length === 0) {
       if (batch.fetchError) return fetchErrorResponse(batch.fetchError)
       if (batch.cut) return NextResponse.json({ error: 'no_recent_rapid_blitz_games' }, { status: 422 })
-      if (await libraryHasGames(supabase, accountUserId, accountId)) {
+      if (older && await libraryHasGames(supabase, accountUserId, accountId)) {
         return NextResponse.json({ error: ALL_GAMES_ANALYSED }, { status: 422 })
       }
       return NextResponse.json({ error: noGamesCode(timeControlFilter) }, { status: 422 })
     }
     ratingsOf = batch.games.map((g) => g.user_rating_at_time)
-    gameCount = batch.games.length
-    libraryIds = batch.games.map((g) => g.id)
+    reportIds = batch.games.map((g) => g.id)
+    const fresh = batch.games.filter((g) => !g.is_analyzed).map((g) => g.id)
+    newGames = fresh.length
+    libraryIds = fresh.length > 0 ? fresh : reportIds
+    gameCount = libraryIds.length
   } else {
     let games: AnyGame[]
     try {
@@ -239,7 +246,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     guestGames = games
     ratingsOf = games.map((g) => g.user_rating_at_time)
-    gameCount = games.length
+    gameCount = newGames = games.length
   }
 
   const jobId = crypto.randomUUID()
@@ -260,6 +267,22 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       .maybeSingle()
     if (prof?.preferred_calibration_override !== null && prof?.preferred_calibration_override !== undefined) {
       finalCalibration = prof.preferred_calibration_override
+    }
+  }
+
+  if (accountUserId && newGames === 0) {
+    const { data: reports } = await supabase
+      .from('batch_reports')
+      .select('id, game_ids')
+      .eq('user_id', accountUserId)
+      .eq('calibration_level_used', finalCalibration)
+      .order('generated_at', { ascending: false })
+      .limit(30)
+    const reportId = sameGamesReport(Array.isArray(reports) ? reports : [], reportIds)
+    if (reportId) {
+      const res = NextResponse.json({ reportId })
+      if (accountId) res.cookies.set(activeCookie(accountId))
+      return res
     }
   }
 
@@ -286,7 +309,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   const caller = userId ? { userId } : { headers: req.headers }
-  const day = await checkLimits(newAnalysisChecks(caller, gameCount))
+  const day = await checkLimits(newAnalysisChecks(caller, newGames))
   if (!day.allowed) return tooManyRequests(day)
 
   const key = (shareKey ?? batchOf)!
@@ -328,8 +351,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         caller: callerKey(caller),
         ...(guestGames ? { reuseKey: reuseKey(platform, username, finalCalibration) } : {}),
         ...(accountUserId && accountId ? { accountId } : {}),
+        ...(accountUserId ? { gameIds: reportIds } : {}),
         sessionToken: sessionToken ?? null,
-        gameCount,
+        gameCount: newGames,
         queuedAt: new Date().toISOString(),
       })
     )
@@ -364,6 +388,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     authed: !!accountUserId,
     ...(userId && !accountUserId ? { foreign: true } : {}),
     estimatedMinutes: estimatedMinutes(gameCount),
+    ...(accountUserId && newGames > 0 && reportIds.length > newGames ? { reused: reportIds.length - newGames } : {}),
   })
   if (accountUserId && accountId) res.cookies.set(activeCookie(accountId))
   return res

@@ -120,7 +120,8 @@ export function newAnalysisChecks(caller: { userId: string } | { headers: Header
   const site = { rule: RATE_LIMITS.allAnalyses, key: SITE_KEY }
   if ('userId' in caller) {
     const key = userKey(caller.userId)
-    return [{ rule: RATE_LIMITS.userDay, key }, { rule: RATE_LIMITS.userGamesDay, key, cost: games }, site]
+    const day = games > 0 ? [{ rule: RATE_LIMITS.userGamesDay, key, cost: games }] : []
+    return [{ rule: RATE_LIMITS.userDay, key }, ...day, site]
   }
   return [{ rule: RATE_LIMITS.guestDay, key: ipKey(caller.headers) }, { rule: RATE_LIMITS.guestAnalyses, key: SITE_KEY }, site]
 }

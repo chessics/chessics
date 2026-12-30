@@ -9,6 +9,11 @@ export function reportHref(authed: boolean, reportId: string | null = null): str
   return reportId ? `/workbench/batch/${reportId}` : '/reports'
 }
 
+export function sameGamesReport(reports: { id: string; game_ids: string[] | null }[], ids: string[]): string | null {
+  const asked = new Set(ids)
+  return reports.find((r) => r.game_ids?.length === asked.size && r.game_ids.every((id) => asked.has(id)))?.id ?? null
+}
+
 export function reportOfGames(reports: { id: string; game_ids: string[] | null }[], ids: string[]): string | null {
   const job = new Set(ids)
   return reports.find((r) => r.game_ids?.some((id) => job.has(id)))?.id ?? null

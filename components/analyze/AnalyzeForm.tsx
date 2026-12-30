@@ -38,6 +38,7 @@ export default function AnalyzeForm({
   linked,
   waiting: storedCount,
   upNext: stored,
+  older = false,
   live,
   calibrationLevel,
   errorCode,
@@ -48,6 +49,7 @@ export default function AnalyzeForm({
   linked: boolean
   waiting: Record<string, number>
   upNext: Record<string, WaitingGame[]>
+  older?: boolean
   live: boolean
   calibrationLevel: number
   errorCode: string | null
@@ -81,6 +83,8 @@ export default function AnalyzeForm({
   const missing = Math.max(0, size - (count ?? 0))
   const site = PLATFORM_LABEL[account?.platform ?? platform]
   const results = tally(batch)
+  const done = batch.filter((g) => g.analyzed).length
+  const fresh = batch.length - done
   const newest = batch[0]
   const mark = [pointed, held].find((r) => r && results.some((t) => t.result === r)) ?? null
   useEffect(() => setHeld(null), [accountId])
@@ -94,8 +98,9 @@ export default function AnalyzeForm({
   const unsettled = settled ? undefined : ''
 
   const arrived = account ? added[account.id] ?? 0 : 0
-  const news =
-    arrived > 0
+  const news = older
+    ? 'Older games you haven’t analyzed yet.'
+    : arrived > 0
       ? `${countNoun(arrived, 'new game')} added`
       : !live || account?.id !== activeId || check.phase === 'idle'
         ? 'Newer games are added when you start.'
@@ -106,6 +111,10 @@ export default function AnalyzeForm({
             : 'No new games'
 
   async function analyzeOne(g: WaitingGame): Promise<string | null> {
+    if (g.analyzed) {
+      router.push(`/games/${g.id}/review`)
+      return null
+    }
     const failed = 'Couldn’t start that game. Try again.'
     try {
       const res = await fetch('/api/analyze/game', {
@@ -161,7 +170,7 @@ export default function AnalyzeForm({
     try {
       localStorage.setItem(
         'chessics_session',
-        JSON.stringify(analyzeSession({ ...who, batchSize: size, timeControlFilter: filter, calibrationLevel }))
+        JSON.stringify(analyzeSession({ ...who, batchSize: size, timeControlFilter: filter, calibrationLevel, older }))
       )
     } catch {
       setStarting(false)
@@ -229,10 +238,16 @@ export default function AnalyzeForm({
       </div>
 
       <div className="analyze-controls">
+        {!noAccount && (
+          <nav aria-label="Which games" className="analyze-segments">
+            <Link href="/analyze" replace scroll={false} aria-current={older ? undefined : 'true'}>Newest games</Link>
+            <Link href="/analyze?older=1" replace scroll={false} aria-current={older ? 'true' : undefined}>Older games</Link>
+          </nav>
+        )}
         <fieldset className="analyze-sizes" style={{ '--at': BATCH_CHOICES.indexOf(size) } as React.CSSProperties}>
           <legend>
             How many games
-            {count !== undefined && count > 0 && <span>{count} waiting</span>}
+            {count !== undefined && count > 0 && <span>{count} {older ? 'waiting' : 'in your library'}</span>}
           </legend>
           <div>
             {BATCH_CHOICES.map((n) => (
@@ -248,11 +263,12 @@ export default function AnalyzeForm({
           <div className="analyze-batch">
             {count === 0 && (
               <div data-unsettled={unsettled}>
-                <p className="analyze-dates">No games waiting</p>
-                <p>Every game in your library is analyzed.</p>
+                <p className="analyze-dates">{older ? 'No older games waiting' : 'No games yet'}</p>
+                <p>{older ? 'Every older game in your library is analyzed.' : 'Your library is empty.'}</p>
               </div>
             )}
             {batch.length > 0 && <p className="analyze-dates">{dateSpan(batch, timeZone)}</p>}
+            {done > 0 && <p>{fresh > 0 ? `${fresh} new, ${done} already analyzed` : `${done === 1 ? 'It is' : `All ${done} are`} already analyzed`}</p>}
             {results.length > 0 && (
               <div className="analyze-tally" role="group" aria-label="Point out on the boards">
                 {results.map((t) => (
@@ -292,7 +308,9 @@ export default function AnalyzeForm({
           {starting ? 'Starting…' : `Analyze ${size} games`}
         </button>
         <p className="analyze-after">
-          You get one report. {size === 100 ? 'It can take several minutes.' : 'More games make habits clearer.'}
+          {size - done === 0
+            ? 'Nothing new to check, so your report is quick.'
+            : `You get one report. ${done > 0 ? 'Games already analyzed are reused.' : size === 100 ? 'It can take several minutes.' : 'More games make habits clearer.'}`}
         </p>
         {!noAccount && (
           <p className="analyze-after">
@@ -313,7 +331,7 @@ export default function AnalyzeForm({
 
       {newest?.result && (
         <p className="analyze-caption">
-          The largest board is your newest game, {AGAINST[newest.result]} {newest.opponent ?? 'an unknown opponent'}
+          The largest board is {older ? 'the newest of these' : 'your newest game'}, {AGAINST[newest.result]} {newest.opponent ?? 'an unknown opponent'}
           {newest.playedAt && ` on ${dateSpan([newest], timeZone)}`}.
         </p>
       )}

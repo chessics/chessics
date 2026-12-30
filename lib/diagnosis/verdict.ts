@@ -1,6 +1,7 @@
 import { sentenceCase, type GroupFacts } from './finding'
 import { tagSentences } from './tag-sentences'
 import { countNoun } from '../count-noun'
+import type { ReportHeadline } from '../report/headline'
 import { outOfNowhereSentence } from './out-of-nowhere'
 
 export const ANALYZE_MORE_ID = 'analyze-more'
@@ -17,12 +18,19 @@ export interface Verdict {
   needsMoreGames: boolean
   also?: string
   suddenLeads?: true
+  line?: string
 }
 
 const withAlso = (v: Verdict, also: string | null): Verdict => (also ? { ...v, also } : v)
 
 export interface VerdictOptions {
   suddenFirst?: boolean
+  headline?: Pick<ReportHeadline, 'text' | 'line' | 'kind'> | null
+}
+
+function suddenVerdict(counted: string, needsMoreGames: boolean, { suddenFirst, headline }: VerdictOptions): Verdict {
+  if (!suddenFirst || !headline) return { text: counted, needsMoreGames, suddenLeads: true }
+  return { text: headline.text, needsMoreGames: headline.kind === 'one', suddenLeads: true, ...(headline.line ? { line: headline.line } : {}) }
 }
 
 export function verdictFor(stored: string | null, recurring: boolean): Verdict | null {
@@ -53,14 +61,15 @@ export function noHabitVerdict(
   const chainGames = chainCount ?? new Set(recounted.flatMap((g) => g.gameIds)).size
   const chain = earlierMistakeVerdict(recounted, gameCount, chainGames)
   const nowhere = outOfNowhere == null ? null : outOfNowhereSentence(outOfNowhere, gameCount)
-  if (nowhere && (options.suddenFirst || outOfNowhere! > chainGames)) return withAlso({ text: nowhere, needsMoreGames: true, suddenLeads: true }, chain)
-  return withAlso({ text: chain ?? NO_HABIT_VERDICT, needsMoreGames: true }, nowhere)
+  if (nowhere && (options.suddenFirst || outOfNowhere! > chainGames)) return withAlso(suddenVerdict(nowhere, true, options), chain)
+  const clean = options.suddenFirst && outOfNowhere === 0 ? `No blunder put you behind in ${gameCount === 1 ? 'this game' : `these ${gameCount} games`}.` : NO_HABIT_VERDICT
+  return withAlso({ text: chain ?? clean, needsMoreGames: true }, nowhere)
 }
 
 export function habitHeadline(head: GroupFacts, gameCount: number, outOfNowhere?: number | null, options: VerdictOptions = {}): Verdict {
   const nowhere = outOfNowhere == null ? null : outOfNowhereSentence(outOfNowhere, gameCount)
   const habit = habitVerdict(head.tag, head.label, head.frequency, gameCount)
-  if (nowhere && (options.suddenFirst || outOfNowhere! > head.frequency)) return { text: nowhere, needsMoreGames: false, also: habit, suddenLeads: true }
+  if (nowhere && (options.suddenFirst || outOfNowhere! > head.frequency)) return { ...suddenVerdict(nowhere, false, options), also: habit }
   return withAlso({ text: habit, needsMoreGames: false }, nowhere)
 }
 

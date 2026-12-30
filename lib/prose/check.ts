@@ -10,7 +10,7 @@ import { standAloneExplanation } from '../review/chain-roots'
 import { sentenceCase, type GroupFacts } from '../diagnosis/finding'
 import { groupChanged } from '../diagnosis/recount'
 import { countNoun } from '../count-noun'
-import { habitHeadline, noHabitVerdict, withoutEmDash, type Verdict } from '../diagnosis/verdict'
+import { habitHeadline, noHabitVerdict, withoutEmDash, type Verdict, type VerdictOptions } from '../diagnosis/verdict'
 
 type Color = 'white' | 'black'
 type Result = 'win' | 'loss' | 'draw'
@@ -215,6 +215,7 @@ export interface BatchProseInput {
   outOfNowhere?: number | null
   chainGames?: number | null
   suddenFirst?: boolean
+  headline?: VerdictOptions['headline']
 }
 
 export interface BatchProse {
@@ -237,7 +238,7 @@ export function checkBatchProse(input: BatchProseInput): BatchProse {
   const ctxFor = (ids: readonly string[] | null): SentenceContext => ({ sans, userColor: null, results: ids ? resultsOf(ids) : null })
 
   let verdict: Verdict | null
-  const options = { suddenFirst: input.suddenFirst === true }
+  const options: VerdictOptions = { suddenFirst: input.suddenFirst === true, headline: input.headline }
   if (!head) verdict = noHabitVerdict(input.recounted, input.gameCount, input.outOfNowhere, input.chainGames, options)
   else {
     verdict = habitHeadline(head, input.gameCount, input.outOfNowhere, options)

@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { Redis } from '@upstash/redis'
+import { parseHeadline, type ReportHeadline } from '@/lib/report/headline'
 import type { BatchPatternGroup } from '@/lib/supabase/types'
 
-export const RECOUNT_RULES_SHA = '4925ecd9e7763dfb01f3b118e75294032b3d33da4447c72228641322bd5120d5'
+export const RECOUNT_RULES_SHA = '7a774d665aa507c1a2b7bc786e1d29aad873d1542743ca406cedcdc394c86dad'
 
 export const RECOUNT_TTL_S = 7 * 24 * 60 * 60
 
@@ -12,6 +13,7 @@ export interface CachedRecount {
   groups: BatchPatternGroup[]
   chainGames: number
   outOfNowhere: string[]
+  headline?: ReportHeadline | null
 }
 
 export interface RecountStore {
@@ -72,7 +74,9 @@ export function parseCachedRecount(raw: unknown, fingerprint: string): CachedRec
   if (!Array.isArray(groups) || !groups.every(isGroup)) return null
   if (typeof chainGames !== 'number' || !Number.isInteger(chainGames) || chainGames < 0) return null
   if (!Array.isArray(outOfNowhere) || !outOfNowhere.every((id) => typeof id === 'string')) return null
-  return { groups, chainGames, outOfNowhere }
+  if (r.headline === undefined) return { groups, chainGames, outOfNowhere }
+  const headline = parseHeadline(r.headline)
+  return headline === undefined ? null : { groups, chainGames, outOfNowhere, headline }
 }
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {

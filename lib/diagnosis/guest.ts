@@ -3,7 +3,7 @@ import type { CourseMove } from '../course/course'
 import type { InstanceFacts } from './finding'
 import { evalCp } from '../eval-cp'
 import { boardRejects, makeInstance, noteStandAlone, notARealChain, type MoveFacts, type StandAloneByTag } from './instance'
-import { suddenBlunderInstances } from './out-of-nowhere'
+import { firstPerGame, reportBlunders, type ReportBlunders } from './out-of-nowhere'
 import { hasEngineEvals, sittingReport, type BlunderMove, type HistoryGame, type ScopeGame, type SittingReport } from './sittings'
 
 const gameMoves = (g: GuestSessionResult['games'][number]) =>
@@ -95,7 +95,9 @@ export function guestFatigue(result: GuestSessionResult): SittingReport | null {
   return sittingReport(history, scope, blunders, 'report')
 }
 
-export function guestSuddenBlunders(result: GuestSessionResult): InstanceFacts[] {
+export const guestSuddenBlunders = (result: GuestSessionResult): InstanceFacts[] => firstPerGame(guestBlunders(result).sudden)
+
+export function guestBlunders(result: GuestSessionResult): ReportBlunders {
   const games = result.games.map((g) => ({
     id: g.analysis_data.gameId,
     played_at: g.played_at,
@@ -115,7 +117,7 @@ export function guestSuddenBlunders(result: GuestSessionResult): InstanceFacts[]
         evalAfter: m.eval_after,
       }))
   )
-  return suddenBlunderInstances(games, blunders)
+  return reportBlunders(games, blunders)
 }
 
 export function guestLeadMoves(result: GuestSessionResult): CourseMove[] {

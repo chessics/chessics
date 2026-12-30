@@ -49,19 +49,21 @@ export interface SuddenGame {
 }
 
 export function suddenBlunderInstances(games: readonly SuddenGame[], blunders: readonly SuddenBlunderMove[]): InstanceFacts[] {
+  return firstPerGame(instancesOf(games, blunders, breaksAFinePosition))
+}
+
+function instancesOf(
+  games: readonly SuddenGame[],
+  blunders: readonly SuddenBlunderMove[],
+  counts: (m: SuddenBlunderMove, c: 'white' | 'black') => boolean
+): InstanceFacts[] {
   const byId = new Map(games.map((g) => [g.id, g]))
-  const first = new Map<string, SuddenBlunderMove>()
-  for (const m of blunders) {
+  return blunders.flatMap((m) => {
     const g = byId.get(m.gameId)
-    if (!g?.user_color || !breaksAFinePosition(m, g.user_color)) continue
-    const prev = first.get(m.gameId)
-    if (!prev || m.ply < prev.ply) first.set(m.gameId, m)
-  }
-  return Array.from(first.values()).map((m) => {
-    const g = byId.get(m.gameId)!
-    const c = g.user_color!
+    const c = g?.user_color
+    if (!g || !c || !counts(m, c)) return []
     const sq = rootSquares(m.fenBefore, m.san)
-    return {
+    return [{
       gameId: g.id,
       rootPly: m.ply,
       rootSan: m.san,
@@ -74,8 +76,32 @@ export function suddenBlunderInstances(games: readonly SuddenGame[], blunders: r
       result: g.result,
       beforeCp: toUserEval(m.evalBefore!, c),
       afterCp: toUserEval(m.evalAfter!, c),
-    }
+    }]
   })
+}
+
+export function firstPerGame(instances: readonly InstanceFacts[]): InstanceFacts[] {
+  const first = new Map<string, InstanceFacts>()
+  for (const i of instances) {
+    const held = first.get(i.gameId)
+    if (!held || i.rootPly < held.rootPly) first.set(i.gameId, i)
+  }
+  return Array.from(first.values())
+}
+
+export const EARLY_PLIES = 20
+
+export interface ReportBlunders {
+  sudden: InstanceFacts[]
+  early: InstanceFacts[]
+}
+
+export function reportBlunders(games: readonly SuddenGame[], blunders: readonly SuddenBlunderMove[]): ReportBlunders {
+  return {
+    sudden: instancesOf(games, blunders, breaksAFinePosition),
+    early: firstPerGame(instancesOf(games, blunders, (m, c) =>
+      m.ply <= EARLY_PLIES && isUserPly(m.ply, c) && !isMateMissWhileWinning(m, c) && isFiniteCp(m.evalBefore) && isFiniteCp(m.evalAfter))),
+  }
 }
 
 export const SUDDEN_TAG = 'sudden_blunder'

@@ -97,9 +97,9 @@ export default function BlunderReport({ report, reviewLinks, sourcesNote, reduce
             )}
             {slice.note && <p className="text-sm pt-1" style={{ color: 'var(--text-muted)' }}>{slice.note}</p>}
           </div>
-          <EvidenceGrid key={slice.id} boards={boards} reducedMotion={reducedMotion} />
+          {boards.length > 0 && <EvidenceGrid key={slice.id} boards={boards} reducedMotion={reducedMotion} />}
           <div className="flex items-baseline gap-x-4 gap-y-1 flex-wrap">
-            {boards.length < slice.n && (
+            {boards.length > 0 && boards.length < slice.n && (
               <p className="text-sm" style={{ color: 'var(--text-dim)' }}>{boards.length} of {slice.n} shown</p>
             )}
             <button type="button" className="diagnosis-door blunder-door text-sm" aria-expanded={doorOpen} aria-controls="diagnosis-sources" onClick={() => setDoorOpen((o) => !o)}>
@@ -119,7 +119,7 @@ export default function BlunderReport({ report, reviewLinks, sourcesNote, reduce
           {table('When it happened', report.when)}
           {open.id !== report.all.id && (
             <button type="button" className="diagnosis-door blunder-door text-sm w-fit" aria-pressed={slice.id === report.all.id} onClick={() => show(report.all.id)} data-slice={report.all.id}>
-              See all {countNoun(report.all.n, 'sudden blunder')}
+              See {report.all.n === 1 ? 'the game' : `all ${report.all.n} games`} with a sudden blunder
             </button>
           )}
         </div>

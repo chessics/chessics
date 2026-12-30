@@ -1,17 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { pgnSanMoves } from '@/lib/clock'
 import { finalBoard } from '@/lib/games/final-board'
-import { loadBatchDiagnosis, suddenBlundersOf } from '@/lib/diagnosis/load'
+import { loadBatchDiagnosis, reportBlundersOf, suddenBlundersOf } from '@/lib/diagnosis/load'
 import type { InstanceFacts } from '@/lib/diagnosis/finding'
-import { outOfNowhereSentence, SUDDEN_TAG } from '@/lib/diagnosis/out-of-nowhere'
+import { firstPerGame, outOfNowhereSentence, SUDDEN_TAG } from '@/lib/diagnosis/out-of-nowhere'
 import { habitVerdict } from '@/lib/diagnosis/verdict'
 import type { BatchPatternGroup, Color, Result } from '@/lib/supabase/types'
 import type { CourseMove } from '@/lib/course/course'
 import { allRows, SUPABASE_MAX_ROWS } from '@/lib/supabase/row-cap'
 import { inPlayOrder } from './game-strip'
+import { lossesIn, reportHeadline, type ReportHeadline } from './headline'
 import { loadLeadMoves } from './lead-moves'
 import { namedGroups } from './named-groups'
-import { boardCaption, leadFacts } from './names'
+import { boardCaption, leadFacts, type BoardFact } from './names'
 import type { Timeline } from './timeline'
 
 export interface TimelineRow {
@@ -48,8 +49,9 @@ export function suddenLead(leads: readonly InstanceFacts[] | null, gameCount: nu
   return text ? { text, tag: SUDDEN_TAG } : null
 }
 
-export function timelineOf(rows: readonly TimelineRow[], leads: readonly InstanceFacts[] | null, moves: readonly CourseMove[] | null, marks: 'sudden' | 'habit' = 'sudden', lead: Timeline['lead'] = suddenLead(leads, rows.length)): Timeline {
-  const facts = leadFacts(leads ?? [], moves)
+export const namedLead = (h: ReportHeadline | null): Timeline['lead'] => h && { text: h.text, tag: h.slice, ...(h.line ? { line: h.line } : {}) }
+
+export function timelineOf(rows: readonly TimelineRow[], leads: readonly InstanceFacts[] | null, moves: readonly CourseMove[] | null, marks: 'sudden' | 'habit' = 'sudden', lead: Timeline['lead'] = suddenLead(leads, rows.length), facts: ReadonlyMap<InstanceFacts, BoardFact> = leadFacts(leads ?? [], moves)): Timeline {
   const slips = new Map((leads ?? []).map((l) => [l.gameId, l]))
   return {
     marks: leads && marks,
@@ -104,7 +106,8 @@ export async function loadTimeline(
   ])
   if (games.error) throw new Error(games.error.message)
   const rows = (games.data ?? []) as TimelineRow[]
-  const leads = blunders.error ? null : leadsOf(rows, blunders.data)
+  const counted = blunders.error ? null : reportBlundersOf([...rows] as Parameters<typeof reportBlundersOf>[0], blunders.data)
+  const leads = counted && firstPerGame(counted.sudden)
   const gameCount = report.game_count ?? ids.length
   const groups = report.pattern_groups ?? []
   if (leads?.length === 0 && groups.some((g) => g.recurring)) {
@@ -117,5 +120,9 @@ export async function loadTimeline(
       if (head && habit.length > 0) return timelineOf(rows, habit, null, 'habit', { text: habitVerdict(head.tag, head.label, head.frequency, gameCount), tag: head.tag })
     }
   }
-  return timelineOf(rows, leads, leads && (await loadLeadMoves(supabase, leads)), 'sudden', suddenLead(leads, gameCount))
+  const wanted = v2 ? counted?.sudden : leads
+  const moves = wanted ? await loadLeadMoves(supabase, wanted) : null
+  const facts = leadFacts(wanted ?? [], moves)
+  const lead = v2 && counted ? namedLead(reportHeadline({ ...counted, facts, gameCount, losses: lossesIn(rows) })) : suddenLead(leads, gameCount)
+  return timelineOf(rows, leads, moves, 'sudden', lead, facts)
 }

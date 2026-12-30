@@ -26,7 +26,7 @@ export interface TimelineGame {
 export interface Timeline {
   games: TimelineGame[]
   marks: 'sudden' | 'habit' | null
-  lead: { text: string; tag: string } | null
+  lead: { text: string; tag: string;  line?: string } | null
 }
 
 export const markedIn = (games: readonly Pick<TimelineGame, 'moment'>[]) => games.filter((g) => g.moment !== null).length
@@ -135,6 +135,6 @@ export const lineHref = (g: Pick<TimelineGame, 'id' | 'moment'>) =>
   `/games/${g.id}/review${g.moment ? `?chain=${g.moment.ply}` : ''}`
 
 export function headlineDoor(text: string): { before: string; door: string; after: string } | null {
-  const m = /^(.*?)(\d+ of your \d+ games?)(.*)$/.exec(text)
+  const m = /^(.*?)(\d+ of your \d+ (?:games?|losses)|all \d+ of your losses)(.*)$/.exec(text) ?? /^(.*?)([Mm]ove \d+)(.*)$/.exec(text)
   return m ? { before: m[1]!, door: m[2]!, after: m[3]! } : null
 }

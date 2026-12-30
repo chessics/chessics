@@ -14,8 +14,9 @@ import BatchControls from '@/components/workbench/BatchControls'
 import Diagnosis from '@/components/diagnosis/Diagnosis'
 import SittingLine from '@/components/diagnosis/SittingLine'
 import { PROSE_MEASURE, REPORT_COLUMN } from '@/components/report/column'
+import { lossesIn } from '@/lib/report/headline'
 import { headlineGameIds, withoutStripResults } from '@/lib/report/game-strip'
-import { loadBatchDiagnosis, startDiagnosisReads, suddenBlundersOf } from '@/lib/diagnosis/load'
+import { loadBatchDiagnosis, reportBlundersOf, startDiagnosisReads } from '@/lib/diagnosis/load'
 import { buildFindings } from '@/lib/diagnosis/finding'
 import { reportFindings } from '@/lib/report/spine'
 import { blunderReport } from '@/lib/report/blunder-report'
@@ -111,7 +112,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
   )
   const v2 = reportV2Enabled()
   const leadsRead = v2
-    ? diagnosisReads.blunders.then(({ data, error }) => (error ? null : suddenBlundersOf(diagnosisGames, data)))
+    ? diagnosisReads.blunders.then(({ data, error }) => (error ? null : reportBlundersOf(diagnosisGames, data).sudden))
     : Promise.resolve(null)
   const leadMovesRead = leadsRead.then((leads) => leads && loadLeadMoves(supabase, leads))
   const leadPgnsRead = leadsRead.then((leads) => (leads ? loadLeadPgns(supabase, leads) : new Map<string, string | null>()))
@@ -127,7 +128,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
     { reads: diagnosisReads, chains }
   )
   const [diagnosis, delta] = await Promise.all([diagnosisRead, readDelta()])
-  const { instances, outOfNowhere, chainGames, chainGameIds, suddenBlunders } = diagnosis
+  const { instances, outOfNowhere, chainGames, chainGameIds, suddenBlunders, blunders: counted } = diagnosis
   const groups = namedGroups(diagnosis.groups, v2)
 
   const syncedRating =
@@ -145,6 +146,16 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
   const platformUsername = profile?.chess_com_username ?? profile?.lichess_username ?? fromGames?.username ?? null
 
   const storedVerdict = storedGroups.find((g) => g.recurring)?.insight ?? batch.claude_narrative?.split(/(?<=[.!?])\s+/)[0] ?? null
+  const blunders = v2 && counted
+    ? blunderReport({
+        ...counted,
+        gameCount: batch.game_count,
+        losses: lossesIn(orderedGames),
+        moves: await leadMovesRead,
+        pgns: await leadPgnsRead,
+        chapterLinks: chaptersEnabled(),
+      })
+    : null
   const prose = checkBatchProse({
     storedVerdict,
     narrative: batch.claude_narrative,
@@ -156,27 +167,17 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
     outOfNowhere: outOfNowhere?.length ?? null,
     chainGames,
     suddenFirst: v2,
+    headline: blunders?.headline,
   })
   const verdict = prose.verdict
-  const v2SuddenLead = v2 && !!verdict?.suddenLeads
 
-  const leadMoves = v2SuddenLead ? await leadMovesRead : null
   const fatigue = await fatigueRead
   const affected = headlineGameIds({
     suddenLeads: !!verdict?.suddenLeads,
-    suddenGameIds: suddenBlunders.map((i) => i.gameId),
+    suddenGameIds: blunders?.headline.gameIds ?? suddenBlunders.map((i) => i.gameId),
     recounted: groups,
     chainGameIds,
   })
-  const blunders = v2SuddenLead
-    ? blunderReport({
-        sudden: suddenBlunders,
-        gameCount: batch.game_count,
-        moves: leadMoves,
-        pgns: await leadPgnsRead,
-        chapterLinks: chaptersEnabled(),
-      })
-    : null
   const findings = blunders ? [] : withoutStripResults(
     reportFindings({
       verdict,
@@ -207,12 +208,13 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
         <GameStrip
           reportId={batch.id}
           verdict={verdict?.text ?? null}
-          fixedHeadlineCount={v2SuddenLead}
+          fixedHeadlineCount={!!blunders}
           games={stripGames}
           headlineIds={Array.from(affected)}
           reviewLinks
           restTarget="games-in-batch"
         >
+        {verdict?.line && <p className="text-lg" style={{ color: 'var(--text-muted)' }} data-headline-line>{verdict.line}</p>}
         {verdict?.needsMoreGames && (
           <a
             href={`#${ANALYZE_MORE_ID}`}

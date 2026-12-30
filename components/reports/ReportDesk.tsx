@@ -28,6 +28,7 @@ function OlderReport({ report, first, onBack }: { report: ReportRow; first: numb
           <>{door.before}<Link href={findingHref(report.id, lead!.tag)} prefetch={false}>{door.door}</Link>{door.after}</>
         ) : lead?.text ?? `Your report on ${countNoun(count, 'game')}.`}
       </h2>
+      {lead?.line && <p className="report-line-under">{lead.line}</p>}
       <p className="report-meta" data-older="">
         Report of {new Date(report.generated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone })}
       </p>

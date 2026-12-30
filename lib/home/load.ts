@@ -1,3 +1,4 @@
+import type { ReportHeadline } from '@/lib/report/headline'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { allRows, MAX_IDS_PER_REQUEST } from '@/lib/supabase/row-cap'
 import type { ReportGame } from '@/lib/workbench/early-rows'
@@ -35,6 +36,7 @@ export interface HomeHabit {
   lossesOnly?: boolean
   lost: string[] | null
   rest: string | null
+  said?: { text: string; slice: string; where: string;  of: number }
 }
 
 export interface RecentCard {
@@ -217,14 +219,16 @@ export async function readHome(args: {
 function suddenHeadline(
   games: readonly HomeGame[],
   ids: readonly string[],
-  changes: ReadonlyMap<string, number | null>
-): (HeadlineGroup & { lossesOnly: boolean }) | null {
-  const has = new Set(ids)
+  changes: ReadonlyMap<string, number | null>,
+  named: ReportHeadline | null
+): (HeadlineGroup & Pick<HomeHabit, 'said'> & { lossesOnly: boolean }) | null {
+  const has = new Set(named?.gameIds ?? ids)
   const found = games.filter((g) => has.has(g.id))
   if (found.length === 0) return null
   const losses = found.filter((g) => g.result === 'loss').map((g) => g.id)
   const lossesOnly = !!habitCostLine(habitCost(games, new Set(losses), changes))?.lost.length
-  return { tag: SUDDEN_TAG, label: 'Sudden blunders', gameIds: lossesOnly ? losses : found.map((g) => g.id), lossesOnly }
+  return { tag: SUDDEN_TAG, label: 'Sudden blunders', gameIds: lossesOnly ? losses : found.map((g) => g.id), lossesOnly,
+    ...(named ? { said: { text: named.text, slice: named.slice, where: named.where, of: named.gameIds.length } } : {}) }
 }
 
 export function buildHome(
@@ -233,6 +237,7 @@ export function buildHome(
     accountName: string | null
     headline: HeadlineGroup | null
     suddenGameIds?: string[] | null
+    named?: ReportHeadline | null
     batchId: string | null
     lastSeen: number | null
     now: number
@@ -242,7 +247,7 @@ export function buildHome(
   const { games, moves, lossPgns } = rows
   const from = windowStart(now)
   const changes = ratingChanges(games)
-  const sudden = args.headline ? null : suddenHeadline(games, args.suddenGameIds ?? [], changes)
+  const sudden = args.headline ? null : suddenHeadline(games, args.suddenGameIds ?? [], changes, args.named ?? null)
   const headline = args.headline ?? sudden
   const habitIds = new Set(headline?.gameIds ?? [])
   const inWindow = games.filter((g) => g.played_at && Date.parse(g.played_at) >= from)
@@ -277,6 +282,7 @@ export function buildHome(
       lossesOnly: sudden?.lossesOnly ?? false,
       lost: line ? line.lost : null,
       rest: line ? line.rest : null,
+      ...(sudden?.said ? { said: sudden.said } : {}),
     }
   }
 

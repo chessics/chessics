@@ -13,6 +13,7 @@ import { namedGroups } from '@/lib/report/named-groups'
 import { findingHref } from '@/lib/workbench/finding-link'
 import { SUDDEN_TAG } from '@/lib/diagnosis/out-of-nowhere'
 import { headlineDoor } from '@/lib/report/timeline'
+import type { ReportHeadline } from '@/lib/report/headline'
 
 interface BatchReportSummaryProps {
   latestBatch: {
@@ -32,6 +33,7 @@ interface BatchReportSummaryProps {
   outOfNowhere?: number | null
   chainGames?: number | null
   reportV2?: boolean
+  headline?: ReportHeadline | null
 }
 
 function formatDate(dateStr: string, timeZone: string | undefined): string {
@@ -58,6 +60,7 @@ export default function BatchReportSummary({
   outOfNowhere,
   chainGames,
   reportV2,
+  headline: named,
 }: BatchReportSummaryProps) {
   const timeZone = useDisplayTimeZone()
   if (!latestBatch) {
@@ -101,10 +104,11 @@ export default function BatchReportSummary({
     outOfNowhere,
     chainGames,
     suddenFirst: reportV2 === true,
+    headline: named,
   }).verdict
   const sudden = verdict?.suddenLeads === true
   const counted = new Set(sudden ? [] : (headline?.gameIds ?? []))
-  const tag = sudden ? SUDDEN_TAG : headline?.tag
+  const tag = sudden ? named?.slice ?? SUDDEN_TAG : headline?.tag
   const door = verdict && tag ? headlineDoor(verdict.text) : null
   const rows = reportV2 === true && sudden ? [] : groups.filter((g) => !door || g.tag !== tag).slice(0, 4)
 
@@ -122,6 +126,7 @@ export default function BatchReportSummary({
           ) : verdict.text}
         </h2>
       )}
+      {verdict?.line && <p className="report-line-under">{verdict.line}</p>}
       <p className="report-meta">
         {!door && `${countNoun(latestBatch.game_count, 'game')} · `}{formatDate(latestBatch.generated_at, timeZone)}
         {latestBatch.overall_accuracy !== null && ` · ${latestBatch.overall_accuracy}% accuracy`}

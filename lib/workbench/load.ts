@@ -2,7 +2,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { BatchPatternGroup, BatchReport, Trajectory, UserPattern } from '@/lib/supabase/types'
 import { loadBatchDiagnosis } from '@/lib/diagnosis/load'
 import { one } from '@/lib/supabase/embed'
-import { linkedAccountsEnabled } from '@/lib/flags'
+import { linkedAccountsEnabled, reportV2Enabled } from '@/lib/flags'
+import { lossesIn, type ReportHeadline } from '@/lib/report/headline'
+import { readHeadline } from '@/lib/report/read-headline'
 import { rowsFor, startAnalyses, startScoredGames, type AnalysisRow, type ReportGame, type ScoredGame } from '@/lib/workbench/early-rows'
 import { parseCachedRecount, readRecount, recountFingerprint, recountStore, saveRecount, type RecountStore } from '@/lib/diagnosis/recount-cache'
 import { trajectoriesWithHistory } from '@/lib/workbench/trajectory'
@@ -23,6 +25,7 @@ export interface WorkbenchReport {
   outOfNowhere: number | null
   chainGames: number | null
   suddenGameIds: string[] | null
+  headline: ReportHeadline | null
   loadFailed: boolean
 }
 
@@ -34,7 +37,7 @@ interface ReportOptions {
   onLead?: (row: BatchReport) => void
 }
 
-type HomeReport = Pick<WorkbenchReport, 'scope' | 'recounted' | 'suddenGameIds' | 'loadFailed'> & {
+type HomeReport = Pick<WorkbenchReport, 'scope' | 'recounted' | 'suddenGameIds' | 'headline' | 'loadFailed'> & {
   latestBatch: Pick<BatchReport, 'id' | 'pattern_groups'> | null
 }
 
@@ -59,10 +62,12 @@ async function readReport(
   let outOfNowhere: number | null = null
   let chainGames: number | null = null
   let suddenGameIds: string[] | null = null
+  let headline: ReportHeadline | null = null
+  const v2 = reportV2Enabled()
   let loadFailed = false
 
   const store = options.store !== undefined ? options.store : recountStore()
-  const leadColumns = includeHistory ? '*' : 'id, game_ids, pattern_groups'
+  const leadColumns = includeHistory ? '*' : 'id, game_ids, game_count, pattern_groups'
   const scoredGames = includeHistory ? startScoredGames(supabase, userId, linkedAccountsEnabled()) : null
   const early = {
     scored: scoredGames ?? Promise.resolve(new Map<string, ScoredGame>()),
@@ -182,27 +187,34 @@ async function readReport(
       games.every((g) => g.is_analyzed === true && !!one(g.game_analyses)?.id) &&
       pairs(games.map((g) => ({ id: one(g.game_analyses)?.id, game_id: g.id }))) === pairs(analyses)
     const fingerprint = recountFingerprint({ groups: latestBatch.pattern_groups ?? [], gameIds: ids, games: diagnosisGames, analyses })
-    const cached = rowsRead ? parseCachedRecount(saved.value, fingerprint) : null
+    const held = rowsRead ? parseCachedRecount(saved.value, fingerprint) : null
+    const cached = held && v2 && held.headline === undefined ? null : held
     if (cached) {
       recounted = cached.groups
       outOfNowhere = cached.outOfNowhere.length
       chainGames = cached.chainGames
       suddenGameIds = cached.outOfNowhere
+      headline = (v2 && cached.headline) || null
     } else {
       const diagnosis = await loadBatchDiagnosis(supabase, userId, latestBatch.pattern_groups ?? [], ids, diagnosisGames, analyses, options.verified)
       recounted = diagnosis.groups
       outOfNowhere = diagnosis.outOfNowhere?.length ?? null
       chainGames = diagnosis.chainGames
       suddenGameIds = diagnosis.outOfNowhere
-      if (rowsRead && !saved.failed && diagnosis.complete && diagnosis.outOfNowhere) {
+      const named = v2 && diagnosis.blunders
+        ? await readHeadline(supabase, diagnosis.blunders, latestBatch.game_count ?? ids.length, lossesIn(games))
+        : null
+      headline = named?.headline ?? null
+      if (rowsRead && !saved.failed && diagnosis.complete && diagnosis.outOfNowhere && named?.complete !== false) {
         await saveRecount(store, latestBatch.id, fingerprint, {
           groups: diagnosis.groups,
           chainGames: diagnosis.chainGames,
           outOfNowhere: diagnosis.outOfNowhere,
+          ...(named ? { headline } : {}),
         })
       }
     }
   }
 
-  return { scope, latestBatch, trajectories, allBatches, earlier, results, recounted, outOfNowhere, chainGames, suddenGameIds, loadFailed }
+  return { scope, latestBatch, trajectories, allBatches, earlier, results, recounted, outOfNowhere, chainGames, suddenGameIds, headline, loadFailed }
 }

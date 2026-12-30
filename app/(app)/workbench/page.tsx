@@ -70,6 +70,7 @@ async function readSignedInHome(
         accountName: report.scope.scoped ? report.scope.active?.username ?? null : null,
         headline: top && !(reportV2Enabled() && report.suddenGameIds?.length) ? { tag: top.tag, label: top.label, gameIds: top.gameIds ?? [] } : null,
         suddenGameIds: report.suddenGameIds,
+        named: report.headline,
         batchId: report.latestBatch?.id ?? null,
         lastSeen: lastSeen(),
         now,

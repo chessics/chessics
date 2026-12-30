@@ -1,8 +1,9 @@
 import type { PieceSymbol } from 'chess.js'
 import { countNoun } from '../count-noun'
-import { CHAPTERS, WINNING_CP, type ChapterKey, type CourseMove } from '../course/course'
+import { CHAPTERS, type ChapterKey, type CourseMove } from '../course/course'
 import { MAX_BOARDS, RECURRING_GAMES, chronological, moveNumber, type EvidenceBoard, type InstanceFacts, type SourceRow } from '../diagnosis/finding'
-import { SUDDEN_RULE, SUDDEN_TAG } from '../diagnosis/out-of-nowhere'
+import { EARLY_PLIES, SUDDEN_RULE, SUDDEN_TAG } from '../diagnosis/out-of-nowhere'
+import { drawnIn, kindsOf, reportHeadline, type ReportHeadline } from './headline'
 import { LOW_CLOCK_MS, PIECE, boardCaption, leadClocks, leadFacts, type BoardFact } from './names'
 
 export interface Slice {
@@ -16,6 +17,7 @@ export interface Slice {
 }
 
 export interface BlunderReport {
+  headline: ReportHeadline
   open: Slice & { status: string; sentence: string;  pattern: string | null }
   pieces: Slice[]
   how: Slice[]
@@ -29,21 +31,21 @@ export interface BlunderReport {
 
 export interface BlunderReportInput {
   sudden: readonly InstanceFacts[]
+  early: readonly InstanceFacts[]
+  losses: number
   gameCount: number
   moves: readonly CourseMove[] | null
   pgns?: ReadonlyMap<string, string | null | undefined>
   chapterLinks: boolean
 }
 
-export const EARLY_PLIES = 20
-
 type Taken = Exclude<BoardFact, { kind: 'mate' }>
 type Lead = { lead: InstanceFacts; fact: BoardFact | null }
 const isTaken = (x: Lead): x is Lead & { fact: Taken } => x.fact !== null && x.fact.kind !== 'mate'
-const isMate = (x: Lead) => x.fact?.kind === 'mate'
 const keyOf = (i: InstanceFacts) => `${i.gameId}:${i.rootPly}`
+const sourceGame = (key: string) => key.slice(0, key.lastIndexOf(':'))
 
-const ONE_BOARD = 'One board per game: its first sudden blunder.'
+const ONE_BOARD = 'Each game is counted once, and can be in more than one group.'
 const TAKEN = 'Counted when your sudden blunder left a piece where taking it wins them material'
 const HOW = 'Worked out from the captures on that square and what taking there would leave open elsewhere, and counted only when they took it and the engine agrees they were right to.'
 const MATE_HOW = 'Found by trying their moves on the board, not by an engine search.'
@@ -59,10 +61,16 @@ const byCount = (a: Slice, b: Slice) => b.n - a.n
 
 export function blunderReport(input: BlunderReportInput): BlunderReport | null {
   if (input.sudden.length === 0) return null
-  const leads = chronological([...input.sudden])
-  const facts = leadFacts(leads, input.moves)
-  const clocks = leadClocks(leads, input.pgns ?? new Map())
-  const all: Lead[] = leads.map((lead) => ({ lead, fact: facts.get(lead) ?? null }))
+  const every = chronological([...input.sudden])
+  const facts = leadFacts(every, input.moves)
+  const counts = { sudden: every, early: [...input.early], facts, gameCount: input.gameCount, losses: input.losses }
+  const headline = reportHeadline(counts)!
+  const kinds = kindsOf(counts)
+  const factAt = new Map(Array.from(facts, ([i, f]) => [keyOf(i), f]))
+  const withFact = (list: readonly InstanceFacts[]): Lead[] => list.map((lead) => ({ lead, fact: factAt.get(keyOf(lead)) ?? null }))
+  const clocks = leadClocks(kinds.first, input.pgns ?? new Map())
+  const all = withFact(kinds.first)
+  const drawn = drawnIn(kinds.first)
   const early = (x: Lead) => x.lead.rootPly <= EARLY_PLIES
 
   const slice = (id: string, label: string, list: readonly Lead[], rule: string, extra: { note?: string | null; chapter?: ChapterKey | null } = {}): Slice => {
@@ -79,23 +87,27 @@ export function blunderReport(input: BlunderReportInput): BlunderReport | null {
   }
   const status = (n: number) => `${n} of ${countNoun(input.gameCount, 'game')}`
 
-  const taken = all.filter(isTaken)
-  const mates = all.filter(isMate)
-  const unexplained = all.filter((x) => x.fact === null)
+  const taken = withFact(kinds.hanging).filter(isTaken)
+  const mates = withFact(kinds.checkmate)
+  const explained = new Set([...taken, ...mates].map((x) => x.lead.gameId))
+  const unexplained = all.filter((x) => !explained.has(x.lead.gameId))
   const hanging = slice('hanging', 'Hanging pieces', taken, `${TAKEN}. ${HOW} ${ONE_BOARD}`)
   const checkmate = slice('checkmate', 'Allowed checkmate', mates, `Counted when your sudden blunder left them a checkmate in one move, or a check after which every reply allows checkmate in one. ${MATE_HOW} ${ONE_BOARD}`, { chapter: 'mate' })
   const unknown = slice('unknown', 'No clear reason found', unexplained, `Counted when the board checks found no piece your opponent rightly took and no checkmate in one or two moves. ${ONE_BOARD}`)
   const everything = slice(SUDDEN_TAG, 'Sudden blunders', all, SUDDEN_RULE)
+  const winning = slice('winning', 'From winning to behind', withFact(kinds.winning), `Counted in the games you lost, when the engine had you winning just before a sudden blunder. ${ONE_BOARD}`)
+  const opening = slice('early', 'In the first 10 moves', withFact(kinds.early), `Counted when one of your first 10 moves was a blunder. ${ONE_BOARD}`)
 
-  const idea = [hanging, checkmate].filter((s) => s.n >= RECURRING_GAMES).sort(byCount)[0] ?? null
+  const idea = [hanging, checkmate].find((s) => s.id === headline.slice) ?? null
   const ideaLeads = idea === hanging ? taken : idea === checkmate ? mates : []
 
   const onePiece = idea === hanging && new Set(taken.map((x) => x.fact.piece)).size === 1 ? taken[0]!.fact.piece : null
   const oneHow = idea === hanging && new Set(taken.map((x) => x.fact.kind)).size === 1 ? HOW_TAKEN.find((h) => h.kind === taken[0]!.fact.kind)! : null
-  const rest = all.filter((x) => !ideaLeads.includes(x))
-  const allEarly = idea !== null && ideaLeads.every(early) && (rest.length === 0 || rest.some((x) => !early(x)))
+  const inIdea = new Set(ideaLeads.map((x) => x.lead.gameId))
+  const rest = all.filter((x) => !inIdea.has(x.lead.gameId))
+  const allEarly = idea !== null && idea.n >= RECURRING_GAMES && ideaLeads.every(early) && (rest.length === 0 || rest.some((x) => !early(x)))
   const what = [onePiece && `${PIECE[onePiece]}s`, oneHow?.all].filter(Boolean).join(' ')
-  const pattern = !idea || (!what && !allEarly) ? null : what
+  const pattern = !idea || idea.n < RECURRING_GAMES || (!what && !allEarly) ? null : what
     ? `All ${idea.n} were ${what}${allEarly ? ', in the first 10 moves' : ''}.`
     : `All ${idea.n} were in the first 10 moves.`
 
@@ -124,29 +136,33 @@ export function blunderReport(input: BlunderReportInput): BlunderReport | null {
         sentence: idea === hanging ? 'You left a piece where your opponent could take it.' : 'Your opponent could checkmate you in one or two moves.',
         pattern,
       }
-    : { ...everything, status: status(everything.n), sentence: 'You were about equal or better before the move, and worse after it.', pattern: null }
+    : headline.slice === winning.id
+      ? { ...winning, status: `${winning.n} of ${input.losses === 1 ? '1 loss' : `${input.losses} losses`}`, sentence: 'You were winning before the move, and worse after it.', pattern: null }
+      : headline.slice === opening.id
+        ? { ...opening, label: 'Early blunders', status: status(opening.n), sentence: 'You blundered in your first 10 moves.', pattern: null }
+        : { ...everything, status: status(everything.n), sentence: 'You were about equal or better before the move, and worse after it.', pattern: null }
+  if (headline.kind === 'one') open.keys = [...open.keys].sort((a, b) => Number(sourceGame(b) === headline.gameIds[0]) - Number(sourceGame(a) === headline.gameIds[0]))
 
   const others = [hanging, checkmate].filter((s) => s !== idea && s.n > 0).sort(byCount)
   if (unknown.n > 0 && (idea || others.length > 0)) others.push(unknown)
 
   const mix = (list: readonly Lead[]) => {
-    const n = idea ? list.filter((x) => ideaLeads.includes(x)).length : 0
+    const n = idea ? list.filter((x) => x.fact !== null && (x.fact.kind === 'mate') === (idea === checkmate)).length : 0
     if (!idea || n === 0 || n === list.length) return null
     return idea === hanging ? (n === 1 ? '1 of these was a hanging piece.' : `${n} of these were hanging pieces.`) : `${n} of these allowed checkmate.`
   }
-  const moment = (id: string, label: string, test: (x: Lead) => boolean, rule: string) => {
-    const list = all.filter(test)
-    return slice(`when:${id}`, label, list, `${rule} ${ONE_BOARD}`, { note: mix(list) })
-  }
+  const late = all.filter((x) => (clocks.get(x.lead.gameId) ?? Infinity) < LOW_CLOCK_MS)
   const when = [
-    moment('early', 'In the first 10 moves', early, 'Counted when your sudden blunder was one of your first 10 moves.'),
-    moment('winning', 'While you were winning', (x) => x.lead.beforeCp !== null && x.lead.beforeCp >= WINNING_CP, 'Counted when the engine had you winning just before your sudden blunder.'),
-    moment('clock', 'With under 30 seconds left', (x) => (clocks.get(x.lead.gameId) ?? Infinity) < LOW_CLOCK_MS, 'Counted when your clock showed under 30 seconds before your sudden blunder, in games that start with 3 minutes or more.'),
+    { ...opening, note: mix(withFact(kinds.early)) },
+    { ...winning, label: 'While you were winning, in games you lost', note: mix(withFact(kinds.winning)) },
+    slice('clock', 'With under 30 seconds left', late, `Counted when your clock showed under 30 seconds before the game's first sudden blunder, in games that start with 3 minutes or more. ${ONE_BOARD}`, { note: mix(late) }),
   ]
-    .filter((s) => s.n >= RECURRING_GAMES && !(s.id === 'when:early' && allEarly && s.n === idea!.n))
+    .filter((s) => s.n >= RECURRING_GAMES && s.id !== open.id && !(s.id === 'early' && allEarly && s.n === idea!.n))
     .sort(byCount)
+  const shown = Array.from(new Map([...every, ...input.early].map((i) => [keyOf(i), i])).values())
 
   return {
+    headline,
     open,
     pieces,
     how,
@@ -154,16 +170,16 @@ export function blunderReport(input: BlunderReportInput): BlunderReport | null {
     others,
     when,
     all: everything,
-    boards: Object.fromEntries(leads.flatMap((i): [string, EvidenceBoard][] => i.from === null || i.to === null ? [] : [[keyOf(i), {
+    boards: Object.fromEntries(shown.flatMap((i): [string, EvidenceBoard][] => i.from === null || i.to === null || !drawn(i) ? [] : [[keyOf(i), {
       key: keyOf(i),
       label: `Move ${moveNumber(i.rootPly)}: ${i.rootSan}`,
-      caption: boardCaption(i, facts.get(i) ?? null),
+      caption: boardCaption(i, factAt.get(keyOf(i)) ?? null),
       fen: i.fenBefore,
       orientation: i.userColor,
       from: i.from,
       to: i.to,
     }]])),
-    sources: Object.fromEntries(leads.map((i): [string, SourceRow] => [keyOf(i), {
+    sources: Object.fromEntries(shown.map((i): [string, SourceRow] => [keyOf(i), {
       key: keyOf(i),
       gameId: i.gameId,
       rootPly: i.rootPly,

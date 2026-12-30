@@ -5,7 +5,7 @@ import type { GroupFacts, InstanceFacts } from './finding'
 import { mergeEvidence, type StandAloneByTag } from './instance'
 import { chainGameIds, recountGroups } from './recount'
 import { SUPABASE_MAX_ROWS, allRows, gamePlyQueries } from '@/lib/supabase/row-cap'
-import { suddenBlunderInstances } from './out-of-nowhere'
+import { firstPerGame, reportBlunders, type ReportBlunders } from './out-of-nowhere'
 
 export interface BatchDiagnosis<G extends GroupFacts> {
   groups: G[]
@@ -14,6 +14,7 @@ export interface BatchDiagnosis<G extends GroupFacts> {
   chainGameIds: string[]
   outOfNowhere: string[] | null
   suddenBlunders: InstanceFacts[]
+  blunders: ReportBlunders | null
   complete: boolean
 }
 
@@ -53,8 +54,8 @@ export function startDiagnosisReads(supabase: AnyClient, userId: string, gameIds
   return { positions, blunders }
 }
 
-export function suddenBlundersOf(games: AccountRows['games'], rows: readonly BlunderRow[]): InstanceFacts[] {
-  return suddenBlunderInstances(
+export function reportBlundersOf(games: AccountRows['games'], rows: readonly BlunderRow[]): ReportBlunders {
+  return reportBlunders(
     games,
     rows.map((m) => ({
       gameId: m.game_id,
@@ -66,6 +67,9 @@ export function suddenBlundersOf(games: AccountRows['games'], rows: readonly Blu
     }))
   )
 }
+
+export const suddenBlundersOf = (games: AccountRows['games'], rows: readonly BlunderRow[]): InstanceFacts[] =>
+  firstPerGame(reportBlundersOf(games, rows).sudden)
 
 export async function loadBatchDiagnosis<G extends GroupFacts>(
   supabase: AnyClient,
@@ -116,7 +120,8 @@ export async function loadBatchDiagnosis<G extends GroupFacts>(
   const standAlone: StandAloneByTag = new Map()
   const notOnBoard: StandAloneByTag = new Map()
   const instances = accountInstances({ ...rows, moves }, standAlone, notOnBoard)
-  const suddenBlunders = blunderResult.error ? [] : suddenBlundersOf(games, blunderResult.data)
+  const blunders = blunderResult.error ? null : reportBlundersOf(games, blunderResult.data)
+  const suddenBlunders = blunders ? firstPerGame(blunders.sudden) : []
   const outOfNowhere = blunderResult.error ? null : suddenBlunders.map((i) => i.gameId)
   const chains = chainGameIds(storedGroups, instances, standAlone, notOnBoard)
   return {
@@ -126,6 +131,7 @@ export async function loadBatchDiagnosis<G extends GroupFacts>(
     chainGameIds: Array.from(chains),
     outOfNowhere,
     suddenBlunders,
+    blunders,
     complete,
   }
 }

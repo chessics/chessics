@@ -40,6 +40,7 @@ main:has(> .reports-page) { overflow: visible; }
 .report-headline[data-long] { font-size: clamp(2rem, min(3.9vw, 6.2dvh), 3.5rem); }
 .report-headline[data-quiet] { color: var(--text-muted); }
 .report-headline:focus { outline: none; }
+.report-line-under { max-width: 34ch; font-size: 18px; line-height: 1.4; color: var(--text); text-wrap: pretty; }
 .report-headline a {
   color: inherit;
   text-decoration: underline;

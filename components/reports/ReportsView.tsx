@@ -59,6 +59,7 @@ export default function ReportsView({ report, lines, reportV2 }: { report: Workb
           outOfNowhere={report.outOfNowhere}
           chainGames={report.chainGames}
           reportV2={reportV2}
+          headline={report.headline}
         />
       </ReportDesk>
     </div>

@@ -86,6 +86,22 @@ function Habit({ habit }: { habit: HomeHabit }) {
   const lost = habit.lost && habit.lost.length > 0 ? habit.lost : null
   const games = countNoun(habit.games, 'game')
   const losses = habit.games === 1 ? '1 loss' : `${habit.games} losses`
+  const { said } = habit
+  if (said) {
+    const who = said.of === 1 ? 'That loss' : habit.games === said.of ? `Those ${losses}` : habit.games === 1 ? 'The one you lost' : `The ${habit.games} you lost`
+    return (
+      <section className="home-pane home-habit" aria-labelledby="home-habit-title">
+        <h2 id="home-habit-title" className="home-title">In your latest report</h2>
+        <p className="home-claim">{said.text}</p>
+        {lost && <p className="home-cost">{who} cost you <Lost lost={lost} />.</p>}
+        {habit.rest && <p className="home-kicker">{habit.rest}</p>}
+        <div className="home-actions">
+          <Link className="home-button" href="/train">Start training</Link>
+          <Link className="home-link" href={findingHref(habit.batchId, said.slice)}>{said.of === 1 ? 'See the move' : `See the ${said.of} games`}</Link>
+        </div>
+      </section>
+    )
+  }
   return (
     <section className="home-pane home-habit" aria-labelledby="home-habit-title">
       <h2 id="home-habit-title" className="home-title">
@@ -122,6 +138,7 @@ function Habit({ habit }: { habit: HomeHabit }) {
 function markWords(habit: HomeHabit | null): { chart: string; calendar: string } {
   if (habit?.tag !== SUDDEN_TAG) return { chart: 'A game where your habit came up', calendar: 'the habit came up' }
   const game = habit.lossesOnly ? 'loss' : 'game'
+  if (habit.said) return { chart: `A ${game} ${habit.said.where}`, calendar: `a ${game} ${habit.said.where}` }
   return { chart: `A ${game} with a sudden blunder`, calendar: `a ${game} with a sudden blunder` }
 }
 

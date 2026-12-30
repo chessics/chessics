@@ -13,9 +13,11 @@ import { guestGameRows, turningMoveTimes } from '@/lib/report/game-moments'
 import GuestGameMoment from '@/components/report/GuestGameMoment'
 import { PROSE_MEASURE, REPORT_COLUMN } from '@/components/report/column'
 import { headlineGameIds, withoutStripResults } from '@/lib/report/game-strip'
-import { canonicalGuestResult, guestFatigue, guestInstances, guestLeadMoves, guestSuddenBlunders } from '@/lib/diagnosis/guest'
+import { canonicalGuestResult, guestFatigue, guestBlunders, guestInstances, guestLeadMoves } from '@/lib/diagnosis/guest'
 import { namedGroups } from '@/lib/report/named-groups'
 import { buildFindings } from '@/lib/diagnosis/finding'
+import { firstPerGame } from '@/lib/diagnosis/out-of-nowhere'
+import { lossesIn } from '@/lib/report/headline'
 import { reportFindings } from '@/lib/report/spine'
 import { blunderReport } from '@/lib/report/blunder-report'
 import BlunderReport from '@/components/diagnosis/BlunderReport'
@@ -67,8 +69,8 @@ export default function GuestReportPage() {
       .catch(() => setState(reportLoadState(null)))
   }, [router])
 
-  const sudden = useMemo(() => (result ? guestSuddenBlunders(result) : []), [result])
-  const v2SuddenLead = result?.reportV2 === true && sudden.length > 0
+  const counted = useMemo(() => (result ? guestBlunders(result) : null), [result])
+  const sudden = useMemo(() => firstPerGame(counted?.sudden ?? []), [counted])
 
   const { groups, findings, chainGames, chainIds } = useMemo(() => {
     if (!result) return { groups: [], findings: [], chainGames: 0, chainIds: [] as string[] }
@@ -87,16 +89,17 @@ export default function GuestReportPage() {
   }, [result])
   const blunders = useMemo(
     () =>
-      result && v2SuddenLead
+      result?.reportV2 === true && counted
         ? blunderReport({
-            sudden,
+            ...counted,
+            losses: lossesIn(result.games),
             gameCount: result.batch_report.game_count,
             moves: guestLeadMoves(result),
             pgns: new Map(result.games.map((g) => [g.analysis_data.gameId, g.pgn])),
             chapterLinks: result.reportV2ChapterLinks === true,
           })
         : null,
-    [result, sudden, v2SuddenLead]
+    [result, counted]
   )
   const fatigue = useMemo(() => (result ? guestFatigue(result) : null), [result])
   const rows = useMemo(() => result ? guestGameRows(result.games, result.batch_report.game_ids ?? []) : [], [result])
@@ -139,11 +142,12 @@ export default function GuestReportPage() {
     outOfNowhere: sudden.length,
     chainGames,
     suddenFirst: result.reportV2 === true,
+    headline: blunders?.headline,
   })
   const verdict = prose.verdict
   const affected = headlineGameIds({
     suddenLeads: !!verdict?.suddenLeads,
-    suddenGameIds: sudden.map((i) => i.gameId),
+    suddenGameIds: blunders?.headline.gameIds ?? sudden.map((i) => i.gameId),
     recounted: groups,
     chainGameIds: chainIds,
   })
@@ -184,12 +188,13 @@ export default function GuestReportPage() {
           <GameStrip
             reportId={`guest:${result.sessionToken}`}
             verdict={verdict?.text ?? null}
-            fixedHeadlineCount={v2SuddenLead}
+            fixedHeadlineCount={!!blunders}
             games={stripGames}
             headlineIds={Array.from(affected)}
             reviewLinks={false}
             restTarget="games-in-batch"
           >
+          {verdict?.line && <p className="text-lg" style={{ color: 'var(--text-muted)' }} data-headline-line>{verdict.line}</p>}
           {verdict?.needsMoreGames && (
             <a
               href={`#${ANALYZE_MORE_ID}`}

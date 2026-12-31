@@ -1,6 +1,6 @@
 import type { MoveClassification } from '@/lib/supabase/types'
 import { MATE_SCORE_CP } from '@/lib/training/grading'
-import { A_PIECE_HUNG, A_ROOK_HUNG, hadMateInOne, leftToTake, type BoardMove } from './board-grade'
+import { A_PIECE_HUNG, A_ROOK_HUNG, allowsMateInOne, hadMateInOne, leftToTake, onlyKingAndPawns, type BoardMove } from './board-grade'
 import { winChance } from './win-chance'
 
 export const STUDY_BLUNDER = 20
@@ -62,6 +62,13 @@ function provenBlunder(m: GradableMove & Partial<BoardMove>, grade: MoveClassifi
   return hung >= A_ROOK_HUNG || (hung >= A_PIECE_HUNG && full >= STUDY_BLUNDER)
 }
 
+function walkedIntoMate(m: GradableMove & Partial<BoardMove>): boolean {
+  const side = m.ply_number % 2 === 1 ? 1 : -1
+  const before = side * m.eval_before!
+  if (side * m.eval_after! > -MATE_SCORE_CP || before > -DECIDED_CP || before <= -MATE_SCORE_CP) return false
+  return onlyKingAndPawns(m) === false && (fullLoss(m) >= STUDY_INACCURACY || allowsMateInOne(m))
+}
+
 function isMiss(m: GradableMove & Partial<BoardMove>, theirs: GradableMove | undefined, grade: MoveClassification): boolean {
   if (m.san.endsWith('#')) return false
   const side = m.ply_number % 2 === 1 ? 1 : -1
@@ -83,6 +90,7 @@ export function withGrades<T extends GradableMove & Partial<BoardMove>>(moves: r
     if (engineChoices?.has(m.ply_number)) return { ...m, classification: isFault(grade) ? 'good' : grade }
     const theirs = engineChoices?.has(m.ply_number - 1) ? undefined : byPly.get(m.ply_number - 1)
     if (isMiss(m, theirs, grade)) return { ...m, classification: grade, miss: true }
+    if (!isFault(grade) && walkedIntoMate(m)) return { ...m, classification: 'inaccuracy' }
     return { ...m, classification: isFault(grade) && grade !== 'blunder' && provenBlunder(m, grade) ? 'blunder' : grade }
   })
 }

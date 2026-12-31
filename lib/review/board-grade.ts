@@ -23,7 +23,24 @@ export function leftToTake(m: BoardMove): number {
   }
 }
 
+const mateInOne = (board: Chess) => board.moves().some(san => san.endsWith('#'))
+
 export function hadMateInOne(m: BoardMove): boolean {
   if (!m.fen_before) return false
-  try { return new Chess(m.fen_before).moves().some(san => san.endsWith('#')) } catch { return false }
+  try { return mateInOne(new Chess(m.fen_before)) } catch { return false }
+}
+
+export function onlyKingAndPawns(m: BoardMove): boolean | null {
+  const [board, turn] = m.fen_before?.split(' ') ?? []
+  if (!board || (turn !== 'w' && turn !== 'b')) return null
+  return !(turn === 'w' ? /[QRBN]/ : /[qrbn]/).test(board)
+}
+
+export function allowsMateInOne(m: BoardMove): boolean {
+  if (!m.fen_before) return false
+  try {
+    const board = new Chess(m.fen_before)
+    board.move(m.san)
+    return mateInOne(board)
+  } catch { return false }
 }

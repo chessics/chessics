@@ -125,8 +125,9 @@ function changeSentence(r: Read, own: boolean, fact: Fact | null, then: string |
     if (r.after > 0) return gave ? `You stayed ${after}, but gave some of it back.` : `You stayed ${after}.`
     return gave ? `You were already ${after}, and this lost more.` : `You were already ${after}.`
   }
-  if (after === YOU_HAVE_MATE) return r.before >= DECIDED_CP ? 'After this you had a forced mate.' : 'This gave you a forced mate.'
-  if (after === THEY_HAVE_MATE) return r.before <= -DECIDED_CP ? 'After this they had a forced mate.' : 'This let them force mate.'
+  const blamed = isFault(r.move.classification)
+  if (after === YOU_HAVE_MATE) return r.before >= DECIDED_CP && !blamed ? 'After this you had a forced mate.' : 'This gave you a forced mate.'
+  if (after === THEY_HAVE_MATE) return r.before <= -DECIDED_CP && !blamed ? 'After this they had a forced mate.' : 'This let them force mate.'
   if (before === YOU_HAVE_MATE && Math.abs(r.drop) < KEPT_DROP) return `You stayed ${after}.`
   if (before === YOU_HAVE_MATE) return `You had a forced mate, and after this ${standingClause(after, 'past')}.`
   if (before === THEY_HAVE_MATE) return `They had a forced mate, and after this ${standingClause(after, 'past')}.`

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import GuestAnalysis from '@/components/landing/GuestAnalysis'
+import FeedbackButton from '@/components/feedback/FeedbackButton'
 import SourceLink from '@/components/layout/SourceLink'
 import s from './close.module.css'
 
@@ -33,6 +34,7 @@ export default function CloseSection() {
         <nav aria-label="Footer">
           <Link href="/about">How it works</Link>
           <Link href="/privacy">Privacy</Link>
+          <FeedbackButton>Feedback</FeedbackButton>
           <Link href="/signup">Create account</Link>
           <Link href="/login">Sign in</Link>
           <span className={s.footerSource}><SourceLink /></span>

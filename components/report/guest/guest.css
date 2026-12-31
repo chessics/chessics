@@ -163,3 +163,9 @@
 .guest-page .sheet-plain { row-gap: 32px; }
 .guest-page .sheet-plain .sheet-rest { margin-top: 0; }
 .guest-page .sheet-actions:empty { display: none; }
+
+.guest-feedback { min-height: 44px; font-size: 14px; color: var(--text-muted); cursor: pointer; }
+.guest-feedback-foot { margin-top: 24px; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--border-strong); }
+@media (min-width: 768px) { .guest-feedback-foot { display: none; } }
+@media (max-width: 767px) { .guest-feedback-top { display: none; } }
+@media (hover: hover) { .guest-feedback:hover { color: var(--text); } }

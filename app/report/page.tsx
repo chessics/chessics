@@ -28,6 +28,7 @@ import { mergeEvidence, type StandAloneByTag } from '@/lib/diagnosis/instance'
 import type { GuestReportResult } from '@/types/guest'
 import { reportLoadState, type ReportLoadState } from '@/lib/report/load-state'
 import { countNoun } from '@/lib/count-noun'
+import FeedbackButton from '@/components/feedback/FeedbackButton'
 import GuestReport from '@/components/report/guest/GuestReport'
 import { GUEST_SESSION_KEY, transferableGuestToken, type GuestTransferSession } from '@/lib/auth/transfer'
 
@@ -115,6 +116,15 @@ export default function GuestReportPage() {
         <div className="text-center flex flex-col gap-3">
           <p className="text-base" style={{ color: 'var(--text)' }}>{"The report didn't load. Try again in a moment."}</p>
           <a href="/report" className="text-sm" style={{ color: 'var(--brass)' }}>Try again →</a>
+          <FeedbackButton
+            title="Report a problem"
+            ask="What were you doing when it happened?"
+            about={() => ({ facts: ['The guest report did not load'] })}
+            className="text-sm min-h-[44px]"
+            style={{ color: 'var(--text)', textDecoration: 'underline', textUnderlineOffset: 3 }}
+          >
+            Report a problem
+          </FeedbackButton>
         </div>
       </main>
     )

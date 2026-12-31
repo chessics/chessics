@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import FeedbackButton from '@/components/feedback/FeedbackButton'
 import { countNoun } from '@/lib/count-noun'
 import { type Wish } from '@/lib/auth/wanted'
 import { REPORT_COLUMN_WIDE } from '@/components/report/column'
@@ -88,6 +89,7 @@ export default function GuestReport({ id, headline, line, tail, games, affected,
     ),
     facts: accuracy === null ? null : <dl className="sheet-facts"><div><dt>Accuracy</dt><dd>{accuracy}%</dd></div></dl>,
   }
+  const feedback = (at: 'top' | 'foot') => <FeedbackButton signedIn={signedIn} className={`guest-feedback guest-feedback-${at}`}>Feedback</FeedbackButton>
   const join = !signedIn && <More games={games} affected={affected} review={!blunders} wish={drawn ? about(drawn.key, drawn.mine).wish : null} />
 
   return (
@@ -96,6 +98,7 @@ export default function GuestReport({ id, headline, line, tail, games, affected,
         <div className={REPORT_COLUMN_WIDE}>
           <Link href="/" className="font-logo">chessics</Link>
           <nav aria-label="Account">
+            {feedback('top')}
             {signedIn ? <Link href="/games" className="sheet-link">Your games</Link> : <>
               <Link href="/login" className="sheet-link">Sign in</Link>
               <Link {...door(drawn ? about(drawn.key, drawn.mine) : keep)} className="guest-join" data-on={offered ? undefined : ''}>Sign up free</Link>
@@ -122,6 +125,7 @@ export default function GuestReport({ id, headline, line, tail, games, affected,
           ) : (
             <PlainSheet {...shared} affected={affected} needsMoreGames={false} guest onReview={signedIn ? undefined : review}>{children}{join}</PlainSheet>
           )}
+          {feedback('foot')}
         </div>
       </main>
       {ask && <Join ask={ask} games={games} affected={affected} onClose={() => setAsk(null)} />}

@@ -11,7 +11,7 @@ import { sealTry, tryRefKey } from '@/lib/course/try-ref'
 
 const MOVED = 'a-piece-you-just-moved'
 
-export const metadata: Metadata = { title: 'A piece you just moved' }
+export const metadata: Metadata = { title: 'Moving into danger' }
 export const dynamic = 'force-dynamic'
 
 export default async function LandingSquarePage() {

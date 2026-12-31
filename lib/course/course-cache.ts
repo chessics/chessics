@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { recountStore, type RecountStore } from '@/lib/diagnosis/recount-cache'
 import { CHAPTERS, type Course, type CourseGame } from './course'
 
-export const COURSE_RULES_SHA = '96d842a2e54f80678dafb3716b5da2b558257d3dfbacf86495eb5d37a850c971'
+export const COURSE_RULES_SHA = 'be50f2fdf6e0151019142d92a430f0b1670c753f1c84e4f35c1bc111b48f789c'
 
 export const COURSE_TTL_S = 7 * 24 * 60 * 60
 export const COURSE_TIMEOUT_MS = 500

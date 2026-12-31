@@ -151,7 +151,7 @@ export function Learned({ steps, finish, next, base }: After & { finish: Phase<'
     return lead ? [lead, ...all.filter(b => b !== lead)] : all
   }, [finish.kept.check])
   return (
-    <SetEnd focusKey="prove-learned" title={`Learned: ${steps.title[0].toLowerCase()}${steps.title.slice(1)}.`} kept={last} ordered steps={steps} actions={<NextDoor next={next} base={base} />}>
+    <SetEnd focusKey="prove-learned" title={`Chapter ${steps.n} learned.`} kept={last} ordered steps={steps} actions={<NextDoor next={next} base={base} />}>
       {status === 'unavailable' ? null : <p className="ls-say">{message}</p>}
       <NextPanel next={next} base={base} />
     </SetEnd>

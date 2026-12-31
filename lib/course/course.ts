@@ -31,7 +31,7 @@ export const CHAPTERS: readonly ChapterText[] = [
   {
     key: 'moved',
     slug: 'a-piece-you-just-moved',
-    title: 'A piece you just moved',
+    title: 'Moving into danger',
     short: 'You put a piece on a square where they could take it.',
     rule: 'Before you let go of a piece, look at its new square. Can they take it for free?',
     action: 'leave a piece you just moved where it can be taken',
@@ -39,7 +39,7 @@ export const CHAPTERS: readonly ChapterText[] = [
   {
     key: 'lastmove',
     slug: 'what-their-last-move-attacks',
-    title: 'What their last move attacks',
+    title: 'Leaving a piece in danger',
     short: 'Their move put a piece of yours in danger, and you left it where they could take it.',
     rule: "After every move they make, ask: what can they take now that they couldn't before?",
     action: 'leave a piece their last move put in danger where they can take it',
@@ -47,7 +47,7 @@ export const CHAPTERS: readonly ChapterText[] = [
   {
     key: 'mate',
     slug: 'mate-threats',
-    title: 'Mate threats',
+    title: 'Allowing checkmate',
     short: 'Your move let them mate you, or force mate with a check.',
     rule: 'Before you move, look at every check they could give next.',
     action: 'allow a mate in one, or a check that forces mate',

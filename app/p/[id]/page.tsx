@@ -8,10 +8,11 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 interface Props {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const r = await loadShareForPage(params.id)
   if (r.kind !== 'found') return {}
   const description = `${sideToMoveText(r.value.side_to_move)}. Find the move that held.`
@@ -24,7 +25,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export default async function SharedPositionPage({ params }: Props) {
+export default async function SharedPositionPage(props: Props) {
+  const params = await props.params;
   const r = await loadShareForPage(params.id)
   if (r.kind === 'missing') notFound()
   if (r.kind === 'error') throw new Error('shared position lookup failed')

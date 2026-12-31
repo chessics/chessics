@@ -11,10 +11,8 @@ import { SESSION_UUID } from '@/lib/training/next-step'
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: { id: string } }
-): Promise<NextResponse> {
+export async function GET(_request: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
+  const params = await props.params;
   const supabase = await createClient()
 
   const {

@@ -7,7 +7,8 @@ import { createClient } from '@/lib/supabase/server'
 
 export const metadata: Metadata = { title: 'Settings' }
 
-export default async function Page({ params }: { params: { section?: string[] } }) {
+export default async function Page(props: { params: Promise<{ section?: string[] }> }) {
+  const params = await props.params;
   const supabase = await createClient()
   const { data: { session } } = await supabase.auth.getSession()
   const signedIn = !!session

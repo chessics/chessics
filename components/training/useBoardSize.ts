@@ -26,7 +26,7 @@ export function introBoardSize(size: number, windowWidth: number, windowHeight: 
   return Math.min(size, Math.floor(Math.max(176, windowHeight - 452) / 8) * 8)
 }
 
-export function useBoardSize(ref: React.RefObject<HTMLDivElement>, stacked: 'beside-bar' | 'above-bar' = 'beside-bar'): number {
+export function useBoardSize(ref: React.RefObject<HTMLDivElement | null>, stacked: 'beside-bar' | 'above-bar' = 'beside-bar'): number {
   const [size, setSize] = useState(480)
   useMeasure(() => {
     const el = ref.current

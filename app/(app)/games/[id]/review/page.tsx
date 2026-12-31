@@ -19,11 +19,13 @@ export const metadata: Metadata = { title: 'Game review' }
 export const maxDuration = 15
 
 interface Props {
-  params: { id: string }
-  searchParams: { chain?: string; drew?: string; show?: string }
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ chain?: string; drew?: string; show?: string }>
 }
 
-export default async function GameReviewPage({ params, searchParams }: Props) {
+export default async function GameReviewPage(props: Props) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const supabase = await createClient()
   const { userId, verified, confirmed } = await earlyUser(supabase)
   const reviewRead = userId ? loadGameReview(supabase, params.id, userId, verified) : null

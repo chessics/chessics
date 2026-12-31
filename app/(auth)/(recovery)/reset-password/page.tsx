@@ -9,7 +9,8 @@ import { NewPassword } from '../RecoveryForm'
 
 export const metadata: Metadata = { title: 'Set a new password' }
 
-export default function ResetPasswordPage({ searchParams }: { searchParams: { updated?: string } }) {
+export default async function ResetPasswordPage(props: { searchParams: Promise<{ updated?: string }> }) {
+  const searchParams = await props.searchParams;
   if (searchParams.updated === '1') {
     return (
       <AuthShell scene="quiet" story="Your move.">
@@ -22,7 +23,7 @@ export default function ResetPasswordPage({ searchParams }: { searchParams: { up
     )
   }
 
-  const account = cookies().get(RECOVERY_ACCOUNT_COOKIE)?.value
+  const account = (await cookies()).get(RECOVERY_ACCOUNT_COOKIE)?.value
   if (!account) redirect(INVALID_LINK_PATH)
   return (
     <AuthShell scene="fresh" story="Set them up again.">

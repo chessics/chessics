@@ -16,7 +16,7 @@ export function useReducedMotion(): boolean {
   return reduced
 }
 
-export function useProgress(ref: RefObject<HTMLElement>, cb: (p: Progress) => void, enabled = true) {
+export function useProgress(ref: RefObject<HTMLElement | null>, cb: (p: Progress) => void, enabled = true) {
   const latest = useRef(cb)
   latest.current = cb
   useEffect(() => {
@@ -25,7 +25,7 @@ export function useProgress(ref: RefObject<HTMLElement>, cb: (p: Progress) => vo
   }, [ref, enabled])
 }
 
-export function useNear(ref: RefObject<HTMLElement>, margin = '120%'): boolean {
+export function useNear(ref: RefObject<HTMLElement | null>, margin = '120%'): boolean {
   const [near, setNear] = useState(false)
   useEffect(() => {
     if (near || !ref.current) return
@@ -39,7 +39,7 @@ export function useNear(ref: RefObject<HTMLElement>, margin = '120%'): boolean {
   return near
 }
 
-export function useOnScreen(ref: RefObject<HTMLElement>): boolean {
+export function useOnScreen(ref: RefObject<HTMLElement | null>): boolean {
   const [on, setOn] = useState(false)
   useEffect(() => {
     if (!ref.current || typeof IntersectionObserver === 'undefined') return
@@ -50,7 +50,7 @@ export function useOnScreen(ref: RefObject<HTMLElement>): boolean {
   return on
 }
 
-export function useReducedFade(ref: RefObject<HTMLElement>, enabled: boolean, selector = '[data-fade]') {
+export function useReducedFade(ref: RefObject<HTMLElement | null>, enabled: boolean, selector = '[data-fade]') {
   useEffect(() => {
     if (!enabled || !ref.current || typeof IntersectionObserver === 'undefined') return
     const els = Array.from(ref.current.querySelectorAll<HTMLElement>(selector))
@@ -67,7 +67,7 @@ export function useReducedFade(ref: RefObject<HTMLElement>, enabled: boolean, se
   }, [ref, enabled, selector])
 }
 
-export function useStartWhenScrolled(ref: RefObject<HTMLElement>, margin = '40%'): boolean {
+export function useStartWhenScrolled(ref: RefObject<HTMLElement | null>, margin = '40%'): boolean {
   const near = useNear(ref, margin)
   const [scrolled, setScrolled] = useState(false)
   const [go, setGo] = useState(false)

@@ -1,8 +1,10 @@
+import path from 'node:path'
+
 const config = {
   plugins: {
     tailwindcss: {},
-    './lib/postcss/text-scale.cjs': {},
+    [path.join(process.cwd(), 'lib/postcss/text-scale.cjs')]: {},
   },
-};
+}
 
-export default config;
+export default config

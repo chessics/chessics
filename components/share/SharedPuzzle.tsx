@@ -39,7 +39,7 @@ const BRUSH = {
 const NOT_LOADED = "The answer didn't load. Try again."
 const GONE = 'This link no longer works.'
 
-function useBoardSize(ref: React.RefObject<HTMLDivElement>): number {
+function useBoardSize(ref: React.RefObject<HTMLDivElement | null>): number {
   const [size, setSize] = useState(480)
   useEffect(() => {
     const el = ref.current
@@ -234,7 +234,7 @@ function ShareReveal({
   share: PublicShare
   answer: ShareAnswer
   size: number
-  verdictRef: React.RefObject<HTMLParagraphElement>
+  verdictRef: React.RefObject<HTMLParagraphElement | null>
 }) {
   const arrowShapes: BoardShape[] = answer.arrows.map(a => ({ orig: a.from, dest: a.to, brush: BRUSH[a.role], hilite: true }))
   const shapes = withLitSquares(arrowShapes, squaresNamed(answer.sentence))

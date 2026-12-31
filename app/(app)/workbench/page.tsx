@@ -15,9 +15,9 @@ import HomeView from '@/components/home/HomeView'
 
 export const metadata: Metadata = { title: 'Home' }
 
-function lastSeen(): number | null {
+async function lastSeen(): Promise<number | null> {
   try {
-    const n = Number(cookies().get(HOME_SEEN_COOKIE)?.value)
+    const n = Number((await cookies()).get(HOME_SEEN_COOKIE)?.value)
     return Number.isFinite(n) && n > 0 ? n : null
   } catch {
     return null
@@ -72,7 +72,7 @@ async function readSignedInHome(
         suddenGameIds: report.suddenGameIds,
         named: report.headline,
         batchId: report.latestBatch?.id ?? null,
-        lastSeen: lastSeen(),
+        lastSeen: await lastSeen(),
         now,
       })
     } catch (err) {

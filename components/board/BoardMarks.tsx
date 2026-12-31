@@ -8,7 +8,7 @@ const AMBER = 'rgb(255, 170, 0)'
 const RED = 'rgb(235, 97, 80)'
 const SEEN = 0.8
 
-export default function BoardMarks({ box, fen, orientation }: { box: RefObject<HTMLElement>; fen: string; orientation: 'white' | 'black' }) {
+export default function BoardMarks({ box, fen, orientation }: { box: RefObject<HTMLElement | null>; fen: string; orientation: 'white' | 'black' }) {
   const [over, setOver] = useState<HTMLElement | null>(null)
   useEffect(() => setOver(box.current), [box])
   const [drawn, setDrawn] = useState<Marks & { fen: string }>({ fen, marks: [], now: null })

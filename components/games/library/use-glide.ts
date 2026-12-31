@@ -8,7 +8,7 @@ const MAX_GLIDE_PX = 640
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export function useGlide(list: RefObject<HTMLElement>, typed: string) {
+export function useGlide(list: RefObject<HTMLElement | null>, typed: string) {
   const before = useRef<Map<string, number> | null>(null)
   const wasTyped = useRef(typed)
   const gliding = useRef(new WeakMap<Element, Animation>())

@@ -10,7 +10,10 @@ import { autoImportEnabled } from '@/lib/flags'
 
 export const metadata: Metadata = { title: 'Analyze games' }
 
-export default async function AnalyzePage({ searchParams }: { searchParams: { error?: string; retryAt?: string; older?: string } }) {
+export default async function AnalyzePage(
+  props: { searchParams: Promise<{ error?: string; retryAt?: string; older?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const supabase = await createClient()
   const {
     data: { session },
@@ -44,7 +47,7 @@ export default async function AnalyzePage({ searchParams }: { searchParams: { er
     accounts = scope.accounts.map((a) => ({ id: a.id, platform: a.platform, username: a.username }))
     activeId = scope.active?.id ?? null
   } else {
-    const owners = await accountOwners(supabase, userId).catch(() => ({}) as Awaited<ReturnType<typeof accountOwners>>)
+    const owners = await accountOwners(supabase, userId).catch(() => (({}) as Awaited<ReturnType<typeof accountOwners>>))
     accounts = (['chess_com', 'lichess'] as const).flatMap((platform) => {
         const username = owners[platform]
         return username ? [{ id: platform, platform, username }] : []

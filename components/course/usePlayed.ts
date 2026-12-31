@@ -16,7 +16,7 @@ export interface Played {
   at: number
   frame: PlayFrame
   over: boolean
-  stage: RefObject<HTMLDivElement>
+  stage: RefObject<HTMLDivElement | null>
   onReady: () => void
   finish: () => void
 }
@@ -31,7 +31,7 @@ export function usePlayed(frames: readonly PlayFrame[], id: string, press = 0): 
   const [place, setPlace] = useState({ run: '', at: 0 })
   const at = Math.min(place.run === run ? place.at : ready !== null && prefersReducedMotion() ? last : 0, last)
   const stage = useRef<HTMLDivElement>(null)
-  const timer = useRef<number>()
+  const timer = useRef<number | undefined>(undefined)
   const show = useCallback((i: number) => setPlace({ run, at: i }), [run])
   const finish = useCallback(() => {
     window.clearTimeout(timer.current)

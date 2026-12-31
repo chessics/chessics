@@ -4,7 +4,7 @@ import { prefersReducedMotion } from '@/lib/motion'
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 const places = new WeakMap<Element, number>()
 
-export function useGather(root: RefObject<HTMLElement>, pressed: string | null) {
+export function useGather(root: RefObject<HTMLElement | null>, pressed: string | null) {
   useIsoLayoutEffect(() => {
     root.current?.querySelectorAll('.strip').forEach((strip) => {
       const squares = Array.from(strip.children) as HTMLElement[]

@@ -10,7 +10,8 @@ export const metadata: Metadata = { title: 'Train' }
 
 export const dynamic = 'force-dynamic'
 
-export default async function TrainPage({ searchParams }: { searchParams?: { report?: string | string[] } }) {
+export default async function TrainPage(props: { searchParams?: Promise<{ report?: string | string[] }> }) {
+  const searchParams = await props.searchParams;
   const report = reportParam(searchParams?.report)
   const supabase = await createClient()
   const {

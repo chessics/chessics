@@ -109,10 +109,8 @@ function parseBody(raw: unknown, reasonGate: boolean): CommitBody | string {
   }
 }
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-): Promise<NextResponse> {
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
+  const params = await props.params;
   const supabase = await createClient()
 
   const {

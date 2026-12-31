@@ -10,9 +10,9 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 export const maxDuration = 30
 
-function readerZone(): string | null {
+async function readerZone(): Promise<string | null> {
   try {
-    return headers().get('x-vercel-ip-timezone')
+    return (await headers()).get('x-vercel-ip-timezone')
   } catch {
     return null
   }
@@ -25,7 +25,7 @@ export default async function StatsPage() {
   } = await supabase.auth.getUser()
   if (!isStatsOwner(user?.id)) notFound()
 
-  const data = await loadStats(createServiceClient() as unknown as StatsClient, Date.now(), readerZone())
+  const data = await loadStats(createServiceClient() as unknown as StatsClient, Date.now(), await readerZone())
 
   return (
     <main className="min-h-screen px-4 pt-10 pb-20 sm:px-10 sm:pt-14" style={{ background: 'var(--bg)' }}>

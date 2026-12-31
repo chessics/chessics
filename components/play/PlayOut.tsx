@@ -25,7 +25,7 @@ import {
 import '@/components/training/training.css'
 import './play.css'
 
-function useBoardSize(ref: React.RefObject<HTMLDivElement>): number {
+function useBoardSize(ref: React.RefObject<HTMLDivElement | null>): number {
   const [size, setSize] = useState(480)
   useEffect(() => {
     const el = ref.current

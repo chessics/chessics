@@ -30,7 +30,7 @@ export function useLiveImport({ enabled, onGames, onStored }: {
   const running = useRef<Promise<unknown> | null>(null)
   const quiet = useRef(false)
   const askedAt = useRef(0)
-  const next = useRef<ReturnType<typeof setTimeout>>()
+  const next = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const followed = useRef(0)
   const continued = useRef(0)
   const gone = useRef(false)

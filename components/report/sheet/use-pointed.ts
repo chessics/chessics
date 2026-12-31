@@ -10,7 +10,7 @@ export type Points = (slice: Slice) => {
 
 export function usePointed(): [Slice | null, Points, () => void] {
   const [over, setOver] = useState<Slice | null>(null)
-  const wait = useRef<ReturnType<typeof setTimeout>>()
+  const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(wait.current), [])
   const to = (slice: Slice | null, after: number) => {
     clearTimeout(wait.current)

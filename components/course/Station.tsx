@@ -22,7 +22,7 @@ const NOT_LOADED = "The answer didn't load. Try again."
 
 export type Side = 'white' | 'black'
 
-export function useWidth(ref: React.RefObject<HTMLDivElement>): number | null {
+export function useWidth(ref: React.RefObject<HTMLDivElement | null>): number | null {
   const [w, setW] = useState<number | null>(null)
   useEffect(() => {
     const el = ref.current

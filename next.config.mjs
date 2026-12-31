@@ -7,12 +7,11 @@ const SECURITY_HEADERS = [
 ]
 
 const nextConfig = {
+  agentRules: false,
   transpilePackages: ['chessground'],
-  experimental: {
-    outputFileTracingIncludes: {
-      '/api/**/*': ['./vendor/stockfish/*.{js,wasm}'],
-      '/games/**/*': ['./vendor/stockfish/*.{js,wasm}'],
-    },
+  outputFileTracingIncludes: {
+    '/api/**/*': ['./vendor/stockfish/*.{js,wasm}'],
+    '/games/**/*': ['./vendor/stockfish/*.{js,wasm}'],
   },
   poweredByHeader: false,
   async headers() {

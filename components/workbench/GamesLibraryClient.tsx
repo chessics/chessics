@@ -170,7 +170,7 @@ export default function GamesLibraryClient({ games, newIds = NONE, now: today = 
   }, [])
   const [pointedId, setPointedId] = useState<string | null>(null)
   const [keptId, setKeptId] = useState<string | null>(null)
-  const rest = useRef<ReturnType<typeof setTimeout>>()
+  const rest = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const nextId = useRef<string | null>(null)
   useEffect(() => () => clearTimeout(rest.current), [])
   const byId = (id: string | null) => (id ? filtered.find((g) => g.id === id) : undefined)
@@ -347,7 +347,7 @@ export default function GamesLibraryClient({ games, newIds = NONE, now: today = 
     setBatch(going ? [...batch.filter((id) => !ids.includes(id)), ...ids] : ids)
   }
   const [limited, setLimited] = useState<string | null>(null)
-  const limitEnds = useRef<ReturnType<typeof setTimeout>>()
+  const limitEnds = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(limitEnds.current), [])
   const handleAnalyze = async (gameId: string, alone = true): Promise<boolean> => {
     if (sending.current.has(gameId)) return false

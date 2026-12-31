@@ -11,7 +11,7 @@ export type AccountScope =
 export async function accountScope(supabase: SupabaseClient, userId: string): Promise<AccountScope> {
   if (!linkedAccountsEnabled()) return { scoped: false }
   const accounts = await listAccounts(supabase, userId)
-  const cookie = cookies().get(ACTIVE_ACCOUNT_COOKIE)?.value ?? null
+  const cookie = (await cookies()).get(ACTIVE_ACCOUNT_COOKIE)?.value ?? null
   return { scoped: true, accounts, active: pickActive(accounts, cookie) }
 }
 

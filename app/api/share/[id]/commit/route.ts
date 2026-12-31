@@ -17,7 +17,8 @@ export const maxDuration = 15
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: NO_STORE_HEADERS })
 
-export async function POST(request: NextRequest, { params }: { params: { id: string } }): Promise<NextResponse> {
+export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
+  const params = await props.params;
   if (!sharePositionsEnabled('live')) return json({ error: 'Not found' }, 404)
   if (!isShareSlug(params.id)) return json({ error: 'Not found' }, 404)
 

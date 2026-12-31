@@ -11,10 +11,11 @@ export const metadata: Metadata = { title: 'Play it out' }
 export const dynamic = 'force-dynamic'
 
 interface Props {
-  searchParams: { game?: string; ply?: string; from?: string }
+  searchParams: Promise<{ game?: string; ply?: string; from?: string }>
 }
 
-export default async function PlayPage({ searchParams }: Props) {
+export default async function PlayPage(props: Props) {
+  const searchParams = await props.searchParams;
   if (!livePlayEnabled()) notFound()
   const supabase = await createClient()
   const {

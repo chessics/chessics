@@ -16,11 +16,11 @@ export async function requestPasswordReset(_state: RecoveryState, form: FormData
   if (typeof email !== 'string' || !email.trim()) return { error: 'Enter your email address.' }
 
   try {
-    const origin = headers().get('origin')
+    const origin = (await headers()).get('origin')
     if (!origin) return { error: 'Reload the page and try again.' }
     const address = createHash('sha256').update(email.trim().toLowerCase()).digest('hex')
     const limited = await checkLimits([
-      { rule: RATE_LIMITS.resetCaller, key: ipKey(headers()) },
+      { rule: RATE_LIMITS.resetCaller, key: ipKey(await headers()) },
       { rule: RATE_LIMITS.resetEmail, key: `email:${address}` },
     ])
     if (!limited.allowed) return { error: 'Please wait a little before asking for another link.' }
@@ -43,7 +43,7 @@ export async function requestPasswordReset(_state: RecoveryState, form: FormData
 }
 
 export async function setNewPassword(account: string, _state: RecoveryState, form: FormData): Promise<RecoveryState> {
-  const store = cookies()
+  const store = await cookies()
   if (!account || store.get(RECOVERY_ACCOUNT_COOKIE)?.value !== account) redirect(INVALID_LINK_PATH)
   const password = form.get('password')
   if (typeof password !== 'string' || password.length < MIN_PASSWORD) return { error: SHORT_PASSWORD }

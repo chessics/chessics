@@ -7,7 +7,8 @@ import { ACTIVE_ACCOUNT_COOKIE, pickActive } from '@/lib/accounts/rules'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }): Promise<NextResponse> {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }): Promise<NextResponse> {
+  const params = await props.params;
   if (!linkedAccountsEnabled()) return NextResponse.json({ error: 'not_found' }, { status: 404 })
   const id = String(params.id)
   if (!UUID.test(id)) return NextResponse.json({ error: 'not_found' }, { status: 404 })

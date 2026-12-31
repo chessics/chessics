@@ -27,11 +27,13 @@ import type { BatchPatternGroup, BatchReport, Profile } from '@/lib/supabase/typ
 export const metadata: Metadata = { title: 'Batch report' }
 
 interface BatchPageProps {
-  params: { id: string }
-  searchParams?: { finding?: string | string[];  board?: string | string[] }
+  params: Promise<{ id: string }>
+  searchParams?: Promise<{ finding?: string | string[];  board?: string | string[] }>
 }
 
-export default async function BatchReportPage({ params, searchParams }: BatchPageProps) {
+export default async function BatchReportPage(props: BatchPageProps) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const supabase = await createClient()
 
   const { userId, verified, confirmed } = await earlyUser(supabase)

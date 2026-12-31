@@ -106,7 +106,7 @@ export default function ReturnSection() {
   const unpinned = short && !compact
   useReducedFade(section, reduced)
   const frame = useRef(returnFrame(0))
-  const painter = useRef<ReturnType<typeof bindReturns>>()
+  const painter = useRef<ReturnType<typeof bindReturns> | undefined>(undefined)
 
   useEffect(() => {
     const el = stage.current!

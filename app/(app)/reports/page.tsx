@@ -8,7 +8,8 @@ import { isUuid } from '@/lib/uuid'
 
 export const metadata: Metadata = { title: 'Reports' }
 
-export default async function ReportsPage({ searchParams }: { searchParams: { report?: string | string[] } }) {
+export default async function ReportsPage(props: { searchParams: Promise<{ report?: string | string[] }> }) {
+  const searchParams = await props.searchParams;
   const supabase = await createClient()
   const { userId, verified, confirmed } = await earlyUser(supabase)
   const asked = searchParams.report

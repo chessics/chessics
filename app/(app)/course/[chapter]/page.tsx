@@ -14,11 +14,16 @@ import { sealTry, tryRefKey } from '@/lib/course/try-ref'
 
 export const dynamic = 'force-dynamic'
 
-export function generateMetadata({ params }: { params: { chapter: string } }): Metadata {
+export async function generateMetadata(props: { params: Promise<{ chapter: string }> }): Promise<Metadata> {
+  const params = await props.params;
   return { title: chapterBySlug(params.chapter)?.title ?? 'Course' }
 }
 
-export default async function ChapterPage({ params, searchParams }: { params: { chapter: string }; searchParams?: { step?: string } }) {
+export default async function ChapterPage(
+  props0: { params: Promise<{ chapter: string }>; searchParams?: Promise<{ step?: string }> }
+) {
+  const searchParams = await props0.searchParams;
+  const params = await props0.params;
   if (!chaptersEnabled() || !chapterBySlug(params.chapter)) notFound()
   const supabase = await createClient()
   const {

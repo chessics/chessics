@@ -1,8 +1,8 @@
 'use client'
 
-import { startTransition, useEffect, useRef, useState } from 'react'
+import { startTransition, useActionState, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useFormState, useFormStatus } from 'react-dom'
+import { useFormStatus } from 'react-dom'
 import PasswordField from '@/components/auth/PasswordField'
 import { useCaptcha } from '@/components/auth/useCaptcha'
 import { MIN_PASSWORD } from '@/lib/settings/messages'
@@ -27,7 +27,7 @@ function useAnswer(state: RecoveryState, field: string) {
 }
 
 export function RequestLink({ invalidLink }: { invalidLink: boolean }) {
-  const [state, action] = useFormState(requestPasswordReset, null)
+  const [state, action] = useActionState(requestPasswordReset, null)
   const { answer, title, dismiss } = useAnswer(state, 'auth-email')
   const [email, setEmail] = useState('')
   const captcha = useCaptcha()
@@ -93,7 +93,7 @@ export function RequestLink({ invalidLink }: { invalidLink: boolean }) {
 }
 
 export function NewPassword({ account }: { account: string }) {
-  const [state, action] = useFormState(setNewPassword.bind(null, account), null)
+  const [state, action] = useActionState(setNewPassword.bind(null, account), null)
   const { answer, dismiss } = useAnswer(state, 'auth-password')
   const [password, setPassword] = useState('')
   return (

@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { arrowOf, cornerOf, listenForMarks, marksFor, shownMarks, type Marks } from '@/lib/board/marks'
 
 const AMBER = 'rgb(255, 170, 0)'
+const RED = 'rgb(235, 97, 80)'
 const SEEN = 0.8
 
 export default function BoardMarks({ box, fen, orientation }: { box: RefObject<HTMLElement>; fen: string; orientation: 'white' | 'black' }) {
@@ -34,7 +35,7 @@ export default function BoardMarks({ box, fen, orientation }: { box: RefObject<H
       <svg viewBox="0 0 8 8" aria-hidden="true" data-board-marks="squares" style={layer(1)}>
         {shown.filter(m => m.from === m.to).map(m => {
           const [x, y] = cornerOf(m.from, orientation)
-          return <rect key={m.from} x={x} y={y} width={1} height={1} fill={AMBER} fillOpacity={SEEN} shapeRendering="crispEdges" />
+          return <rect key={m.from} x={x} y={y} width={1} height={1} fill={RED} fillOpacity={SEEN} shapeRendering="crispEdges" />
         })}
       </svg>
       <svg viewBox="0 0 8 8" aria-hidden="true" data-board-marks="arrows" style={layer(5)}>

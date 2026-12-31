@@ -16,6 +16,7 @@ import { keyMoment } from '@/lib/review/key-moment'
 import { betterSentence, gradeGroups, howItEnded, isOwn, keyPlies, moveLabel, moveMarks, readMove, verdict, type GradeGroup } from '@/lib/review/moments'
 import { REVIEW_KEY_HINT, reviewKeyAction } from '@/lib/review/review-keys'
 import type { BetterMove } from '@/lib/review/better-move'
+import { askBetterMoveAt } from '@/lib/review/ask-better-move'
 import { takeOverHref, takeOverPlies } from '@/lib/review/take-over'
 import { formatTimeControl } from '@/lib/review/time-control'
 import { reviewStanding } from '@/lib/review/words'
@@ -68,7 +69,7 @@ function moveOn(fen: string, move: string): { from: string; to: string; san: str
 
 export default function GameStudy({
   game, moves: storedMoves, analysis: storedAnalysis, causalChains, trainingReturn = null,
-  initialChainRootPly = null, drew = null, showBetter: cameFor = false, takeOver = null, visibility = [], replyExercise = null, askBetterMove = null, engineChoices = null,
+  initialChainRootPly = null, drew = null, showBetter: cameFor = false, takeOver = null, visibility = [], replyExercise = null, betterMoveUrl = null, askBetterMove = betterMoveUrl ? askBetterMoveAt(betterMoveUrl) : null, engineChoices = null,
 }: GameReviewProps) {
   const timeZone = useDisplayTimeZone()
   const color = game.user_color

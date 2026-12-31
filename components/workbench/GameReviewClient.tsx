@@ -321,6 +321,7 @@ export interface GameReviewProps {
   visibility?: VisibilityClaim[]
   showRecorder?: boolean
   replyExercise?: ReplyExerciseProps | null
+  betterMoveUrl?: string | null
   askBetterMove?: AskBetterMove | null
   engineChoices?: number[] | null
 }

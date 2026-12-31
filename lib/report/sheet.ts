@@ -101,8 +101,8 @@ export interface LostPiece {
 export const NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' } as const
 
 export function lostPiece(board: PlayedBoard): LostPiece | null {
-  if (!board.after || !board.reply) return null
-  const square = board.reply.to
+  const square = board.lost ?? board.reply?.to
+  if (!board.after || !square) return null
   const rank = board.after.split(' ')[0]!.split('/')[8 - Number(square[1])]!.replace(/\d/g, (n) => '.'.repeat(Number(n)))
   const at = rank[square.charCodeAt(0) - 97]!
   const piece = NAME[at.toLowerCase() as keyof typeof NAME]
@@ -116,7 +116,8 @@ export interface Look { shows: Shows; crop: [number, number] | null }
 
 export function lookOf(board: PlayedBoard, hanging: boolean): Look {
   const reply = drawnReply(board)
-  if (hanging && lostPiece(board)) return { shows: 'lost', crop: windowOn(reply!.to, reply!.from, board.orientation) }
+  const lost = hanging || board.lost ? lostPiece(board)?.square : null
+  if (lost) return { shows: 'lost', crop: windowOn(lost, reply?.from ?? board.to, board.orientation) }
   if (matedKing(board)) return { shows: 'theirs', crop: null }
   return { shows: 'yours', crop: windowOn(board.to, board.from, board.orientation) }
 }
@@ -130,7 +131,7 @@ export function matedKing(board: PlayedBoard): string | null {
 }
 
 export function markedSquare(board: PlayedBoard, hanging: boolean): string | null {
-  return (hanging ? lostPiece(board)?.square : null) ?? matedKing(board)
+  return (hanging || board.lost ? lostPiece(board)?.square : null) ?? matedKing(board)
 }
 
 export function windowOn(main: string, other: string, side: 'white' | 'black'): [number, number] {
@@ -159,6 +160,7 @@ export function captionOf(board: PlayedBoard): { move: string; answer: string } 
 const namedMate = (board: PlayedBoard) => /could play ([^,\s]+),/.exec(captionOf(board).answer)?.[1] ?? null
 
 export function drawnReply(board: PlayedBoard): { from: string; to: string } | null {
+  if (board.answer) return board.answer
   const mate = namedMate(board)
   if (!mate || mate === board.reply?.san.replace(/[+#!?]+$/, '')) return board.reply
   try {

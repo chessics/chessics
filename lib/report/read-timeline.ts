@@ -11,6 +11,8 @@ import { allRows, SUPABASE_MAX_ROWS } from '@/lib/supabase/row-cap'
 import { inPlayOrder } from './game-strip'
 import { lossesIn, reportHeadline, type ReportHeadline } from './headline'
 import { loadLeadMoves } from './lead-moves'
+import { loadReasons } from './load-reasons'
+import { reasonedFacts, whySentence } from './reason-words'
 import { namedGroups } from './named-groups'
 import { boardCaption, leadFacts, type BoardFact } from './names'
 import type { Timeline } from './timeline'
@@ -51,7 +53,7 @@ export function suddenLead(leads: readonly InstanceFacts[] | null, gameCount: nu
 
 export const namedLead = (h: ReportHeadline | null): Timeline['lead'] => h && { text: h.text, tag: h.slice, ...(h.line ? { line: h.line } : {}) }
 
-export function timelineOf(rows: readonly TimelineRow[], leads: readonly InstanceFacts[] | null, moves: readonly CourseMove[] | null, marks: 'sudden' | 'habit' = 'sudden', lead: Timeline['lead'] = suddenLead(leads, rows.length), facts: ReadonlyMap<InstanceFacts, BoardFact> = leadFacts(leads ?? [], moves)): Timeline {
+export function timelineOf(rows: readonly TimelineRow[], leads: readonly InstanceFacts[] | null, moves: readonly CourseMove[] | null, marks: 'sudden' | 'habit' = 'sudden', lead: Timeline['lead'] = suddenLead(leads, rows.length), facts: ReadonlyMap<InstanceFacts, BoardFact> = leadFacts(leads ?? [], moves), said: (i: InstanceFacts) => string = () => ''): Timeline {
   const slips = new Map((leads ?? []).map((l) => [l.gameId, l]))
   return {
     marks: leads && marks,
@@ -74,8 +76,8 @@ export function timelineOf(rows: readonly TimelineRow[], leads: readonly Instanc
               san: l.rootSan,
               board: placement(l.fenBefore),
               squares: l.from && l.to ? [l.from, l.to] : null,
-              caption: boardCaption(l, facts.get(l) ?? null),
-              told: facts.has(l),
+              caption: boardCaption(l, facts.get(l) ?? null, said(l)),
+              told: facts.has(l) || said(l) !== '',
             }
           : null,
       }
@@ -122,7 +124,9 @@ export async function loadTimeline(
   }
   const wanted = v2 ? counted?.sudden : leads
   const moves = wanted ? await loadLeadMoves(supabase, wanted) : null
-  const facts = leadFacts(wanted ?? [], moves)
+  const { reasons } = v2 ? await loadReasons(wanted ?? [], moves, verified) : { reasons: undefined }
+  const { facts, why } = reasonedFacts(wanted ?? [], moves, reasons)
   const lead = v2 && counted ? namedLead(reportHeadline({ ...counted, facts, gameCount, losses: lossesIn(rows) })) : suddenLead(leads, gameCount)
-  return timelineOf(rows, leads, moves, 'sudden', lead, facts)
+  const said = (i: InstanceFacts) => { const r = why(i); return r ? whySentence(r) : '' }
+  return timelineOf(rows, leads, moves, 'sudden', lead, facts, said)
 }

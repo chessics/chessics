@@ -3,7 +3,8 @@ import { countNoun } from '../count-noun'
 import { WINNING_CP, type CourseMove } from '../course/course'
 import { RECURRING_GAMES, chronological, moveNumber, type InstanceFacts } from '../diagnosis/finding'
 import { firstPerGame, type ReportBlunders } from '../diagnosis/out-of-nowhere'
-import { PIECE, leadFacts, type BoardFact } from './names'
+import { PIECE, type BoardFact } from './names'
+import { reasonedFacts, type Reasons } from './reason-words'
 
 export type HeadlineKind = 'hanging' | 'checkmate' | 'winning' | 'early' | 'one'
 
@@ -62,8 +63,9 @@ function mostly(list: readonly InstanceFacts[], taken: (i: InstanceFacts) => Tak
     moved: 'it was the piece you had just moved',
     lastmove: 'their last move had just attacked it',
     guard: 'you had just moved the piece guarding it',
+    pin: 'the piece guarding it was pinned to your king',
   }
-  for (const kind of ['moved', 'lastmove', 'guard'] as const) {
+  for (const kind of ['moved', 'lastmove', 'guard', 'pin'] as const) {
     const n = list.filter((i) => taken(i)!.kind === kind).length
     if (list.length >= RECURRING_GAMES && n * 2 > list.length) return n === list.length ? `Every time, ${words[kind]}.` : `In ${n}, ${words[kind]}.`
   }
@@ -120,8 +122,8 @@ export function reportHeadline(input: HeadlineCounts): ReportHeadline | null {
   return single(i, 'sudden_blunder', `Move ${moveNumber(i.rootPly)}${against(i)} put you behind.`)
 }
 
-export function headlineOf(blunders: ReportBlunders, moves: readonly CourseMove[] | null, gameCount: number, losses: number): ReportHeadline | null {
-  return reportHeadline({ ...blunders, facts: leadFacts(blunders.sudden, moves), gameCount, losses })
+export function headlineOf(blunders: ReportBlunders, moves: readonly CourseMove[] | null, gameCount: number, losses: number, reasons?: Reasons): ReportHeadline | null {
+  return reportHeadline({ ...blunders, facts: reasonedFacts(blunders.sudden, moves, reasons).facts, gameCount, losses })
 }
 
 export const lossesIn = (games: readonly { result: string | null }[]) => games.filter((g) => g.result === 'loss').length

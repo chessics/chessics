@@ -7,10 +7,10 @@ import { mateThreat } from '../course/mate-threat'
 import { asGoodAsBest, takenRightly } from '../course/proven'
 import { moveNumber, type InstanceFacts } from '../diagnosis/finding'
 
-export type Happened = ChapterKey | 'guard'
+export type Happened = ChapterKey | 'guard' | 'pin'
 
 export type BoardFact =
-  | { kind: 'mate';  reply: string }
+  | { kind: 'mate';  reply: string;  moves?: number }
   | {
       kind: Exclude<Happened, 'mate'>
       piece: PieceSymbol
@@ -103,10 +103,10 @@ export function boardFact(lead: InstanceFacts, rows: ReadonlyMap<string, CourseM
 
 const bareSan = (san: string) => san.replace(/[+#!?]+$/, '')
 
-export function boardCaption(lead: InstanceFacts, fact: BoardFact | null): string {
+export function boardCaption(lead: InstanceFacts, fact: BoardFact | null, why = ''): string {
   const move = `Move ${moveNumber(lead.rootPly)}: ${lead.rootSan}`
-  if (!fact) return move
-  if (fact.kind === 'mate') return `${move}. Your opponent could play ${bareSan(fact.reply)}, ${fact.reply.endsWith('#') ? 'checkmate' : 'with checkmate next move'}.`
+  if (!fact) return why ? `${move}. ${why}` : move
+  if (fact.kind === 'mate') return `${move}. Your opponent could play ${bareSan(fact.reply)}, ${fact.reply.endsWith('#') ? 'checkmate' : (fact.moves ?? 2) > 2 ? `with checkmate in ${fact.moves} moves` : 'with checkmate next move'}.`
   return `${move}. The ${PIECE[fact.taker]} on ${fact.takerFrom} could take your ${PIECE[fact.piece]} on ${fact.square}.`
 }
 

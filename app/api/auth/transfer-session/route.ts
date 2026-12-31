@@ -265,6 +265,13 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
         positionsTransferred += data.training_positions.length
       }
 
+      if (data.blunder_lines?.length) {
+        const { error } = await admin
+          .from('blunder_lines')
+          .upsert(data.blunder_lines.map(b => ({ ...b, game_id: gameId })), { onConflict: 'game_id,ply_number' })
+        if (error) console.error(`[transfer] ${at('upsert blunder_lines')}: ${error.message}`)
+      }
+
       const { data: marked, error: markError } = await supabase
         .from('games')
         .update({ is_analyzed: true })

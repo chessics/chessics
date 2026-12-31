@@ -16,6 +16,7 @@ import { buildFindings } from '@/lib/diagnosis/finding'
 import { reportFindings } from '@/lib/report/spine'
 import { blunderReport } from '@/lib/report/blunder-report'
 import { loadLeadMoves, loadLeadPgns } from '@/lib/report/lead-moves'
+import { loadReasons } from '@/lib/report/load-reasons'
 import { namedGroups } from '@/lib/report/named-groups'
 import { chaptersEnabled, reportV2Enabled } from '@/lib/flags'
 import { checkBatchProse } from '@/lib/prose/check'
@@ -96,6 +97,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
     ? diagnosisReads.blunders.then(({ data, error }) => (error ? null : reportBlundersOf(diagnosisGames, data).sudden))
     : Promise.resolve(null)
   const leadMovesRead = leadsRead.then((leads) => leads && loadLeadMoves(supabase, leads))
+  const reasonsRead = leadsRead.then(async (leads) => leads ? (await loadReasons(leads, await leadMovesRead, verified)).reasons : undefined)
   const leadPgnsRead = leadsRead.then((leads) => (leads ? loadLeadPgns(supabase, leads) : new Map<string, string | null>()))
 
   const diagnosisRead = loadBatchDiagnosis(
@@ -135,6 +137,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
         moves: await leadMovesRead,
         pgns: await leadPgnsRead,
         chapterLinks: chaptersEnabled(),
+        reasons: await reasonsRead,
       })
     : null
   const prose = checkBatchProse({

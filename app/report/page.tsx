@@ -13,7 +13,7 @@ import { guestGameRows, turningMoveTimes } from '@/lib/report/game-moments'
 import GuestGameMoment from '@/components/report/GuestGameMoment'
 import { PROSE_MEASURE, REPORT_COLUMN } from '@/components/report/column'
 import { headlineGameIds, withoutStripResults } from '@/lib/report/game-strip'
-import { canonicalGuestResult, guestFatigue, guestBlunders, guestInstances, guestLeadMoves } from '@/lib/diagnosis/guest'
+import { canonicalGuestResult, guestFatigue, guestBlunders, guestInstances, guestLeadMoves, guestReasons } from '@/lib/diagnosis/guest'
 import { namedGroups } from '@/lib/report/named-groups'
 import { buildFindings } from '@/lib/diagnosis/finding'
 import { firstPerGame } from '@/lib/diagnosis/out-of-nowhere'
@@ -97,6 +97,7 @@ export default function GuestReportPage() {
             moves: guestLeadMoves(result),
             pgns: new Map(result.games.map((g) => [g.analysis_data.gameId, g.pgn])),
             chapterLinks: result.reportV2ChapterLinks === true,
+            reasons: guestReasons(result),
           })
         : null,
     [result, counted]

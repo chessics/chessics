@@ -152,6 +152,9 @@ main:has(.sheet) { overflow: visible; }
 .section-line + .sheet-link { display: inline-block; margin-top: 8px; }
 .rows { display: grid; gap: 28px; }
 .sheet-findings header + :is(.rows, .row), .section-line ~ .rows { margin-top: 24px; }
+.rows-folded { margin-top: 28px; }
+.rows-folded[hidden] { display: none; }
+.sheet-link.fold { display: inline-block; margin-top: 28px; font-size: 17px; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .row-words { display: flex; align-items: baseline; justify-content: space-between; gap: 0 16px; }
 .row-count { display: flex; align-items: baseline; gap: 14px; padding: 0; font-size: 17px; line-height: 1.3; text-align: left; color: var(--text); cursor: pointer; }

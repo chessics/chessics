@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import type { BlunderReport, PlayedBoard, Slice } from '@/lib/report/blunder-report'
+import { foldOthers, type BlunderReport, type PlayedBoard, type Slice } from '@/lib/report/blunder-report'
 import { prefersReducedMotion, scrollBehavior } from '@/lib/motion'
 import { cellsOf, gameOfKey, lostPiece, NAME, plyOfKey, reviewAt, ROOM, rowsOf, type Look, type MoveColumn, type OpeningRow } from '@/lib/report/sheet'
 import Openings from './Openings'
@@ -51,6 +51,8 @@ export default function Sections({ report, moves, openings, looks, names, colors
   const { open, pieces } = report
   const root = useRing(now)
   const idea = open.id !== report.all.id
+  const { shown: standing, folded } = foldOthers(report.others)
+  const [unfolded, setUnfolded] = useState(() => folded.some((s) => s.id === pressed?.id))
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
   const [next, setNext] = useState<string | null>(null)
   useEffect(() => { if (!next) return; const el = root.current?.querySelector<HTMLElement>(`.tile[data-dealt][data-key="${CSS.escape(next)}"]`); el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }) }, [next, root])
@@ -159,7 +161,13 @@ export default function Sections({ report, moves, openings, looks, names, colors
         <section aria-labelledby="tally-others">
           {head('tally-others', report.othersTitle)}
           {!idea && <p className="section-line">{open.sentence}</p>}
-          <div className="rows">{(report.others.length > 0 ? report.others : [report.all]).map((s, i) => row(s, i, idea ? ROOM.rest : ROOM.lead))}</div>
+          <div className="rows">{(report.others.length > 0 ? standing : [report.all]).map((s, i) => row(s, i, idea ? ROOM.rest : ROOM.lead))}</div>
+          {folded.length > 0 && (
+            <>
+              <div id="tally-folded" className="rows rows-folded" hidden={!unfolded}>{unfolded && folded.map((s, i) => row(s, standing.length + i, idea ? ROOM.rest : ROOM.lead))}</div>
+              <button type="button" className="sheet-link fold" aria-expanded={unfolded} aria-controls="tally-folded" onClick={() => setUnfolded((v) => !v)}>{unfolded ? 'Show less' : `Show ${folded.length} more`}</button>
+            </>
+          )}
         </section>
       )}
       {(report.when.length > 0 || report.all.n >= 3) && (

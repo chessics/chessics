@@ -1,7 +1,8 @@
-import type { GuestSessionResult } from '@/types/guest'
+import type { GuestReportResult, GuestSessionResult } from '@/types/guest'
 import type { CourseMove } from '../course/course'
 import type { InstanceFacts } from './finding'
 import { evalCp } from '../eval-cp'
+import type { Reasons } from '../report/reason-words'
 import { boardRejects, makeInstance, noteStandAlone, notARealChain, type MoveFacts, type StandAloneByTag } from './instance'
 import { firstPerGame, reportBlunders, type ReportBlunders } from './out-of-nowhere'
 import { hasEngineEvals, sittingReport, type BlunderMove, type HistoryGame, type ScopeGame, type SittingReport } from './sittings'
@@ -137,3 +138,5 @@ export function guestLeadMoves(result: GuestSessionResult): CourseMove[] {
 export function guestOutOfNowhere(result: GuestSessionResult): number {
   return guestSuddenBlunders(result).length
 }
+
+export const guestReasons = (result: GuestReportResult): Reasons | undefined => (result.reasons ? new Map(Object.entries(result.reasons)) : undefined)

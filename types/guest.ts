@@ -48,6 +48,7 @@ export interface GuestGameAnalysisData {
     chainPlies: number[]
   }>
   training_positions: GuestTrainingPositionRow[]
+  blunder_lines?: Array<{ ply_number: number; lines: unknown; engine: string; depth: number }>
 }
 
 export interface GuestTrainingPositionRow {
@@ -85,6 +86,7 @@ export interface GuestGameResult {
   analysis_data: GuestGameAnalysisData
 }
 
+import type { Reason } from '@/lib/report/reason'
 import type { BatchPatternGroup } from '@/lib/supabase/types'
 
 export interface GuestSessionResult {
@@ -106,4 +108,5 @@ export interface GuestSessionResult {
 export interface GuestReportResult extends GuestSessionResult {
   reportV2?: true
   reportV2ChapterLinks?: true
+  reasons?: Record<string, Reason>
 }

@@ -3,7 +3,7 @@ import { Redis } from '@upstash/redis'
 import { parseHeadline, type ReportHeadline } from '@/lib/report/headline'
 import type { BatchPatternGroup } from '@/lib/supabase/types'
 
-export const RECOUNT_RULES_SHA = '751ea3aded0e642df143e710dc279dc6228a410c2ce8e65c7784dd1c7bc2ac70'
+export const RECOUNT_RULES_SHA = '4425e442e0166393f9114016770330d3ad3811c151a7f95055f6525621f5029f'
 
 export const RECOUNT_TTL_S = 7 * 24 * 60 * 60
 

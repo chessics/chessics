@@ -202,7 +202,7 @@ async function readReport(
       chainGames = diagnosis.chainGames
       suddenGameIds = diagnosis.outOfNowhere
       const named = v2 && diagnosis.blunders
-        ? await readHeadline(supabase, diagnosis.blunders, latestBatch.game_count ?? ids.length, lossesIn(games))
+        ? await readHeadline(supabase, diagnosis.blunders, latestBatch.game_count ?? ids.length, lossesIn(games), options.verified)
         : null
       headline = named?.headline ?? null
       if (rowsRead && !saved.failed && diagnosis.complete && diagnosis.outOfNowhere && named?.complete !== false) {

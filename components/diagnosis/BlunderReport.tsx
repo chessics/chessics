@@ -5,7 +5,7 @@ import { useRef, useState } from 'react'
 import { EvidenceGrid, Sources } from './Diagnosis'
 import { countNoun } from '@/lib/count-noun'
 import { scrollBehavior } from '@/lib/motion'
-import { sliceById, sliceEvidence, type BlunderReport as Report, type Slice } from '@/lib/report/blunder-report'
+import { foldOthers, sliceById, sliceEvidence, type BlunderReport as Report, type Slice } from '@/lib/report/blunder-report'
 import './diagnosis.css'
 import './blunder-report.css'
 
@@ -25,6 +25,8 @@ export default function BlunderReport({ report, reviewLinks, sourcesNote, reduce
   const titleRef = useRef<HTMLHeadingElement>(null)
 
   const { open } = report
+  const { shown: standing, folded } = foldOthers(report.others)
+  const [unfolded, setUnfolded] = useState(() => folded.some((s) => s.id === selected))
   const slice = sliceById(report, selected)
   const atOpen = slice.id === open.id
   const { boards, sources } = sliceEvidence(report, slice)
@@ -115,7 +117,14 @@ export default function BlunderReport({ report, reviewLinks, sourcesNote, reduce
         </div>
 
         <div className="diagnosis-others flex flex-col gap-6 pt-2">
-          {table(report.othersTitle, report.others)}
+          <div className="flex flex-col gap-2">
+            {table(report.othersTitle, unfolded ? [...standing, ...folded] : standing)}
+            {folded.length > 0 && (
+              <button type="button" className="diagnosis-door blunder-door text-sm w-fit" aria-expanded={unfolded} onClick={() => setUnfolded((v) => !v)}>
+                {unfolded ? 'Show less' : `Show ${folded.length} more`}
+              </button>
+            )}
+          </div>
           {table('When it happened', report.when)}
           {open.id !== report.all.id && (
             <button type="button" className="diagnosis-door blunder-door text-sm w-fit" aria-pressed={slice.id === report.all.id} onClick={() => show(report.all.id)} data-slice={report.all.id}>

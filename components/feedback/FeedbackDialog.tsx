@@ -58,7 +58,11 @@ export default function FeedbackDialog({ open, onClose, about, title, ask, signe
   useEffect(() => {
     const el = dialog.current
     if (!el) return
-    const cancelled = (e: Event) => { e.preventDefault(); latest.current() }
+    const cancelled = (e: Event) => {
+      if (e.target !== el) return
+      e.preventDefault()
+      latest.current()
+    }
     const closed = () => latest.current()
     const keep = (e: KeyboardEvent) => {
       e.stopPropagation()

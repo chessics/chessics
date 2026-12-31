@@ -22,6 +22,7 @@ import { tagLabel } from '@/lib/training/session'
 import { GOAL_LABEL, reasonWords, type CheckStatus, type GoalCheck } from '@/lib/training/reason'
 import { keyBelongsToControl } from '@/lib/training/shortcut'
 import { scrollBehavior } from '@/lib/motion'
+import FeedbackButton from '@/components/feedback/FeedbackButton'
 import ShareButton from './ShareButton'
 import type { ShareMode } from '@/lib/share/api-types'
 
@@ -258,6 +259,7 @@ export default function Reveal({ fen, orientation, kind, commit, showGameMove = 
         </div>
         )}
 
+        <div className="training-last">
         <details
           className="training-receipt"
           onToggle={e => {
@@ -353,6 +355,21 @@ export default function Reveal({ fen, orientation, kind, commit, showGameMove = 
             )}
           </dl>
         </details>
+        <FeedbackButton
+          signedIn
+          className="training-report"
+          about={() => ({
+            board: { fen, side: orientation, arrow: commit.root_move_uci ? [commit.root_move_uci.slice(0, 2), commit.root_move_uci.slice(2, 4)] : undefined },
+            facts: [
+              `Training position ${commit.position_id}`,
+              `Drawn: ${chosenSan ?? 'nothing'}. In the game: ${commit.root_move_san}. Best: ${commit.best_move_san ?? 'none'}.`,
+              `The page said: ${[revealVerdict(kind), ...lines].join(' ')}`,
+            ],
+          })}
+        >
+          Report a problem
+        </FeedbackButton>
+        </div>
         {children}
       </div>
     </div>

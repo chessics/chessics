@@ -1,4 +1,6 @@
 import SectionLinks from './SectionLinks'
+import { MessageSquare } from 'lucide-react'
+import FeedbackButton from '@/components/feedback/FeedbackButton'
 import SettingsMenu from './SettingsMenu'
 
 export default function Sidebar({
@@ -18,7 +20,11 @@ export default function Sidebar({
       style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}
     >
       <SectionLinks course={course} />
-      <div className="hidden sm:block sm:mt-auto">
+      <div className="hidden sm:flex sm:flex-col sm:mt-auto">
+        <FeedbackButton signedIn={signedIn} className="bar-quiet inline-flex w-full items-center gap-1.5 px-2 py-2 text-sm">
+          <MessageSquare size={16} aria-hidden />
+          Feedback
+        </FeedbackButton>
         <SettingsMenu variant="sidebar" linkedAccounts={linkedAccounts} signedIn={signedIn} />
       </div>
     </nav>

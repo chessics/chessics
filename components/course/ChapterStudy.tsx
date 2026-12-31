@@ -15,6 +15,7 @@ import { GameRows, GameStage } from './GameBoards'
 import { FinishPractice, FinishProve, Learned, PracticeDone, Waiting, type Sitting } from './Finish'
 import { Analyze, MoreGames, NextDoor, NextPanel, Panel, ruleOf, useSeen } from './Kept'
 import { Board, GamesStrip, Plays, plural } from './shared'
+import FeedbackButton from '@/components/feedback/FeedbackButton'
 import { DrawStation, PlayBoard, post, Station, Track, type Stage } from './Station'
 import './chapter.css'
 
@@ -278,6 +279,20 @@ function Answered({ position, answer, eyebrow, withRule, foot, onNext, onBack }:
           {withRule ? <Rule text={answer.rule} /> : null}
           <Moves answer={answer} shown={shown} onPlay={play} />
           {foot ? <p className="ls-say">{foot}</p> : null}
+          <FeedbackButton
+            signedIn
+            className="ls-link ls-report"
+            about={() => ({
+              board: { fen: position.fen, side: position.color, arrow: [m.from, m.to] },
+              facts: [
+                `Course, ${answer.chapter}, move ${position.moveNumber}`,
+                `Drawn: ${yours?.san ?? 'nothing'}. In the game: ${game.san}.`,
+                `The page said: ${[`${m.san}:`, `${m.verdict}.`, m.sentence, m.note].filter(Boolean).join(' ')}`,
+              ],
+            })}
+          >
+            Report a problem
+          </FeedbackButton>
         </div>
       ) : null}
     </Station>

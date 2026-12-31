@@ -116,6 +116,7 @@ export async function* exportAll(supabase: SupabaseClient, user: User, now: Date
   yield* list('course_chapters', pages(supabase, 'course_progress', 'id, chapter, practice_finished_at', user.id, 'practice_finished_at'))
   yield* list('course_answers', pages(supabase, 'course_tries', 'id, created_at, chapter, game_id, ply_number, stage, move, result', user.id, 'created_at'))
   yield* list('shared_links', pages(supabase, 'shared_positions', 'id, created_at, revoked_at', user.id, 'created_at'))
+  yield* list('feedback', pages(supabase, 'feedback', 'id, created_at, message, email, page, facts, fen, screenshot, screen, browser', user.id, 'created_at'))
   yield '\n}\n'
 }
 

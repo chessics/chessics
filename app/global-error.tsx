@@ -1,6 +1,7 @@
 'use client'
 
 import { errorReference } from '@/components/layout/StatusPage'
+import { CONTACT_EMAIL } from '@/lib/site'
 
 const ESPRESSO = '#1b1a17'
 const CREAM = '#ead9a8'
@@ -45,6 +46,12 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
             </button>
             <a href="/" style={{ color: CREAM, fontSize: 14, textDecoration: 'underline', textUnderlineOffset: 3 }}>
               Go to the start page
+            </a>
+            <a
+              href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`Problem on Chessics${reference ? ` (${reference})` : ''}`)}`}
+              style={{ color: CREAM, fontSize: 14, textDecoration: 'underline', textUnderlineOffset: 3 }}
+            >
+              Report a problem
             </a>
           </div>
           {reference && (

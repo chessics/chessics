@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { MessageSquare } from 'lucide-react'
+import FeedbackButton from '@/components/feedback/FeedbackButton'
 import SettingsMenu from './SettingsMenu'
 
 export default function Topbar({ signedIn, linkedAccounts = false }: { signedIn: boolean; linkedAccounts?: boolean }) {
@@ -29,7 +31,10 @@ export default function Topbar({ signedIn, linkedAccounts = false }: { signedIn:
             Sign in
           </Link>
         )}
-        <div className="sm:hidden">
+        <div className="flex items-center gap-4 sm:hidden">
+          <FeedbackButton signedIn={signedIn} aria-label="Feedback" tip="Feedback" className="bar-quiet settings-gear bar-square flex items-center justify-center">
+            <MessageSquare size={14} aria-hidden />
+          </FeedbackButton>
           <SettingsMenu linkedAccounts={linkedAccounts} signedIn={signedIn} />
         </div>
       </div>

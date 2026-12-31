@@ -1,10 +1,12 @@
-import { ArrowRight, Undo2, X } from 'lucide-react'
+import { ArrowRight, Flag, Undo2, X } from 'lucide-react'
+import FeedbackButton from '@/components/feedback/FeedbackButton'
+import type { FeedbackAbout } from '@/lib/feedback/message'
 import { moveLabel, type Reading } from '@/lib/review/moments'
 import { LitProse, type LitSquares } from '@/components/board/lit-squares'
 import Badge, { type BadgeKind } from './Badge'
 import BetterButton, { type Better } from './BetterButton'
 
-export default function MomentCard({ reading, badge, thread = false, slide = null, count, list, lit, better, following, line, onFollow, onClear, onExercise }: {
+export default function MomentCard({ reading, badge, thread = false, slide = null, count, list, lit, better, following, line, onFollow, onClear, onExercise, about }: {
   reading: Reading
   badge: BadgeKind | null
   thread?: boolean
@@ -18,6 +20,7 @@ export default function MomentCard({ reading, badge, thread = false, slide = nul
   onFollow: () => void
   onClear: () => void
   onExercise: (() => void) | null
+  about: () => FeedbackAbout
 }) {
   const name = moveLabel(reading.ply, reading.san)
   const sentence = better?.state === 'shown' && better.sentence ? better.sentence : reading.sentence
@@ -51,6 +54,12 @@ export default function MomentCard({ reading, badge, thread = false, slide = nul
           </button>
         )}
         {onExercise && <button type="button" onClick={onExercise}>Guess their reply</button>}
+        <FeedbackButton signedIn tip="Report a problem" className="moment-report" about={() => {
+          const { board, facts = [] } = about()
+          return { board, facts: [...facts, `The page said: ${[reading.label && `${reading.label}.`, sentence].filter(Boolean).join(' ')}`] }
+        }}>
+          <Flag size={16} aria-hidden /><span>Report a problem</span>
+        </FeedbackButton>
       </div>
     </section>
   )

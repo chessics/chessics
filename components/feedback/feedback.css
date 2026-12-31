@@ -1,0 +1,64 @@
+.settings-dialog.feedback-dialog { width: min(520px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); }
+.feedback-dialog .settings-frame { height: auto; max-height: calc(100dvh - 34px); }
+.feedback-dialog .settings-header { border-bottom: 0; padding-bottom: 6px; }
+
+.feedback-form { display: flex; flex-direction: column; gap: 18px; padding: 6px 20px 20px; overflow-y: auto; overscroll-behavior: contain; }
+
+.feedback-note[data-board] { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 18px; }
+.feedback-note figure { display: grid; align-content: start; gap: 8px; }
+.feedback-note canvas { display: block; width: 168px; height: 168px; }
+.feedback-note figcaption { font-size: 12px; color: var(--text-muted); }
+
+.feedback-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.feedback-field label { font-size: 14px; font-weight: 500; }
+.feedback-field :is(textarea, input) {
+  width: 100%; padding: 10px 12px; font: inherit; font-size: 16px; line-height: 1.5; color: var(--text);
+  background: var(--bg); border: 1px solid var(--border-strong); border-radius: 0;
+}
+.feedback-field textarea { flex: 1; min-height: 132px; resize: vertical; }
+.feedback-field input { height: 44px; padding-block: 0; }
+.feedback-field input::placeholder { color: var(--text-muted); opacity: 1; }
+.feedback-field :is(textarea, input):focus-visible { outline-offset: -1px; }
+.feedback-field [aria-invalid] { border-color: var(--blunder); }
+
+.feedback-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
+.feedback-attach, .feedback-picture button {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--text-muted); cursor: pointer;
+}
+.feedback-attach input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.feedback-attach input::file-selector-button { cursor: pointer; }
+.feedback-attach:has(:focus-visible) { outline: 1px solid var(--brass); outline-offset: 2px; }
+.feedback-picture { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.feedback-picture img { width: 72px; height: 44px; object-fit: cover; object-position: top; outline: 1px solid rgb(255 255 255 / 0.1); outline-offset: -1px; }
+.feedback-picture button { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+
+.feedback-send {
+  flex-shrink: 0; min-width: 104px; min-height: 44px; padding: 0 22px; font-size: 15px; font-weight: 600; color: var(--on-accent); background: var(--gold); cursor: pointer;
+  transition-property: background-color, transform; transition-duration: 150ms; transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+.feedback-send:active:not([aria-disabled]) { transform: scale(0.96); }
+.feedback-send[aria-disabled] { opacity: 0.55; cursor: default; }
+
+.feedback-problem { padding-left: 10px; font-size: 14px; line-height: 1.45; border-left: 2px solid var(--blunder); text-wrap: pretty; }
+.feedback-form:has([data-near='empty']) > .feedback-note ~ * { order: 2; }
+.feedback-form > .feedback-problem[data-near='empty'] { order: 1; }
+.feedback-problem:empty { position: absolute; border: 0; padding: 0; }
+.feedback-goes { padding-top: 14px; font-size: 13px; line-height: 1.45; color: var(--text-muted); border-top: 1px solid var(--border); text-wrap: pretty; }
+
+.feedback-sent { display: grid; justify-items: start; gap: 22px; padding: 6px 20px 20px; font-size: 16px; line-height: 1.5; }
+.feedback-sent p { max-width: 34ch; }
+
+@media (hover: hover) {
+  .feedback-attach:hover, .feedback-picture button:hover { color: var(--text); }
+  .feedback-send:hover:not([aria-disabled]) { background: var(--gold-bright); }
+}
+
+@media (max-width: 639px) {
+  .settings-dialog.feedback-dialog { width: 100vw; height: 100dvh; max-height: none; }
+  .feedback-dialog .settings-frame { max-height: 100dvh; }
+  .feedback-form, .feedback-sent { padding-inline: 16px; }
+  .feedback-dialog .settings-header { padding-inline: 16px; }
+  .feedback-note[data-board] { grid-template-columns: 1fr; gap: 16px; }
+  .feedback-note figure { grid-template-columns: 112px 1fr; align-items: end; gap: 12px; }
+  .feedback-note canvas { width: 112px; height: 112px; }
+}

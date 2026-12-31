@@ -33,6 +33,9 @@ export const RATE_LIMITS = {
   settingsSave: { name: 'settings-save', requests: 60, window: '1 m' },
   accountSecurity: { name: 'account-security', requests: 8, window: '15 m' },
   dataExport: { name: 'data-export', requests: 10, window: '1 h' },
+  feedbackGuest: { name: 'feedback-guest', requests: 5, window: '1 h' },
+  feedbackUser: { name: 'feedback-user', requests: 20, window: '1 h' },
+  feedbackEmails: { name: 'feedback-emails', requests: 80, window: '1 d' },
 } as const satisfies Record<string, RateRule>
 
 export const LIMITER_TIMEOUT_MS = 1000

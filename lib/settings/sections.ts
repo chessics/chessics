@@ -120,7 +120,7 @@ export const SECTIONS: readonly Section[] = [
     rows: [
       { id: 'how', label: 'How Chessics works', words: 'about faq explain privacy' },
       { id: 'contact', label: 'Ask a question', words: 'contact email support help write message' },
-      { id: 'report-problem', label: 'Report a problem', words: 'bug broken feedback contact support github issue idea' },
+      { id: 'report-problem', label: 'Report a problem', words: 'bug broken feedback contact support issue idea suggestion missing' },
       { id: 'privacy', label: 'Privacy policy', words: 'data gdpr legal terms cookies' },
       { id: 'source', label: 'Source code', words: 'github open licence license' },
     ],

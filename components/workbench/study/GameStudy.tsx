@@ -344,6 +344,14 @@ export default function GameStudy({
                 other: moveLabel(reading.slide.other, moves[reading.slide.other - 1].san), otherSan: moves[reading.slide.other - 1].san,
                 go: () => reading.slide!.role === 'root' ? (mode === 'thread' ? backTo(focus) : trace(focus, reading.slide!.other)) : backTo(reading.slide!.other),
               } : null}
+              about={() => {
+                const m = moves[focus - 1]
+                const made = moveOn(m.fen_before, m.san)
+                return {
+                  board: { fen: m.fen_after, side: color ?? 'white', last: made ? [made.from, made.to] : undefined },
+                  facts: [`Game ${game.id}, ${moveLabel(focus, m.san)}`],
+                }
+              }}
               onExercise={focus === exercisePly ? () => { hush(); setExercise(true) } : null} />
           ) : (
             <p className="study-empty">{moments.length ? 'Pick a moment on the line above.' : 'No mistakes or blunders in this game.'}</p>

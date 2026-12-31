@@ -628,4 +628,7 @@ coords.squares:nth-of-type(even) :nth-child(even) {
 ::selection { color: var(--bg); background: var(--text); }
 
 .settings-gear { position: relative; }
+.bar-quiet { color: var(--text-muted); cursor: pointer; transition: color 150ms cubic-bezier(0.2, 0, 0, 1); }
+@media (hover: hover) { .bar-quiet:hover { color: var(--text); } }
+.bar-square { width: 30px; height: 30px; border: 1px solid var(--border); }
 @media (pointer: coarse) { .settings-gear::after { content: ''; position: absolute; inset: -8px; } }

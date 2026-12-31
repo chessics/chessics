@@ -10,7 +10,7 @@ export const metadata = publicPageMetadata(
   'What Chessics keeps when it reviews your chess games, why, who handles it, how long it stays, and how to get a copy or have it deleted.',
 )
 
-const UPDATED = 'December 29, 2026'
+const UPDATED = 'December 30, 2026'
 
 type Line = readonly [string, ReactNode]
 
@@ -62,9 +62,14 @@ const SECTIONS: ReadonlyArray<{ heading: string; before?: ReactNode; lines?: rea
       ['Anthropic', 'Writes some report sentences, from chess facts only.'],
       ['Chess.com and Lichess', 'Are asked for a player’s public games by username.'],
       ['YouTube', 'Plays a course video, only after you press play.'],
+      ['Resend', 'Emails your feedback to Chessics.'],
       ['Zoho', 'Carries the email you send to Chessics.'],
     ],
     after: 'Data can also be handed over when the law requires it.',
+  },
+  {
+    heading: 'Feedback you send',
+    before: 'Chessics keeps what you write, the page you were on, your browser and your screen size. If you report a problem with a board, the position and what the page said about it go along. So does a screenshot, if you add one, and your email address if you type it. With an account, the note is linked to it, and any answer goes to its email.',
   },
   {
     heading: 'Links you share',
@@ -80,6 +85,7 @@ const SECTIONS: ReadonlyArray<{ heading: string; before?: ReactNode; lines?: rea
     lines: [
       ['Your account', 'Until you delete it.'],
       ['Reports without an account', '7 days.'],
+      ['Feedback', 'Until you delete your account. Without one, until you ask for it to be removed. The emailed copy goes when you ask.'],
       ['Steps counted without an account', 'No end date yet. They hold no name, username or internet address.'],
     ],
     after: 'After you delete your account, some temporary copies and markers expire by themselves within 100 days. The engine server’s log and any backups go when newer ones replace them.',

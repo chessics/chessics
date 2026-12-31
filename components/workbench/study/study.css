@@ -252,6 +252,10 @@ main:has(> .study-frame) { overflow: visible; }
   .line-plot { height: 84px; }
   .study[data-view=Summary] .line-plot { height: clamp(96px, 26dvh, 280px); }
   .moment-actions { margin-top: auto; grid-auto-flow: column; grid-auto-columns: auto; justify-content: space-between; }
+  .moment-actions .moment-report { position: relative; justify-content: flex-end; width: 18px; }
+  .moment-report::after { content: ''; position: absolute; inset: 0 -14px 0 -8px; }
+  .moment-report span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .moment-actions .moment-report svg { display: block; flex: none; }
   .sheet-row button { min-height: 44px; }
   .study-grades { flex: none; max-height: none; grid-auto-rows: 52px; }
 }

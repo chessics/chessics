@@ -197,7 +197,7 @@ export default function SettingsView({ section, onSection, signedIn, linkedAccou
           {open.id === 'analysis' && <AnalysisSection state={state} />}
           {open.id === 'shortcuts' && <ShortcutsSection />}
           {open.id === 'data' && <DataSection state={state} />}
-          {open.id === 'help' && <HelpSection />}
+          {open.id === 'help' && <HelpSection signedIn={signedIn} />}
           <Reset section={open} state={state} />
           {away && <SaveDock onRetry={retry} />}
         </div>

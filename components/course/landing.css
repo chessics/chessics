@@ -29,6 +29,8 @@
 .ls-feedback { min-height: 1.5em; }
 .ls-quiet { color: var(--text-muted); font-size: 14px; margin: 18px 0 0; }
 .ls-next { margin-top: 28px; }
+.ls-link.ls-report { display: inline-flex; align-items: center; min-height: 44px; margin-top: 10px; font-size: 14px; color: var(--text-muted); cursor: pointer; }
+@media (hover: hover) { .ls-link.ls-report:hover { color: var(--text); } }
 .ls-link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); }
 .ls-tap { display: inline-flex; align-items: center; min-height: 44px; }
 .ls-tap-in { padding: 13px 2px; margin: 0 -2px; }

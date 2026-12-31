@@ -1,5 +1,6 @@
 'use client'
 
+import FeedbackButton from '@/components/feedback/FeedbackButton'
 import StatusPage, { PRIMARY_CLASS, StartPageLink, errorReference, primaryStyle } from '@/components/layout/StatusPage'
 
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -13,6 +14,15 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
         Try again
       </button>
       <StartPageLink />
+      <FeedbackButton
+        title="Report a problem"
+        ask="What were you doing when it happened?"
+        about={() => ({ facts: [`Error page, reference ${errorReference(error.digest) ?? 'none'}`] })}
+        className="text-sm"
+        style={{ color: 'var(--text)', textDecoration: 'underline', textUnderlineOffset: 3 }}
+      >
+        Report a problem
+      </FeedbackButton>
     </StatusPage>
   )
 }

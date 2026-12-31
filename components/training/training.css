@@ -358,6 +358,12 @@
   max-width: 100%;
 }
 
+.training-last { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 20px; }
+.training-last > .training-receipt[open] { flex: 1 1 100%; }
+.training-report { min-height: 32px; font-size: 14px; color: var(--text-muted); cursor: pointer; }
+@media (hover: hover) { .training-report:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; } }
+@media (pointer: coarse) { .training-report { min-height: 44px; } }
+
 .training-receipt summary {
   cursor: pointer;
   color: var(--text-dim);

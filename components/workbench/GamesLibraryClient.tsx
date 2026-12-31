@@ -1,5 +1,6 @@
 'use client'
 
+import { CONFIRM_EMAIL_CODE } from '@/lib/auth/confirm-rule'
 import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
@@ -368,7 +369,11 @@ export default function GamesLibraryClient({ games, newIds = NONE, now: today = 
         refused = res.status === 422 ? NOT_STANDARD_LABEL : failureMessage(res.status, RETRY_LABEL)
         refused = limitMessage(data?.error, Number(res.headers.get('Retry-After'))) ?? refused
       }
-      const atLimit = res.status === 429
+      if (data?.error === CONFIRM_EMAIL_CODE) {
+        refused = 'Confirm your email to analyze more today.'
+        router.push(`/analyze?error=${CONFIRM_EMAIL_CODE}&game=${gameId}`)
+      }
+      const atLimit = res.status === 429 || res.status === 403
       setLimited(atLimit ? refused : null)
       clearTimeout(limitEnds.current)
       if (atLimit) {

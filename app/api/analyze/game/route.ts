@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
-import { callerKey, checkLimits, newAnalysisChecks, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
+import { CONFIRM_EMAIL_CODE, emailConfirmed } from '@/lib/auth/confirm-rule'
+import { asksForEmail, callerKey, checkLimits, newAnalysisChecks, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { pgnAnalysable, pgnParses } from '@/lib/sync/standard'
 import { QUEUED_STATUS_TTL_S } from '@/lib/sync/job-status'
 import { RUNNING_JOB_WINDOW_MS } from '@/lib/games/analyze-job'
@@ -72,7 +73,8 @@ export async function POST(request: NextRequest) {
   const runningId = Array.isArray(running) ? (running[0] as { id?: unknown } | undefined)?.id : undefined
   if (typeof runningId === 'string') return NextResponse.json({ jobId: runningId, alreadyRunning: true })
 
-  const day = await checkLimits(newAnalysisChecks({ userId }, 1))
+  const day = await checkLimits(newAnalysisChecks({ userId, confirmed: emailConfirmed(user) }, 1))
+  if (asksForEmail(day)) return NextResponse.json({ error: CONFIRM_EMAIL_CODE }, { status: 403 })
   if (!day.allowed) return tooManyRequests(day)
 
   const { data: job, error: jobError } = await createServiceClient()

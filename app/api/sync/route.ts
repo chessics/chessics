@@ -6,7 +6,8 @@ import { fetchChessComGames } from '@/lib/sync/chess-com'
 import { fetchLichessGames } from '@/lib/sync/lichess'
 import type { SyncedGame } from '@/lib/sync/chess-com'
 import type { LichessSyncedGame } from '@/lib/sync/lichess'
-import { callerKey, checkLimits, ipKey, newAnalysisChecks, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
+import { CONFIRM_EMAIL_CODE, CONFIRM_FROM, emailConfirmed } from '@/lib/auth/confirm-rule'
+import { asksForEmail, callerKey, checkLimits, ipKey, newAnalysisChecks, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { ALL_GAMES_ANALYSED, batchSizeAllowed, noGamesCode, parseSyncBody, SIGN_UP_FOR_LARGER_BATCHES } from '@/lib/sync/request'
 import { accountMayHold, NOT_YOUR_USERNAME, OWNER_SAMPLE } from '@/lib/sync/owner'
 import { batchFromLibrary, type LibraryBatch } from '@/lib/import/analyse'
@@ -121,6 +122,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   if (!batchSizeAllowed(batchSize, userId !== null)) {
     return NextResponse.json({ error: SIGN_UP_FOR_LARGER_BATCHES }, { status: 403 })
+  }
+
+  const confirmed = emailConfirmed(user)
+  if (userId && !confirmed && batchSize >= CONFIRM_FROM) {
+    return NextResponse.json({ error: CONFIRM_EMAIL_CODE }, { status: 403 })
   }
 
   const perCaller = await checkLimits([
@@ -308,8 +314,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
   }
 
-  const caller = userId ? { userId } : { headers: req.headers }
+  const caller = userId ? { userId, confirmed } : { headers: req.headers }
   const day = await checkLimits(newAnalysisChecks(caller, newGames))
+  if (asksForEmail(day)) return NextResponse.json({ error: CONFIRM_EMAIL_CODE }, { status: 403 })
   if (!day.allowed) return tooManyRequests(day)
 
   const key = (shareKey ?? batchOf)!

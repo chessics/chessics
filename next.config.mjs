@@ -8,6 +8,7 @@ const SECURITY_HEADERS = [
 
 const nextConfig = {
   agentRules: false,
+  experimental: { agentUpgrade: false },
   transpilePackages: ['chessground'],
   outputFileTracingIncludes: {
     '/api/**/*': ['./vendor/stockfish/*.{js,wasm}'],

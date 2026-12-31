@@ -21,6 +21,11 @@ export const RATE_LIMITS = {
   guestDay: { name: 'analysis-guest-day', requests: 40, window: '1 d' },
   userDay: { name: 'analysis-user-day', requests: 100, window: '1 d' },
   userGamesDay: { name: 'analysis-user-games-day', requests: 400, window: '1 d' },
+  unconfirmedGamesDay: { name: 'analysis-unconfirmed-games-day', requests: 50, window: '1 d' },
+  emailCode: { name: 'email-code', requests: 1, window: '45 s' },
+  emailCodeDay: { name: 'email-code-day', requests: 10, window: '1 d' },
+  emailCodesAll: { name: 'email-codes-all', requests: 60, window: '1 d' },
+  emailCodeTry: { name: 'email-code-try', requests: 20, window: '10 m' },
   commit: { name: 'commit', requests: 60, window: '1 m' },
   course: { name: 'course', requests: 60, window: '1 m' },
   engineCheck: { name: 'engine-check', requests: 10, window: '1 m' },
@@ -44,7 +49,7 @@ export const RATE_LIMITS = {
   feedbackAll: { name: 'feedback-all', requests: 300, window: '1 d' },
   feedbackPicturesUser: { name: 'feedback-pictures-user', requests: 5, window: '1 d' },
   feedbackPicturesAll: { name: 'feedback-pictures-all', requests: 50, window: '1 d' },
-  feedbackEmails: { name: 'feedback-emails', requests: 80, window: '1 d' },
+  feedbackEmails: { name: 'feedback-emails', requests: 40, window: '1 d' },
 } as const satisfies Record<string, RateRule>
 
 export const LIMITER_TIMEOUT_MS = 1000
@@ -128,12 +133,15 @@ export function ipKey(headers: Headers): string {
 
 export const SITE_KEY = 'all'
 
-export function newAnalysisChecks(caller: { userId: string } | { headers: Headers }, games: number): LimitCheck[] {
+export function newAnalysisChecks(caller: { userId: string; confirmed?: boolean } | { headers: Headers }, games: number): LimitCheck[] {
   const site = { rule: RATE_LIMITS.allAnalyses, key: SITE_KEY }
   if ('userId' in caller) {
     const key = userKey(caller.userId)
-    const day = games > 0 ? [{ rule: RATE_LIMITS.userGamesDay, key, cost: games }] : []
-    return [{ rule: RATE_LIMITS.userDay, key }, ...day, site]
+    const day = games > 0 ? [
+      ...(caller.confirmed === false ? [{ rule: RATE_LIMITS.unconfirmedGamesDay, key, cost: games }] : []),
+      { rule: RATE_LIMITS.userGamesDay, key, cost: games },
+    ] : []
+    return [...day.slice(0, -1), { rule: RATE_LIMITS.userDay, key }, ...day.slice(-1), site]
   }
   return [{ rule: RATE_LIMITS.guestDay, key: ipKey(caller.headers) }, { rule: RATE_LIMITS.guestAnalyses, key: SITE_KEY }, site]
 }
@@ -152,6 +160,8 @@ const LIMIT_CODES: Record<string, string> = {
   [RATE_LIMITS.userDay.name]: OWN_LIMIT_CODE,
   [RATE_LIMITS.userGamesDay.name]: OWN_LIMIT_CODE,
 }
+
+export const asksForEmail = (result: LimitResult) => !result.allowed && result.ruleName === RATE_LIMITS.unconfirmedGamesDay.name
 
 export function tooManyRequests(
   result: Extract<LimitResult, { allowed: false }>,

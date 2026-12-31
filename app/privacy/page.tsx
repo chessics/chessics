@@ -62,7 +62,7 @@ const SECTIONS: ReadonlyArray<{ heading: string; before?: ReactNode; lines?: rea
       ['Anthropic', 'Writes some report sentences, from chess facts only.'],
       ['Chess.com and Lichess', 'Are asked for a player’s public games by username.'],
       ['YouTube', 'Plays a course video, only after you press play.'],
-      ['Resend', 'Emails your feedback to Chessics.'],
+      ['Resend', 'Emails your feedback to Chessics, and emails you a code to confirm your address.'],
       ['Cloudflare', 'Checks that a sign-up, a sign-in or a password reset comes from a person. It sees your internet address and details of your browser.'],
       ['Have I Been Pwned', 'Says whether a new password has been leaked by another site. It is sent five characters of a scrambled version, never the password or your email.'],
       ['Zoho', 'Carries the email you send to Chessics.'],

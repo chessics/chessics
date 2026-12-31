@@ -7,11 +7,13 @@ import { onAccount } from '@/lib/accounts/rules'
 import { accountOwners, analysedUpTo, takenByReport } from '@/lib/import/account'
 import { MAX_BOARDS, waitingGame, type WaitingGame } from '@/lib/analyze/wall'
 import { autoImportEnabled } from '@/lib/flags'
+import { emailConfirmed } from '@/lib/auth/confirm-rule'
+import { isUuid } from '@/lib/uuid'
 
 export const metadata: Metadata = { title: 'Analyze games' }
 
 export default async function AnalyzePage(
-  props: { searchParams: Promise<{ error?: string; retryAt?: string; older?: string }> }
+  props: { searchParams: Promise<{ error?: string; retryAt?: string; older?: string; game?: string }> }
 ) {
   const searchParams = await props.searchParams;
   const supabase = await createClient()
@@ -29,7 +31,7 @@ export default async function AnalyzePage(
   }
 
   const userId = session.user.id
-  const [scope, { data: profile }] = await Promise.all([
+  const [scope, { data: profile }, { data: { user } }] = await Promise.all([
     accountScope(supabase, userId).catch((err) => {
       console.error('[analyze] linked accounts:', err)
       return null
@@ -39,6 +41,7 @@ export default async function AnalyzePage(
       .select('preferred_calibration_override, calibration_level')
       .eq('id', userId)
       .maybeSingle(),
+    supabase.auth.getUser(),
   ])
 
   let accounts: AnalyzeAccount[] = []
@@ -97,6 +100,9 @@ export default async function AnalyzePage(
         calibrationLevel={calibrationLevel}
         errorCode={typeof searchParams.error === 'string' ? searchParams.error : null}
         retryAt={typeof searchParams.retryAt === 'string' ? searchParams.retryAt : null}
+        email={session.user.email ?? ''}
+        confirmed={emailConfirmed(user)}
+        askedGame={typeof searchParams.game === 'string' && isUuid(searchParams.game) ? searchParams.game : null}
       />
     </div>
   )

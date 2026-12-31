@@ -1,0 +1,50 @@
+.confirm { scroll-margin-block: 24px; display: grid; gap: 10px; margin-top: 12px; font-size: 15px; line-height: 1.5; color: var(--text-muted); transition: opacity 200ms var(--ease-out); }
+@starting-style { .confirm { opacity: 0; } }
+.confirm h2 { font-family: 'Newsreader', Georgia, serif; font-size: 28px; font-weight: 500; line-height: 1.15; color: var(--text); text-wrap: balance; }
+.confirm p { text-wrap: pretty; overflow-wrap: anywhere; }
+.confirm strong { font-weight: 500; color: var(--text); }
+.confirm .editorial-action { margin-top: 8px; }
+
+.confirm-rank { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); margin-block: 10px 6px; }
+.confirm-rank span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 34px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: #25231e;
+  background: var(--board-light);
+}
+.confirm-rank span:nth-of-type(odd) { color: #fbf3df; background: var(--board-dark); }
+:root:is([data-pref-board='maple'], [data-pref-board='paper'], [data-pref-board='green'], [data-pref-board='mist']) .confirm-rank span { color: #25231e; }
+.confirm-rank input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; font-size: 16px; color: transparent; caret-color: transparent; background: none; border: 0; outline: none; cursor: text; }
+.confirm-rank input::selection { background: transparent; }
+.confirm-rank[data-focused] { outline: 2px solid var(--brass); outline-offset: 3px; }
+.confirm-rank[data-focused] span[data-next]::before { content: ''; width: 2px; height: 32px; background: currentColor; animation: confirm-caret 1.1s step-end infinite; }
+@keyframes confirm-caret { 50% { opacity: 0; } }
+.confirm-rank span::after { content: ''; position: absolute; inset: 0; z-index: -1; background: rgb(236 190 66 / 0.62); opacity: 0; }
+.confirm-rank span { isolation: isolate; }
+.confirm-rank[data-state='checking'] span { opacity: 0.72; transition: opacity 150ms var(--ease-out); }
+.confirm-rank[data-state='right'] { outline-color: transparent; }
+.confirm-rank[data-state='right'] span { color: #25231e; }
+.confirm-rank[data-state='right'] span::after { opacity: 1; transition: opacity 180ms var(--ease-out) calc(var(--i) * 45ms); }
+.confirm-rank[data-missed='odd'] { animation: confirm-miss-a 260ms var(--ease-out); }
+.confirm-rank[data-missed='even'] { animation: confirm-miss-b 260ms var(--ease-out); }
+@keyframes confirm-miss-a { 25% { transform: translateX(-5px); } 60% { transform: translateX(4px); } }
+@keyframes confirm-miss-b { 25% { transform: translateX(-5px); } 60% { transform: translateX(4px); } }
+
+.confirm-ways { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; }
+.confirm-ways > * { position: relative; min-height: 32px; display: inline-flex; align-items: center; gap: 0.3em; color: var(--text); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 4px; cursor: pointer; transition: color 150ms var(--ease-out), text-decoration-color 150ms var(--ease-out); }
+.confirm-ways > *::after { content: ''; position: absolute; inset: -6px -8px; }
+.confirm-ways > :disabled { color: var(--text-muted); text-decoration-color: transparent; cursor: default; }
+.confirm-ways span { font-variant-numeric: tabular-nums; }
+@media (hover: hover) { .confirm-ways > :not(:disabled):hover { text-decoration-color: currentColor; } }
+@media (forced-colors: active) { .confirm-rank span { border: 1px solid; } }
+@media (prefers-reduced-motion: reduce) {
+  .confirm-rank[data-missed] { animation: none; }
+  .confirm-rank[data-state='right'] span::after { transition: opacity 150ms linear; }
+}

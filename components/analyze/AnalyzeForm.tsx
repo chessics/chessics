@@ -18,6 +18,8 @@ import { pref } from '@/lib/settings/store'
 import { useDisplayTimeZone } from '@/lib/use-display-time-zone'
 import { useWaitingGames } from './use-waiting-games'
 import GameWall from './GameWall'
+import ConfirmEmail, { type ConfirmReason } from './ConfirmEmail'
+import { CONFIRM_EMAIL_CODE, CONFIRM_FROM } from '@/lib/auth/confirm-rule'
 import { analyzeSession, BATCH_CHOICES, type AnalyzeFilter } from '@/lib/sync/analyze-session'
 import '@/components/analyze/analyze.css'
 import { CHESS_USERNAME_FIELD, chessUsernameText } from '@/lib/forms/chess-username-field'
@@ -29,6 +31,8 @@ export interface AnalyzeAccount {
 }
 
 const NO_GAMES: WaitingGame[] = []
+const SMALLER = BATCH_CHOICES.filter((n) => n < CONFIRM_FROM).at(-1)!
+const DAY_USED = 'Confirm your email to analyze more today.'
 const CHECK_WAIT_MS = 4000
 const AGAINST = { win: 'a win against', loss: 'a loss to', draw: 'a draw with' } as const
 
@@ -43,6 +47,9 @@ export default function AnalyzeForm({
   calibrationLevel,
   errorCode,
   retryAt,
+  email,
+  confirmed: confirmedBefore,
+  askedGame = null,
 }: {
   accounts: AnalyzeAccount[]
   activeId: string | null
@@ -54,6 +61,9 @@ export default function AnalyzeForm({
   calibrationLevel: number
   errorCode: string | null
   retryAt: string | null
+  email: string
+  confirmed: boolean
+  askedGame?: string | null
 }) {
   const router = useRouter()
   const { upNext, waiting, added, check } = useWaitingGames({ upNext: stored, waiting: storedCount, activeId, linked, live })
@@ -66,8 +76,20 @@ export default function AnalyzeForm({
     setSize(Number(pref('batch')) as (typeof BATCH_CHOICES)[number])
     setFilter(pref('games'))
   }, [])
+  const [confirmed, setConfirmed] = useState(confirmedBefore)
+  const [confirming, setConfirming] = useState<{ reason: ConfirmReason; sendNow: boolean; gameId?: string } | null>(null)
+  useEffect(() => {
+    if (errorCode !== CONFIRM_EMAIL_CODE || confirmedBefore) return
+    if (askedGame) return setConfirming({ reason: 'day', sendNow: false, gameId: askedGame })
+    let asked: { batchSize?: unknown; older?: unknown } = {}
+    try { asked = JSON.parse(localStorage.getItem('chessics_session') ?? '{}') ?? {} } catch {  }
+    if (asked.older === true && !older) return router.replace(`/analyze?older=1&error=${CONFIRM_EMAIL_CODE}`)
+    const n = BATCH_CHOICES.find((c) => c === asked.batchSize)
+    if (n) setSize(n)
+    setConfirming({ reason: n && n >= CONFIRM_FROM ? 'size' : 'day', sendNow: false })
+  }, [errorCode, confirmedBefore, askedGame, older, router])
   const [starting, setStarting] = useState(false)
-  const [problem, setProblem] = useState<string | null>(() => (limitMessage(errorCode, 0) ? null : landingErrorMessage(errorCode)))
+  const [problem, setProblem] = useState<string | null>(() => (limitMessage(errorCode, 0) || errorCode === CONFIRM_EMAIL_CODE ? null : landingErrorMessage(errorCode)))
   const limit = useLimitNotice(errorCode, retryAt, true)
   const nameField = useRef<HTMLInputElement>(null)
   const [nameMissing, setNameMissing] = useState(false)
@@ -115,21 +137,29 @@ export default function AnalyzeForm({
       router.push(`/games/${g.id}/review`)
       return null
     }
+    return analyzeGame(g.id)
+  }
+
+  async function analyzeGame(gameId: string): Promise<string | null> {
     const failed = 'Couldn’t start that game. Try again.'
     try {
       const res = await fetch('/api/analyze/game', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ gameId: g.id }),
+        body: JSON.stringify({ gameId }),
       })
       const data = (await res.json().catch(() => null)) as { jobId?: string; error?: string } | null
       if (res.ok && data?.jobId) {
-        rememberJob(g.id, data.jobId, Date.now())
+        rememberJob(gameId, data.jobId, Date.now())
         router.push('/games')
         return null
       }
       const limit = limitMessage(data?.error, Number(res.headers.get('Retry-After')))
       if (limit) return limit
+      if (data?.error === CONFIRM_EMAIL_CODE) {
+        setConfirming({ reason: 'day', sendNow: false, gameId })
+        return DAY_USED
+      }
       if (res.status === 422) return 'That game is a variant and can’t be analyzed.'
       return failureMessage(res.status, failed)
     } catch {
@@ -137,8 +167,20 @@ export default function AnalyzeForm({
     }
   }
 
-  async function start(e: React.FormEvent) {
+  function start(e: React.FormEvent) {
     e.preventDefault()
+    if (!confirming) void begin(confirmed)
+  }
+
+  async function afterConfirming() {
+    const gameId = confirming?.gameId
+    setConfirmed(true)
+    setConfirming(null)
+    if (gameId) setProblem(await analyzeGame(gameId))
+    else void begin(true)
+  }
+
+  async function begin(mayBeBig: boolean) {
     if (starting || limit) return
     const who = account
       ? { username: account.username, platform: account.platform }
@@ -149,6 +191,11 @@ export default function AnalyzeForm({
       setProblem('Enter your username first.')
       setNameMissing(true)
       nameField.current?.focus()
+      return
+    }
+    if (!mayBeBig && size >= CONFIRM_FROM) {
+      setProblem(null)
+      setConfirming({ reason: 'size', sendNow: true })
       return
     }
     setStarting(true)
@@ -252,7 +299,7 @@ export default function AnalyzeForm({
           <div>
             {BATCH_CHOICES.map((n) => (
               <label key={n}>
-                <input type="radio" name="size" value={n} checked={size === n} onChange={() => setSize(n)} className="sr-only" />
+                <input type="radio" name="size" value={n} checked={size === n} onChange={() => { setSize(n); if (confirming && n < (confirming.reason === 'size' ? CONFIRM_FROM : size)) setConfirming(null) }} className="sr-only" />
                 <span>{n}</span>
               </label>
             ))}
@@ -296,7 +343,17 @@ export default function AnalyzeForm({
           </p>
         )}
 
-        {limit ? (
+        {confirming ? (
+          <ConfirmEmail
+            email={email}
+            reason={confirming.reason}
+            games={confirming.gameId ? 1 : size}
+            sendNow={confirming.sendNow}
+            smaller={SMALLER}
+            onSmaller={() => { setSize(SMALLER); setConfirming(null) }}
+            onConfirmed={() => void afterConfirming()}
+          />
+        ) : limit ? (
           <div role="alert" className="analyze-limit">
             <h2>{limit.title}</h2>
             <p>{limit.why}</p>
@@ -308,7 +365,9 @@ export default function AnalyzeForm({
           {starting ? 'Starting…' : `Analyze ${size} games`}
         </button>
         <p className="analyze-after">
-          {size - done === 0
+          {!confirmed && size >= CONFIRM_FROM
+            ? 'We’ll email you a code first, to confirm your address.'
+            : size - done === 0
             ? 'Nothing new to check, so your report is quick.'
             : `You get one report. ${done > 0 ? 'Games already analyzed are reused.' : size === 100 ? 'It can take several minutes.' : 'More games make habits clearer.'}`}
         </p>

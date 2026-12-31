@@ -99,8 +99,6 @@
 @media (max-width: 767px) {
   .guest-action[data-by='headline'], .sheet-actions:has(> [data-by='headline']), .guest-meta [data-long] { display: none; }
   .guest-meta [data-short] { display: inline; }
-  .guest-meta .sheet-link { position: relative; }
-  .guest-meta .sheet-link::after { content: ''; position: absolute; inset: -13px 0; }
   .guest-action[data-by='board'] { display: block; }
   .stage-better { gap: 12px; }
   .guest-page { padding-top: 16px; }
@@ -121,7 +119,6 @@
 
 .ask-board { position: absolute; inset: 0; z-index: 5; }
 .stage-wood:has(.ask-board) { cursor: default; }
-.guest-meta .sheet-link { white-space: nowrap; }
 .join-form :is(.join-small, .join-failed) a { position: relative; }
 .join-form :is(.join-small, .join-failed) a::after { content: ''; position: absolute; inset: -13px -6px; }
 .join-small { display: flex; flex-wrap: wrap; gap: 4px 18px; }

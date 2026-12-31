@@ -84,7 +84,6 @@ export default function GuestReport({ id, headline, line, tail, games, affected,
       <p className="sheet-meta guest-meta"><span>
         <span data-long={signedIn ? undefined : ''}>{countNoun(games.filter((g) => g.evaluated).length, 'game')} analyzed. Guest reports are kept for 7 days.</span>
         {!signedIn && <span data-short="">This report is kept for 7 days.</span>}
-        {!signedIn && <> <Link {...door(keep)} className="sheet-link">Sign up to keep <span data-long="">yours</span><span data-short="">it</span></Link></>}
       </span></p>
     ),
     facts: accuracy === null ? null : <dl className="sheet-facts"><div><dt>Accuracy</dt><dd>{accuracy}%</dd></div></dl>,

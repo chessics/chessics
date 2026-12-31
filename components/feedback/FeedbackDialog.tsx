@@ -6,25 +6,27 @@ import ContactLink from '@/components/layout/ContactLink'
 import { isEmail, MAX_MESSAGE, type FeedbackAbout } from '@/lib/feedback/message'
 import { shrinkImage } from '@/lib/feedback/shrink-image'
 import { useScrollLock } from '@/lib/scroll-lock'
+import { loadClient } from '@/lib/supabase/lazy-client'
 import PinnedBoard from './PinnedBoard'
 import '@/components/layout/settings.css'
 import './feedback.css'
 
-type Problem = 'empty' | 'email' | 'picture' | 'limit' | 'failed'
+type Problem = 'empty' | 'email' | 'picture' | 'account' | 'limit' | 'failed'
 
 const PROBLEM: Record<Exclude<Problem, 'limit' | 'failed'>, string> = {
   empty: 'Write what happened, then send.',
   email: 'Enter an email like name@example.com, or leave it empty.',
   picture: 'That picture couldn’t be read. Choose a PNG or JPEG.',
+  account: 'Sign in to add a picture.',
 }
 
-export default function FeedbackDialog({ open, onClose, about, title, ask, signedIn }: {
+export default function FeedbackDialog({ open, onClose, about, title, ask, signedIn: told }: {
   open: boolean
   onClose: () => void
   about: FeedbackAbout
   title?: string
   ask?: string
-  signedIn: boolean
+  signedIn?: boolean
 }) {
   const board = about.board
   const heading = title ?? (board ? 'Report a problem' : 'Feedback')
@@ -39,7 +41,20 @@ export default function FeedbackDialog({ open, onClose, about, title, ask, signe
   const [picture, setPicture] = useState<string | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [state, setState] = useState<'writing' | 'sending' | 'sent'>('writing')
+  const [found, setFound] = useState(false)
+  const signedIn = told ?? found
+  const [pictureLeftOut, setPictureLeftOut] = useState(false)
   useScrollLock(open)
+
+  useEffect(() => {
+    if (told !== undefined || !open) return
+    let gone = false
+    void loadClient()
+      .then((client) => client?.auth.getSession())
+      .then((res) => { if (!gone) setFound(!!res?.data.session) })
+      .catch(() => {})
+    return () => { gone = true }
+  }, [told, open])
 
   useEffect(() => {
     const el = dialog.current
@@ -93,6 +108,7 @@ export default function FeedbackDialog({ open, onClose, about, title, ask, signe
 
   async function attach(from: Blob | null | undefined) {
     if (!from) return
+    if (!signedIn) return setProblem('account')
     const shot = await shrinkImage(from)
     setPicture((had) => shot ?? had)
     setProblem(shot ? null : 'picture')
@@ -124,6 +140,7 @@ export default function FeedbackDialog({ open, onClose, about, title, ask, signe
           screen: `${window.innerWidth} × ${window.innerHeight}`,
         }),
       })
+      if (res.ok) setPictureLeftOut(((await res.json().catch(() => null)) as { pictureLeftOut?: boolean } | null)?.pictureLeftOut === true)
       setState(res.ok ? 'sent' : 'writing')
       if (!res.ok) setProblem(res.status === 429 ? 'limit' : 'failed')
     } catch {
@@ -147,7 +164,7 @@ export default function FeedbackDialog({ open, onClose, about, title, ask, signe
           </header>
           {state === 'sent' ? (
             <div className="feedback-sent" role="status">
-              <p>Thank you. It went straight to the person who runs Chessics.</p>
+              <p>Thank you. It went straight to the person who runs Chessics.{pictureLeftOut && ' Your picture wasn’t sent, because today’s limit was reached.'}</p>
               <button ref={done} type="button" className="feedback-send" onClick={onClose}>Done</button>
             </div>
           ) : (
@@ -208,7 +225,7 @@ export default function FeedbackDialog({ open, onClose, about, title, ask, signe
                     <img src={picture} alt="Your screenshot" />
                     <button type="button" onClick={() => { setPicture(null); file.current?.focus() }}>Remove<span className="sr-only"> the screenshot</span></button>
                   </div>
-                ) : (
+                ) : signedIn && (
                   <label className="feedback-attach">
                     <input ref={file} type="file" accept="image/*" onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = '' }} />
                     <ImagePlus size={16} aria-hidden />

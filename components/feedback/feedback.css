@@ -33,7 +33,7 @@
 .feedback-picture button { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 
 .feedback-send {
-  flex-shrink: 0; min-width: 104px; min-height: 44px; padding: 0 22px; font-size: 15px; font-weight: 600; color: var(--on-accent); background: var(--gold); cursor: pointer;
+  flex-shrink: 0; margin-left: auto; min-width: 104px; min-height: 44px; padding: 0 22px; font-size: 15px; font-weight: 600; color: var(--on-accent); background: var(--gold); cursor: pointer;
   transition-property: background-color, transform; transition-duration: 150ms; transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 .feedback-send:active:not([aria-disabled]) { transform: scale(0.96); }

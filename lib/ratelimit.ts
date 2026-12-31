@@ -35,6 +35,8 @@ export const RATE_LIMITS = {
   dataExport: { name: 'data-export', requests: 10, window: '1 h' },
   feedbackGuest: { name: 'feedback-guest', requests: 5, window: '1 h' },
   feedbackUser: { name: 'feedback-user', requests: 20, window: '1 h' },
+  feedbackPicturesUser: { name: 'feedback-pictures-user', requests: 5, window: '1 d' },
+  feedbackPicturesAll: { name: 'feedback-pictures-all', requests: 50, window: '1 d' },
   feedbackEmails: { name: 'feedback-emails', requests: 80, window: '1 d' },
 } as const satisfies Record<string, RateRule>
 

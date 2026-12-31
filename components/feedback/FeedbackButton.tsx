@@ -8,7 +8,7 @@ import type { FeedbackAbout } from '@/lib/feedback/message'
 const loadForm = () => import('./FeedbackDialog')
 const FeedbackDialog = dynamic(loadForm, { ssr: false })
 
-export default function FeedbackButton({ about, title, ask, signedIn = false, children, ...button }: {
+export default function FeedbackButton({ about, title, ask, signedIn, children, ...button }: {
   about?: () => FeedbackAbout
   title?: string
   ask?: string

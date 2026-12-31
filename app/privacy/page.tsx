@@ -69,7 +69,7 @@ const SECTIONS: ReadonlyArray<{ heading: string; before?: ReactNode; lines?: rea
   },
   {
     heading: 'Feedback you send',
-    before: 'Chessics keeps what you write, the page you were on, your browser and your screen size. If you report a problem with a board, the position and what the page said about it go along. So does a screenshot, if you add one, and your email address if you type it. With an account, the note is linked to it, and any answer goes to its email.',
+    before: 'Chessics keeps what you write, the page you were on, your browser and your screen size. If you report a problem with a board, the position and what the page said about it go along. So does your email address, if you type it. With an account you can add a screenshot, the note is linked to the account, and any answer goes to its email.',
   },
   {
     heading: 'Links you share',

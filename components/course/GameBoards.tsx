@@ -35,7 +35,7 @@ export function GameRows({ boards, at, onShow }: { boards: readonly PathBoard[];
   )
 }
 
-export function GameStage({ board: b, plays, example = false }: { board: PathBoard; plays: number; example?: boolean }) {
+export function GameStage({ board: b, plays }: { board: PathBoard; plays: number }) {
   const [played, setPlayed] = useState<{ press: number; beat: Beat }>({ press: -1, beat: 'before' })
   const beat = played.press === plays ? played.beat : prefersReducedMotion() ? 'reply' : 'before'
   const [ready, setReady] = useState(false)
@@ -79,7 +79,7 @@ export function GameStage({ board: b, plays, example = false }: { board: PathBoa
         lastMove={beat === 'before' ? b.lastMove : { from: b.from, to: b.to }}
         shapes={shapes}
         onReady={onReady}
-        label={`${example ? 'An example' : 'Your game'} after ${b.moveNumber}${b.san}, from ${b.color}'s side. Red is your move${b.threat ? ', and the pale arrow is what they can play' : ''}.`}
+        label={`Your game after ${b.moveNumber}${b.san}, from ${b.color}'s side. Red is your move${b.threat ? ', and the pale arrow is what they can play' : ''}.`}
       />
     </div>
   )

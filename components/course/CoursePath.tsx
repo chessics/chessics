@@ -1,22 +1,28 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
+import { ArrowUpRight } from 'lucide-react'
+import { cropOf, within } from '@/lib/course/crop'
 import { chapterDoor, pathDoor } from '@/lib/course/place'
 import { CHAPTER_STEPS } from '@/lib/course/steps-names'
+import type { PathBoard } from '@/lib/course/path-boards'
 import type { PathChapter, PathCurrent, PathProps } from '@/lib/course/props'
 import type { FinishPlace } from '@/lib/course/finish'
-import { scrollBehavior } from '@/lib/motion'
-import { GameRows, GameStage, how } from './GameBoards'
+import { prefersReducedMotion, scrollBehavior } from '@/lib/motion'
+import Crop from './Crop'
 import { useDay } from './Finish'
+import GamesDialog from './GamesDialog'
 import { EXAMPLES } from './path-examples'
-import { Plays, plural } from './shared'
+import PathStage, { type Flight } from './PathStage'
+import { plural, shortDate } from './shared'
 import { usePlaces } from './usePlaces'
 import './course.css'
 import './path.css'
+import './front.css'
 
 const DONE = CHAPTER_STEPS.length - 1
-
+const TOP_BAR = 56
 const placed = (path: PathProps, slug: string, local: number): number => {
   const p = path.places?.[slug]
   return !p ? local : p.phase === 'practice' ? Math.min(local, DONE - 1) : DONE
@@ -27,235 +33,230 @@ function Stands({ place }: { place: FinishPlace }) {
   return <>{place.phase === 'learned' ? 'Learned' : place.phase === 'check' ? 'Ready to prove' : `Prove it opens on ${day}`}</>
 }
 
+export function lets(b: PathBoard, key: PathChapter['key']): string {
+  const t = b.threat
+  if (!t) return 'was your move.'
+  if (t.takes === 'mate') return t.san.endsWith('#') ? `lets them mate with ${t.san}.` : `lets them force mate with ${t.san}.`
+  return key === 'lastmove' ? `doesn’t save your ${t.takes}.` : `lets them take your ${t.takes}.`
+}
+
+export function told(b: PathBoard): string {
+  const [on, off] = b.result === 'loss' ? ['Lost to', 'Lost'] : b.result === 'win' ? ['Beat', 'Won'] : b.result === 'draw' ? ['Drew with', 'Drew'] : ['Played', 'Played']
+  return b.opponent ? `${on} ${b.opponent}` : off
+}
+
+export function opensOn(replay: readonly PathBoard[]): number {
+  return Math.max(0, replay.findIndex(b => b.threat && within(cropOf(b), b.threat.from, b.color)))
+}
+
 export default function CoursePath({ path, base = '/course' }: { path: PathProps; base?: string }) {
-  const { current } = path
   const local = usePlaces()
-  const places = Object.fromEntries(path.chapters.map(c => [c.slug, placed(path, c.slug, local[c.slug] ?? 0)]))
-  if (!current) return <NothingYet path={path} />
-  const others = path.chapters.filter(c => c.n !== current.n)
-  const ready = path.chapters.find(c => path.places?.[c.slug]?.phase === 'check') ?? null
-  const next = others.find(c => c.open && (places[c.slug] ?? 0) < DONE) ?? null
+  const at = (slug: string) => placed(path, slug, local[slug] ?? 0)
+  const views = [path.current, ...path.others].filter((c): c is PathCurrent => c !== null)
+  const ready = path.chapters.find(c => path.places?.[c.slug]?.phase === 'check')
+  const left = path.chapters.find(c => c.open && at(c.slug) < DONE)
+  const lead = ready ?? left ?? path.current ?? path.chapters[0]
+
+  const [picked, setPicked] = useState<{ slug: string; k: number | null; press: number } | null>(null)
+  const [all, setAll] = useState(false)
+  const flight = useRef<Flight | null>(null)
+  const head = useRef<HTMLDivElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const pictures = useRef<HTMLOListElement>(null)
+
+  const chapter = path.chapters.find(c => c.slug === picked?.slug) ?? lead
+  const view = views.find(v => v.slug === chapter.slug)
+  const press = picked?.press ?? 0
+  const face = (c: PathChapter): PathBoard => {
+    const replay = views.find(v => v.slug === c.slug)?.replay ?? []
+    return replay[opensOn(replay)] ?? EXAMPLES[c.slug]
+  }
+  const board = (picked && picked.k !== null && view?.replay[picked.k]) || face(chapter)
+  const example = !view?.replay.length
+
+  const show = (slug: string, k: number | null, picture: HTMLElement, pointed: boolean) => {
+    const box = stage.current?.querySelector<HTMLElement>('.cp-stage')
+    const r = box?.getBoundingClientRect()
+    const to = path.chapters.find(c => c.slug === slug)!
+    const next = (k !== null && views.find(v => v.slug === slug)?.replay[k]) || face(to)
+    const still = !stage.current?.querySelector('.cp-fliers > *')
+    if (box && r && r.bottom > 0 && r.top < window.innerHeight && pointed && still && next !== board && !prefersReducedMotion()) {
+      const home = slug !== chapter.slug && board === face(chapter) ? pictures.current?.children[chapter.n - 1]?.querySelector('.cp-crop')?.getBoundingClientRect() : undefined
+      const crop = picture.querySelector('.cp-crop')!
+      const shown = crop.firstElementChild!.cloneNode(true) as HTMLElement
+      if (picture.matches(':hover:not([aria-pressed="true"])') && window.matchMedia('(hover: hover)').matches) shown.classList.add('was-played')
+      flight.current = { from: crop.getBoundingClientRect(), face: shown, old: box.cloneNode(true) as HTMLElement, home: home && { to: home, crop: cropOf(board) } }
+    }
+    if (head.current && head.current.getBoundingClientRect().top < TOP_BAR) head.current.scrollIntoView({ block: 'start', behavior: scrollBehavior() })
+    setPicked({ slug, k, press: press + 1 })
+  }
+
   return (
-    <div className="course-root path-root" data-testid="course-path">
-      <Now current={current} games={path.games} base={base} at={places[current.slug] ?? 0} next={next} nextAt={next ? places[next.slug] ?? 0 : 0} place={path.places?.[current.slug]} ready={ready} />
-      {others.length > 0 && (
-        <section className="path-others" aria-labelledby="path-others-title">
-          <h2 id="path-others-title">Also on your path</h2>
-          <ol>
-            {others.map(c => (
-              <Other key={c.slug} chapter={c} base={base} at={places[c.slug] ?? 0} place={path.places?.[c.slug]} />
-            ))}
+    <div className="course-root cp-root" data-testid="course-path">
+      <div className="cp-main">
+        <div className="cp-head" ref={head}>
+          <div key={path.current ? chapter.slug : 'none'} className={press ? 'cp-new' : undefined}>
+            <Words path={path} chapter={chapter} view={view} onGames={() => setAll(true)} />
+          </div>
+        </div>
+        <div className="cp-board" ref={stage}>
+          <PathStage board={board} press={press} theirs={chapter.key === 'lastmove'} example={example} flight={flight} />
+          <p key={press} className={`cp-says${press ? ' cp-new' : ''}`}>
+            <span>
+              {example && <span className="cp-example">Example</span>}
+              <b>
+                {board.moveNumber}
+                {board.san}
+              </b>{' '}
+              {lets(board, chapter.key)}
+              {board.threat && <span className="course-sr"> {board.threat.sentence}</span>}
+            </span>
+            {!example && (
+              <a className="cp-open" href={`/games/${board.gameId}/review`} title={board.opponent ? told(board) : undefined}>
+                <span className="course-sr">Open the game: </span>
+                <span className="cp-who">{told(board)},</span>
+                <span className="cp-when">{shortDate(board.playedAt)}</span>
+                <ArrowUpRight size={15} strokeWidth={1.75} aria-hidden="true" />
+              </a>
+            )}
+          </p>
+          <p className="course-sr" role="status">
+            {press > 0 && (picked?.k == null ? chapter.habit : `${board.moveNumber}${board.san} ${lets(board, chapter.key)}`)}
+          </p>
+        </div>
+        <div className="cp-body">
+          <Doors path={path} chapter={chapter} view={view} at={at(chapter.slug)} base={base} left={Boolean(left)} />
+          {view && <Track key={`${chapter.slug}:${at(chapter.slug)}`} view={view} at={at(chapter.slug)} done={done(at(chapter.slug), path.places?.[chapter.slug])} base={base} />}
+        </div>
+        <nav className="cp-chapters" aria-label="Chapters">
+          <ol ref={pictures}>
+            {path.chapters.map(c => {
+              const place = path.places?.[c.slug]
+              const says = path.current ? side(c, at(c.slug)) : null
+              return (
+                <li key={c.slug}>
+                  <button
+                    type="button"
+                    className={`cp-press cp-chapter${c.open ? '' : ' is-closed'}`}
+                    aria-pressed={c.slug === chapter.slug}
+                    onClick={e => show(c.slug, null, e.currentTarget, e.detail > 0)}
+                  >
+                    <Crop board={face(c)} />
+                    {c.open && <Bar done={done(at(c.slug), place)} />}
+                    <span className="cp-name">
+                      <span className="course-sr">Chapter </span>
+                      <span className="cp-n">{c.n}</span>
+                      <span className="course-sr">:</span> {c.title}
+                    </span>
+                    <span className="cp-side">{c.slug === chapter.slug && (says || place?.phase === 'check') ? null : (says ?? (at(c.slug) < DONE ? null : place ? <Stands place={place} /> : 'Practice done'))}</span>
+                  </button>
+                </li>
+              )
+            })}
           </ol>
-        </section>
+          <span className="cp-ring" aria-hidden="true" style={{ ['--at' as string]: chapter.n - 1 } as CSSProperties} />
+        </nav>
+      </div>
+      {view && (
+        <GamesDialog
+          chapter={view}
+          open={all}
+          onClose={() => setAll(false)}
+          onShow={(k, picture, pointed) => {
+            setAll(false)
+            show(chapter.slug, k, picture, pointed)
+          }}
+        />
       )}
     </div>
   )
 }
 
-const Mini = ({ at }: { at: number }) => (
-  <span className="path-mini" aria-hidden="true">
+const done = (at: number, place?: FinishPlace) => (place?.phase === 'learned' ? CHAPTER_STEPS.length : at)
+
+const Bar = ({ done }: { done: number }) => (
+  <span className="cp-bar" aria-hidden="true">
     {CHAPTER_STEPS.map((s, i) => (
-      <i key={s.key} className={i <= at ? 'is-on' : undefined} />
+      <i key={s.key} className={i < done ? 'is-on' : undefined} />
     ))}
   </span>
 )
 
-function Other({ chapter: c, base, at, place }: { chapter: PathChapter; base: string; at: number; place?: FinishPlace }) {
-  const words = (
+const side = (c: PathChapter, at: number): string | null => (!c.open ? 'Not in your games yet' : at > 0 && at < DONE ? `Next: ${CHAPTER_STEPS[at].label}` : null)
+
+function Words({ path, chapter, view, onGames }: { path: PathProps; chapter: PathChapter; view?: PathCurrent; onGames: () => void }) {
+  const { games } = path
+  const title = (says: string) => <h1>{says}</h1>
+  if (!path.current) {
+    return (
+      <>
+        {title(games === 0 ? 'Your course starts with your games.' : 'No habit stands out yet.')}
+        <p className="cp-lead">A chapter opens when its mistake turns up four times, across three games you lost.</p>
+      </>
+    )
+  }
+  if (!view) {
+    return (
+      <>
+        {title(chapter.habit)}
+        <p className="cp-lead">Not a habit in your games yet. It opens at four times, across three games you lost.</p>
+      </>
+    )
+  }
+  return (
     <>
-      <span className="path-n" aria-hidden="true">
-        {c.n}
-      </span>
-      <span className="path-habit">
-        <span className="course-sr">Chapter {c.n}: </span>
-        {c.habit}
-      </span>
+      {title(chapter.habit)}
+      <p className="cp-lead">
+        In{' '}
+        <button type="button" className="cp-count" aria-haspopup="dialog" onClick={onGames}>
+          {view.games} of your {plural(games, 'game')}
+        </button>
+        .{view.lossGames > 0 && ` You lost ${view.lossGames === view.games ? 'all of them' : view.lossGames}.`}
+      </p>
     </>
   )
-  return (
-    <li>
-      {c.open ? (
-        <Link className="path-other" href={`${base}/${c.slug}${at ? `?step=${CHAPTER_STEPS[at].key}` : ''}`} prefetch={false}>
-          {words}
-          <span className="path-side">
-            {at > 0 && <Mini at={at} />}
-            {at >= DONE && place ? <Stands place={place} /> : at >= DONE ? 'Practice done' : at ? `Next: ${CHAPTER_STEPS[at].label}` : plural(c.games, 'game')}
-          </span>
-        </Link>
-      ) : (
-        <div className="path-other is-closed">
-          {words}
-          <span className="path-side">Not a habit in your games yet</span>
-        </div>
-      )}
-    </li>
+}
+
+function Doors({ path, chapter, view, at, base, left }: { path: PathProps; chapter: PathChapter; view?: PathCurrent; at: number; base: string;  left: boolean }) {
+  const place = path.places?.[chapter.slug]
+  const main = (href: string, label: ReactNode) => (
+    <Link className="course-btn course-btn-primary cp-start" href={href}>
+      {label}
+    </Link>
   )
-}
-
-function NothingYet({ path: { games, chapters } }: { path: PathProps }) {
-  const [k, setK] = useState(0)
-  const [plays, setPlays] = useState(0)
-  const board = useRef<HTMLDivElement>(null)
-  const b = EXAMPLES[chapters[k].slug]
-  const show = (i: number) => {
-    setK(i)
-    setPlays(n => n + 1)
-    board.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
-  }
-  return (
-    <div className="course-root path-root" data-testid="course-path">
-      <section className="path-now is-empty" aria-labelledby="path-title">
-        <div className="path-head">
-          <h1 id="path-title">{games === 0 ? 'Your course starts with your games.' : 'No habit stands out yet.'}</h1>
-          <p className="path-lead">
-            {games === 0
-              ? "Every chapter is played on positions from games you've already played."
-              : games === 1
-                ? 'Your one analysed game is too few to show a mistake that keeps coming back.'
-                : `In your ${games} analysed games, no mistake came back often enough to open a chapter.`}
-          </p>
-          <Link className="course-btn course-btn-primary path-start" href="/games">
-            {games === 0 ? 'Analyze some games' : 'Analyze more games'}
-          </Link>
-        </div>
-        <div className="path-board" ref={board}>
-          <GameStage board={b} plays={plays} example />
-          <p className="path-says" role="status">
-            <span className="path-example">Example</span>{' '}
-            <b>
-              {b.moveNumber}
-              {b.san}
-            </b>{' '}
-            {b.threat?.sentence}
-          </p>
-        </div>
-        <div className="path-body">
-          <h2 id="path-opens">A chapter opens when one of these turns up four times, across at least three games you lost.</h2>
-          <ol className="path-shows" aria-labelledby="path-opens">
-            {chapters.map((c, i) => (
-              <li key={c.slug}>
-                <button type="button" aria-pressed={i === k} onClick={() => show(i)}>
-                  <Plays />
-                  <span className="path-habit">{c.habit}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-    </div>
+  const quiet = (href: string, label: ReactNode) => (
+    <Link className="course-btn cp-start" href={href}>
+      {label}
+    </Link>
   )
+  const doors = () => {
+    if (!view) return main('/games', path.games === 0 ? 'Analyze some games' : 'Analyze more games')
+    if (place?.phase === 'check') {
+      const door = chapterDoor(chapter, DONE, base, true)
+      return main(door.href, door.label)
+    }
+    const door = pathDoor(view, at)
+    if (at < DONE) return main(`${base}/${door.href}`, door.label)
+    return (
+      <>
+        {!left && main('/games', 'Analyze new games')}
+        {quiet(`${base}/${door.href}`, place ? `Open chapter ${chapter.n}` : door.label)}
+      </>
+    )
+  }
+  return <div className="cp-doors">{doors()}</div>
 }
 
-function mainDoor(current: PathCurrent, at: number, base: string, next: PathChapter | null, nextAt: number): { label: string; href: string } {
-  if (at < DONE) {
-    const door = pathDoor(current, at)
-    return { label: door.label, href: `${base}/${door.href}` }
-  }
-  if (!next) return { label: 'Analyze new games', href: '/games' }
-  return chapterDoor(next, nextAt, base)
-}
-
-function Now({ current, games, base, at, next, nextAt, place, ready }: { current: PathCurrent; games: number; base: string; at: number; next: PathChapter | null; nextAt: number; place?: FinishPlace;  ready: PathChapter | null }) {
-  const door = ready ? chapterDoor(ready, DONE, base, true) : mainDoor(current, at, base, next, nextAt)
-  const again = pathDoor(current, at)
-  const [k, setK] = useState(0)
-  const [plays, setPlays] = useState(0)
-  const [all, setAll] = useState(false)
-  const b = current.replay[k]
-  const linked = current.door.filter(d => d.link && d.gameId && !current.replay.some(r => r.gameId === d.gameId)).reverse()
-  const kept = current.door.filter(d => !d.link).length
-  const others = linked.length + kept
-  const board = useRef<HTMLDivElement>(null)
-  const show = (i: number) => {
-    setK(i)
-    setPlays(n => n + 1)
-    board.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
-  }
+function Track({ view, at, done, base }: { view: PathCurrent; at: number; done: number; base: string }) {
   return (
-    <section className={`path-now${b ? '' : ' is-wordy'}`} aria-labelledby="path-title">
-      <div className="path-head">
-        <h1 id="path-title">{current.habit}</h1>
-      </div>
-      {b && (
-        <div className="path-board" ref={board}>
-          <GameStage board={b} plays={plays} />
-          <p className="path-says">
-            <span role="status">
-              <b>
-                {b.moveNumber}
-                {b.san}
-              </b>{' '}
-              {b.threat?.sentence}
-            </span>{' '}
-            <a className="path-open" href={`/games/${b.gameId}/review`}>
-              Open the game
-            </a>
-          </p>
-        </div>
-      )}
-      <div className="path-body">
-        <div className="path-doors">
-          <Link className="course-btn course-btn-primary path-start" href={door.href}>
-            {door.label}
+    <ol className="cp-track" aria-label="Chapter steps">
+      {CHAPTER_STEPS.map((s, i) => (
+        <li key={s.key} aria-current={i === at && done <= i ? 'step' : undefined} style={{ ['--p' as string]: i < done ? 1 : 0, ['--i' as string]: i } as CSSProperties}>
+          <Link href={`${base}/${i === 1 ? view.start : `${view.slug}?step=${s.key}`}`} prefetch={false}>
+            {s.label}
           </Link>
-          {at >= DONE && !place && (
-            <Link className="course-btn path-start" href={`${base}/${again.href}`}>
-              {again.label}
-            </Link>
-          )}
-        </div>
-        {at >= DONE && place?.phase !== 'check' && (
-          <p className="path-next">
-            {next ? (
-              <>
-                {place ? <Stands place={place} /> : 'Practice is done here'}.{' '}
-                <span>
-                  Next: <b>{next.habit}</b>
-                </span>
-              </>
-            ) : place ? (
-              <>
-                <Stands place={place} />.
-              </>
-            ) : (
-              'Practice is done in every open chapter. Take it into your next games.'
-            )}
-          </p>
-        )}
-        <ol key={at} className={`path-track${at >= DONE ? ' is-finished' : ''}`} aria-label="Chapter steps">
-          {CHAPTER_STEPS.map((s, i) => (
-            <li key={s.key} aria-current={i === at ? 'step' : undefined} className={i < at ? 'is-done' : undefined} style={{ ['--p' as string]: i <= at ? 1 : 0, ['--i' as string]: i }}>
-              <Link href={`${base}/${i === 1 ? current.start : `${current.slug}?step=${s.key}`}`} prefetch={false}>
-                {s.label}
-              </Link>
-            </li>
-          ))}
-        </ol>
-        <p className="path-lead">
-          It happened in {current.games} of your {plural(games, 'analysed game')}
-          {current.lossGames > 0 && `, and you lost ${current.lossGames === current.games ? 'all' : current.lossGames} of them`}.
-        </p>
-        {b && <GameRows boards={current.replay} at={k} onShow={show} />}
-        {others > 0 && (
-          <button type="button" className="path-all" aria-expanded={all} aria-controls="path-all-games" onClick={() => setAll(a => !a)}>
-            {all ? 'Show fewer games' : b ? `Show the other ${plural(others, 'game')}` : `Show all ${plural(others, 'game')}`}
-          </button>
-        )}
-        <div id="path-all-games" hidden={!all}>
-          <ul className="path-games" aria-label="Open a game">
-            {linked.map(d => (
-              <li key={d.gameId}>
-                <a href={`/games/${d.gameId}/review`}>
-                  <span className="path-move">Move {d.moveNumber?.replace(/\.+$/, '')}</span>
-                  <span className="path-when">{how(d)}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-          {kept > 0 && <p className="path-kept">{kept === 1 ? 'One more holds a position' : `${kept} more hold positions`} you&apos;ll play in the course.</p>}
-        </div>
-      </div>
-    </section>
+        </li>
+      ))}
+    </ol>
   )
 }

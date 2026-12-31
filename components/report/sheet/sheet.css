@@ -100,6 +100,11 @@ main:has(.sheet) { overflow: visible; }
 .stage-game { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 10px; font-size: 15px; line-height: 1.45; color: var(--text-muted); }
 .stage-game > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stage-game .sheet-link { flex: none; }
+.stage-answer { display: inline-flex; align-items: center; justify-content: center; width: fit-content; min-height: 48px; margin-top: 14px; padding: 0 20px; font-size: 16px; font-weight: 500; color: var(--text); text-decoration: none; border: 1px solid var(--border-strong); transition: background-color 150ms var(--ease-out), transform 150ms var(--ease-out); }
+.stage-answer:active { transform: scale(0.96); }
+@media (hover: hover) { .stage-answer:hover { background: rgb(var(--accent-rgb) / 0.1); } }
+@media (max-width: 767px) { .stage-answer { width: 100%; } }
+@media (min-width: 768px) and (max-width: 1023px) { .stage-answer { grid-column: 2; } }
 
 .stage-wood .cg-wrap coords { font: 600 12px/1 'Geist', sans-serif; opacity: 1; }
 .stage-wood .cg-wrap coords.files { left: 0; bottom: -18px; height: auto; text-align: center; text-transform: none; }

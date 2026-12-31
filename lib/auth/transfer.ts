@@ -1,4 +1,4 @@
-import { settleWanted } from './wanted'
+import { forgetMade, settleWanted } from './wanted'
 
 export const GUEST_SESSION_KEY = 'chessics_session'
 
@@ -35,6 +35,7 @@ export function transferGuestSession(
 }
 
 async function run(storage: SessionStorage | undefined, doFetch: typeof fetch): Promise<TransferOutcome> {
+  forgetMade()
   let store: SessionStorage
   let saved: (GuestTransferSession & { jobId?: string }) | null
   try {

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { countNoun } from '@/lib/count-noun'
-import { MORE_GAMES, type Wish } from '@/lib/auth/wanted'
+import { type Wish } from '@/lib/auth/wanted'
 import { REPORT_COLUMN_WIDE } from '@/components/report/column'
 import type { BlunderReport, PlayedBoard } from '@/lib/report/blunder-report'
 import { inPlayOrder } from '@/lib/report/game-strip'
@@ -74,7 +74,6 @@ export default function GuestReport({ id, headline, line, tail, games, affected,
       setAsk(what)
     },
   })
-  const worst = useMemo(() => [...games].filter((g) => g.accuracy !== null).sort((a, b) => a.accuracy! - b.accuracy!)[0] ?? null, [games])
   const main = (key: string | null, by: 'headline' | 'board') => !signedIn && key && (
     <div className="guest-action" data-by={by}><Link {...door(about(key, drawn?.key === key ? drawn.mine : null))} className="editorial-action">Sign up free to see the better moves</Link></div>
   )
@@ -90,8 +89,7 @@ export default function GuestReport({ id, headline, line, tail, games, affected,
     ),
     facts: accuracy === null ? null : <dl className="sheet-facts"><div><dt>Accuracy</dt><dd>{accuracy}%</dd></div></dl>,
   }
-  const toReview = !blunders && worst
-  const join = !signedIn && <More games={games} affected={affected} review={!!toReview} wish={toReview ? { gameId: worst.id, ply: null } : MORE_GAMES} />
+  const join = !signedIn && <More games={games} affected={affected} review={!blunders} wish={drawn ? about(drawn.key, drawn.mine).wish : null} />
 
   return (
     <>

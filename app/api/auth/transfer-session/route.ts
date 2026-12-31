@@ -384,7 +384,7 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
       console.error('[transfer] transferred, but the guest result was not deleted:', err)
     }
 
-    return NextResponse.json({ success: true, gamesTransferred: gameIdMap.size, positionsTransferred, gameIds: Object.fromEntries(gameIdMap) })
+    return NextResponse.json({ success: true, gamesTransferred: gameIdMap.size, positionsTransferred, reportId: done.batchReportId, gameIds: Object.fromEntries(gameIdMap) })
   } catch (err) {
     console.error('[transfer] failed; guest result kept for a retry:', err)
     return failed(err instanceof TransferError ? err.step : 'unexpected')

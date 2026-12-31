@@ -29,9 +29,15 @@ export interface GuestSlots {
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
+const sliceBoards = (slice: Slice, report: BlunderReport) =>
+  (slice.id === report.open.id && report.headline.kind !== 'one' ? inRowOrder(slice.keys, report) : slice.keys).filter((k) => report.boards[k])
+
+const startSlice = (report: BlunderReport, key: string | null) =>
+  key && !report.open.keys.includes(key) ? [...report.others, report.all].find((s) => s.keys.includes(key)) ?? null : null
+
 const ARRIVE_MS = 1100
 
-export default function ReportSheet({ id, meta, headline, line, tail, report, games, opened, reviewLinks, facts, after, guest }: {
+export default function ReportSheet({ id, meta, headline, line, tail, report, games, opened, from, reviewLinks, facts, after, guest }: {
   id: string
   meta: ReactNode
   headline: string | null
@@ -40,14 +46,15 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
   report: BlunderReport
   games: ReportGame[]
   opened?: string
+  from?: string | null
   reviewLinks: boolean
   facts: ReactNode
   after?: ReactNode
   guest?: GuestSlots
 }) {
-  const asked = opened ? sliceById(report, opened) : null
+  const asked = opened ? sliceById(report, opened) : startSlice(report, from ?? null)
   const [pressed, setPressed] = useState<Slice | null>(asked && asked.id !== report.open.id ? asked : null)
-  const [at, setAt] = useState(0)
+  const [at, setAt] = useState(() => (from ? Math.max(0, sliceBoards(asked ?? report.open, report).indexOf(from)) : 0))
   const [byWords, setByWords] = useState(false)
   const [again, setAgain] = useState(0)
   const [docked, setDocked] = useState(false)
@@ -84,7 +91,7 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
   const lit = useMemo(() => gamesOf(pressed), [gamesOf, pressed])
   const pointed = useMemo(() => gamesOf(over), [gamesOf, over])
   useGather(root, pressed?.id ?? null)
-  const boardsOf = (slice: Slice) => (slice.id === report.open.id && report.headline.kind !== 'one' ? inRowOrder(slice.keys, report) : slice.keys).filter((k) => report.boards[k])
+  const boardsOf = (slice: Slice) => sliceBoards(slice, report)
   const run = pressed && boardsOf(pressed).length > 0 ? pressed : report.open
   const playable = boardsOf(run)
   const place = Math.min(at, playable.length - 1)
@@ -207,6 +214,7 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
           count={playable.length} some={playable.length < run.n}
           again={again}
           reviewLinks={reviewLinks}
+          cameFor={!!from && key === from}
           onStep={stepTo}
           onAgain={replay}
           delay={ARRIVE_MS}

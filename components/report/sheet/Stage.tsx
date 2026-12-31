@@ -24,6 +24,7 @@ interface StageProps {
   some?: boolean
   again: number
   reviewLinks: boolean
+  cameFor?: boolean
   onStep: (to: number) => void
   onAgain: () => void
   delay: number
@@ -43,7 +44,7 @@ export interface StageAsk {
   offer: ReactNode
 }
 
-const Stage = forwardRef<HTMLDivElement, StageProps>(function Stage({ title, board, source, at, count, some, again, reviewLinks, onStep, onAgain, delay, lost, landing, onPhase, better, askNow = 0 }, wood) {
+const Stage = forwardRef<HTMLDivElement, StageProps>(function Stage({ title, board, source, at, count, some, again, reviewLinks, cameFor, onStep, onAgain, delay, lost, landing, onPhase, better, askNow = 0 }, wood) {
   const id = `${board?.key}:${again}`
   const [started, setStarted] = useState(false)
   const [show, setShow] = useState<{ id: string; phase: Phase }>({ id, phase: 'before' })
@@ -118,9 +119,12 @@ const Stage = forwardRef<HTMLDivElement, StageProps>(function Stage({ title, boa
         : <Words board={board} phase={phase} className="stage-words" />}
       <p className="stage-game">
         <span>Move {source.moveNumber}{source.opponent && ` against ${source.opponent}`}</span>
-        {reviewLinks && <Link href={`/games/${source.gameId}/review?chain=${source.rootPly}`} prefetch={false} className="sheet-link">Review this game</Link>}
+        {reviewLinks && !cameFor && <Link href={`/games/${source.gameId}/review?chain=${source.rootPly}`} prefetch={false} className="sheet-link">Review this game</Link>}
         {better && !asking && <button type="button" className="sheet-link" onClick={onAgain}>Play it again</button>}
       </p>
+      {reviewLinks && cameFor && (
+        <Link href={`/games/${source.gameId}/review?chain=${source.rootPly}&show=better`} prefetch={false} className="stage-answer">Show the better move</Link>
+      )}
       {better && (
         <div className="stage-better" data-asking={asking ? '' : undefined} data-drawn={mine ? '' : undefined}>
           {asking ? (

@@ -20,7 +20,7 @@ export const maxDuration = 15
 
 interface Props {
   params: { id: string }
-  searchParams: { chain?: string; drew?: string }
+  searchParams: { chain?: string; drew?: string; show?: string }
 }
 
 export default async function GameReviewPage({ params, searchParams }: Props) {
@@ -67,7 +67,7 @@ export default async function GameReviewPage({ params, searchParams }: Props) {
   if (reply && !recorder) return <ReplyExercise key={params.id + reply.prompt.fen} prompt={reply.prompt}
     commitAction={commitReviewReply.bind(null, params.id, reply.prompt.fen, initialChainRootPly, null)} />
   const relatedBoards = await loadRelatedBoards(supabase, review)
-  return <GameReviewClient {...review} relatedBoards={relatedBoards} initialChainRootPly={initialChainRootPly} drew={drawnMove(searchParams.drew)}
+  return <GameReviewClient {...review} relatedBoards={relatedBoards} initialChainRootPly={initialChainRootPly} drew={drawnMove(searchParams.drew)} showBetter={searchParams.show === 'better'}
     askBetterMove={recorder ? showBetterMove.bind(null, params.id) : null}
     replyExercise={recorder && reply
       ? { prompt: reply.prompt, commitAction: commitReviewReply.bind(null, params.id, reply.prompt.fen, initialChainRootPly, null) }

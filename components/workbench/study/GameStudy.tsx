@@ -68,7 +68,7 @@ function moveOn(fen: string, move: string): { from: string; to: string; san: str
 
 export default function GameStudy({
   game, moves: storedMoves, analysis: storedAnalysis, causalChains, trainingReturn = null,
-  initialChainRootPly = null, drew = null, takeOver = null, visibility = [], replyExercise = null, askBetterMove = null, engineChoices = null,
+  initialChainRootPly = null, drew = null, showBetter: cameFor = false, takeOver = null, visibility = [], replyExercise = null, askBetterMove = null, engineChoices = null,
 }: GameReviewProps) {
   const timeZone = useDisplayTimeZone()
   const color = game.user_color
@@ -140,7 +140,7 @@ export default function GameStudy({
     timers.current.push(window.setTimeout(() => setStage({ ply: to, focus: to, mode: 'after', stamped: true, played: true }), HOLD_MS))
   }, [hush])
 
-  useEffect(() => { if (door !== null && !mine) present(door) }, [door, mine, present])
+  useEffect(() => { if (door !== null && !mine && !cameFor) present(door) }, [door, mine, cameFor, present])
 
   const followed = useMemo(() => focus > 0 ? followEnd(moves, focus) - focus : 0, [moves, focus])
   const follow = () => {
@@ -240,7 +240,7 @@ export default function GameStudy({
   const showBetter = (at: number) => { hush(); setStage({ ply: at - 1, focus: at, mode: 'better', stamped: false }) }
   const latest = useRef(stage)
   latest.current = stage
-  const pressBetter = async () => {
+  const pressBetter = async (arriving = false) => {
     if (mode === 'better') { go(focus); return }
     if (better) { showBetter(focus); return }
     if (!stage.drew) go(focus)
@@ -248,12 +248,20 @@ export default function GameStudy({
     setFound(f => ({ ...f, [asked]: 'asking' }))
     const reply = await askBetterMove!(asked).catch((): BetterMove => ({ failed: true }))
     setFound(f => ({ ...f, [asked]: reply }))
-    if ('uci' in reply && latest.current.focus === asked && (latest.current.mode === 'after' || latest.current.drew)) showBetter(asked)
+    if ('uci' in reply && latest.current.focus === asked && (latest.current.mode === 'after' || latest.current.drew || (arriving && latest.current.mode === 'before'))) showBetter(asked)
   }
+  const answered = useRef(false)
+  useEffect(() => {
+    if (answered.current || !(mine || cameFor)) return
+    if (!slip) { if (!mine && door !== null) present(door); return }
+    answered.current = true
+    void pressBetter(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
+  }, [])
   const betterHere: Better | null = slip ? {
     state: mode === 'better' && better ? 'shown' : answer === 'asking' ? 'asking' : answer && 'none' in answer ? 'none' : answer && 'failed' in answer ? 'failed' : 'ready',
     sentence: better && (mine?.san === better.san && focus === door ? `Your ${better.san} was the better move.`
-      : mine && focus === door ? `The engine’s move was ${better.san}. You chose ${mine.san}.` : betterSentence(moves, focus, color, better.san)), press: pressBetter,
+      : mine && focus === door ? `The engine’s move was ${better.san}. You chose ${mine.san}.` : betterSentence(moves, focus, color, better.san)), press: () => void pressBetter(),
     lead: !!stage.drew,
   } : null
   const lit = useLitSquares()

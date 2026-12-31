@@ -29,6 +29,7 @@ export interface ReportViewProps {
   findings: Finding[]
   opened?: string
   initialTag?: string
+  from?: string | null
   rating: number | null
   accuracy: number | null
   delta: number | null
@@ -45,7 +46,7 @@ function formatDate(dateStr: string): string {
   })
 }
 
-export default function ReportView({ id, gameCount, generatedAt, verdict, tail, games, affected, blunders, findings, opened, initialTag, rating, accuracy, delta, username, platform, calibrationLevel }: ReportViewProps) {
+export default function ReportView({ id, gameCount, generatedAt, verdict, tail, games, affected, blunders, findings, opened, initialTag, from, rating, accuracy, delta, username, platform, calibrationLevel }: ReportViewProps) {
   const meta = (
     <div className="sheet-meta">
       <Link href="/reports" className="sheet-link">Back to reports</Link>
@@ -64,7 +65,7 @@ export default function ReportView({ id, gameCount, generatedAt, verdict, tail, 
   return (
     <div className={`flex flex-col gap-[72px] ${REPORT_COLUMN_WIDE}`}>
       {blunders ? (
-        <ReportSheet id={id} {...shared} report={blunders} opened={opened} reviewLinks after={more} />
+        <ReportSheet id={id} {...shared} report={blunders} opened={opened} from={from} reviewLinks after={more} />
       ) : (
         <PlainSheet id={id} {...shared} affected={Array.from(affected)}>
           {(findings.length > 0 || !verdict?.needsMoreGames) && <Diagnosis findings={findings} reviewLinks initialTag={initialTag} />}

@@ -21,13 +21,14 @@ import { namedGroups } from '@/lib/report/named-groups'
 import { chaptersEnabled, reportV2Enabled } from '@/lib/flags'
 import { checkBatchProse } from '@/lib/prose/check'
 import { openFinding } from '@/lib/workbench/finding-link'
+import { boardKey } from '@/lib/auth/wanted'
 import type { BatchPatternGroup, BatchReport, Profile } from '@/lib/supabase/types'
 
 export const metadata: Metadata = { title: 'Batch report' }
 
 interface BatchPageProps {
   params: { id: string }
-  searchParams?: { finding?: string | string[] }
+  searchParams?: { finding?: string | string[];  board?: string | string[] }
 }
 
 export default async function BatchReportPage({ params, searchParams }: BatchPageProps) {
@@ -183,6 +184,7 @@ export default async function BatchReportPage({ params, searchParams }: BatchPag
       blunders={blunders}
       findings={findings}
       opened={[searchParams?.finding].flat()[0]}
+      from={boardKey(searchParams?.board)}
       initialTag={openFinding(findings, searchParams?.finding)}
       rating={syncedRating}
       accuracy={accuracy}

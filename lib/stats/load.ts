@@ -1,87 +1,61 @@
-import {
-  dailyEventCounts,
-  eventFunnel,
-  eventTotals,
-  existingDaily,
-  existingSummary,
-  FUNNEL_WINDOWS,
-  readEvents,
-  readExistingTables,
-  type EventTotals,
-  type ExistingDaily,
-  type ExistingSummary,
-  type Funnel,
-  type ReadClient,
-  type ReadRedis,
-} from '@/lib/analytics/usage-report'
-import { EVENT_NAMES } from '@/lib/analytics/events'
+import { allRows } from '@/lib/supabase/row-cap'
+import { MAX_PAGES, type EventRecord } from '@/lib/analytics/usage-report'
+import { buildStats, safeZone } from './build'
+import type { StatsReport } from './ranges'
 
-export const STATS_DAYS = 14
-
-export type EventsSection =
-  | {
-      status: 'ok'
-      week: EventTotals
-      month: EventTotals
-      funnels: Funnel[]
-      daily: { day: string; counts: Record<string, number> }[]
-      names: string[]
-      cut: boolean
-    }
-  | { status: 'not_applied' }
-  | { status: 'error' }
-
-export interface StatsData {
-  now: number
-  week: ExistingSummary
-  month: ExistingSummary
-  daily: ExistingDaily[]
+export interface StatsData extends StatsReport {
+  events: 'ok' | 'not_applied' | 'error'
   cut: boolean
-  guestsKnown: boolean
-  events: EventsSection
 }
 
 export function isMissingTable(message: string): boolean {
   return /does not exist|could not find the table/i.test(message)
 }
 
-export async function loadStats(client: ReadClient, redis: ReadRedis | null, now: number): Promise<StatsData> {
-  const [existing, events] = await Promise.all([
-    readExistingTables(client, redis, now, STATS_DAYS),
-    readEvents(client).then(
-      (r) => ({ ok: true as const, ...r }),
-      (e: unknown) => ({ ok: false as const, message: e instanceof Error ? e.message : String(e) })
-    ),
+type Answer = { data: Record<string, string | null>[] | null; error: { message: string } | null }
+interface Query extends PromiseLike<Answer & { count?: number | null }> {
+  order(column: string, opts: { ascending: boolean }): Query
+  range(from: number, to: number): PromiseLike<Answer>
+}
+export interface StatsClient {
+  from(table: string): { select(columns: string, opts?: { count: 'exact'; head: true }): Query }
+}
+
+const PAGE = 1000
+
+async function readAll(client: StatsClient, table: string, columns: string, at: string): Promise<{ rows: Record<string, string | null>[]; cut: boolean }> {
+  const { count } = await client.from(table).select('id', { count: 'exact', head: true })
+  const { data, error } = await allRows(
+    (from, to) => client.from(table).select(columns).order(at, { ascending: true }).order('id', { ascending: true }).range(from, to),
+    PAGE, MAX_PAGES, count ?? 0
+  )
+  if (error) throw new Error(`reading ${table}: ${error.message}`)
+  return { rows: data, cut: data.length >= PAGE * MAX_PAGES }
+}
+
+export async function loadStats(client: StatsClient, now: number, zone?: string | null): Promise<StatsData> {
+  const [accounts, reports, answers, games, events] = await Promise.all([
+    readAll(client, 'profiles', 'id, created_at', 'created_at'),
+    readAll(client, 'batch_reports', 'id, user_id, generated_at', 'generated_at'),
+    readAll(client, 'interactions', 'id, user_id, created_at', 'created_at'),
+    readAll(client, 'games', 'id, user_id, created_at', 'created_at'),
+    readAll(client, 'events', 'id, name, user_id, guest_key, created_at', 'created_at').catch((err: Error) => {
+      const missing = isMissingTable(err.message)
+      if (!missing) console.error('[stats] events read failed')
+      return missing ? ('not_applied' as const) : ('error' as const)
+    }),
   ])
-
-  let section: EventsSection
-  if (events.ok) {
-    const known = new Set<string>(EVENT_NAMES)
-    const extra = Array.from(new Set(events.events.map((e) => e.name).filter((n) => !known.has(n)))).sort()
-    section = {
-      status: 'ok',
-      week: eventTotals(events.events, now, 7),
-      month: eventTotals(events.events, now, 30),
-      funnels: FUNNEL_WINDOWS.map((d) => eventFunnel(events.events, now, d)),
-      daily: Array.from(dailyEventCounts(events.events, now, STATS_DAYS)).map(([day, m]) => ({
-        day,
-        counts: Object.fromEntries(m),
-      })),
-      names: [...EVENT_NAMES, ...extra],
-      cut: events.cut,
-    }
-  } else {
-    section = isMissingTable(events.message) ? { status: 'not_applied' } : { status: 'error' }
-    if (section.status === 'error') console.error('[stats] events read failed')
-  }
-
+  const read = typeof events === 'string' ? null : events
+  const dated = (rows: Record<string, string | null>[], at = 'created_at') => rows.map((r) => ({ user_id: r.user_id, at: r[at] ?? '' }))
   return {
-    now,
-    week: existingSummary(existing.tables, now, 7),
-    month: existingSummary(existing.tables, now, 30),
-    daily: existingDaily(existing.tables, now, STATS_DAYS),
-    cut: existing.cut,
-    guestsKnown: redis !== null,
-    events: section,
+    ...buildStats({
+      accounts: accounts.rows.map((r) => r.created_at ?? ''),
+      reports: dated(reports.rows, 'generated_at'),
+      answers: dated(answers.rows),
+      games: dated(games.rows),
+      events: read && read.rows.map((r): EventRecord => ({ name: r.name ?? '', user_id: r.user_id, guest_key: r.guest_key, created_at: r.created_at ?? '' })),
+    }, now, safeZone(zone)),
+    events: typeof events === 'string' ? events : 'ok',
+    cut: [accounts, reports, answers, games, read].some((r) => r?.cut),
   }
 }

@@ -1,15 +1,22 @@
 import { notFound } from 'next/navigation'
-import { Redis } from '@upstash/redis'
+import { headers } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { isStatsOwner } from '@/lib/stats/owner'
-import { loadStats } from '@/lib/stats/load'
-import type { ReadClient, ReadRedis } from '@/lib/analytics/usage-report'
+import { loadStats, type StatsClient } from '@/lib/stats/load'
 import StatsView from '@/components/stats/StatsView'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 export const maxDuration = 30
+
+function readerZone(): string | null {
+  try {
+    return headers().get('x-vercel-ip-timezone')
+  } catch {
+    return null
+  }
+}
 
 export default async function StatsPage() {
   const supabase = await createClient()
@@ -18,13 +25,10 @@ export default async function StatsPage() {
   } = await supabase.auth.getUser()
   if (!isStatsOwner(user?.id)) notFound()
 
-  const url = process.env.UPSTASH_REDIS_REST_URL
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN
-  const redis = url && token ? (new Redis({ url, token }) as unknown as ReadRedis) : null
-  const data = await loadStats(createServiceClient() as unknown as ReadClient, redis, Date.now())
+  const data = await loadStats(createServiceClient() as unknown as StatsClient, Date.now(), readerZone())
 
   return (
-    <main className="min-h-screen px-6 pt-16 pb-16 sm:px-16" style={{ background: 'var(--bg)' }}>
+    <main className="min-h-screen px-4 pt-10 pb-20 sm:px-10 sm:pt-14" style={{ background: 'var(--bg)' }}>
       <StatsView data={data} />
     </main>
   )

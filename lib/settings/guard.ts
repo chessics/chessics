@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { checkLimits, tooManyRequests, userKey, type RateRule } from '@/lib/ratelimit'
 import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/service'
 
 export type Guarded = { supabase: SupabaseClient; user: User; refused?: undefined } | { refused: NextResponse }
 
@@ -29,8 +30,20 @@ export const refuse = (error: string, status: number) => NextResponse.json({ err
 
 export async function provePassword(supabase: SupabaseClient, user: User, password: unknown): Promise<'ok' | 'wrong' | 'unavailable'> {
   if (typeof password !== 'string' || password === '' || !user.email) return 'wrong'
-  const { data, error } = await supabase.auth.signInWithPassword({ email: user.email, password })
-  if (!error) return data.user?.id === user.id ? 'ok' : 'wrong'
+  let answer: Awaited<ReturnType<SupabaseClient['auth']['signInWithPassword']>>
+  try {
+    answer = await createServiceClient().auth.signInWithPassword({ email: user.email, password })
+  } catch (err) {
+    console.error('[settings] no service client:', err instanceof Error ? err.message : err)
+    return 'unavailable'
+  }
+  const { data, error } = answer
+  if (!error) {
+    if (data.user?.id !== user.id || !data.session) return 'wrong'
+    const { access_token, refresh_token } = data.session
+    const { error: kept } = await supabase.auth.setSession({ access_token, refresh_token })
+    return kept ? 'unavailable' : 'ok'
+  }
   if (error.status && error.status < 500 && error.status !== 429) return 'wrong'
   return 'unavailable'
 }

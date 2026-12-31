@@ -13,9 +13,8 @@ export async function POST(req: NextRequest) {
   if (req.headers.get('sec-fetch-site') === 'cross-site') return refuse('forbidden', 403)
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const limit = await checkLimits([
-    user ? { rule: RATE_LIMITS.feedbackUser, key: userKey(user.id) } : { rule: RATE_LIMITS.feedbackGuest, key: ipKey(req.headers) },
-  ])
+  const key = user ? userKey(user.id) : ipKey(req.headers)
+  const limit = await checkLimits([{ rule: user ? RATE_LIMITS.feedbackUser : RATE_LIMITS.feedbackGuest, key }])
   if (!limit.allowed) return tooManyRequests(limit)
 
   const raw = await req.text().catch(() => '')
@@ -25,6 +24,11 @@ export async function POST(req: NextRequest) {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return refuse('invalid', 400)
   const note = readMessage(body as Record<string, unknown>)
   if ('refused' in note) return refuse(note.refused, 400)
+  const day = await checkLimits([
+    { rule: user ? RATE_LIMITS.feedbackUserDay : RATE_LIMITS.feedbackGuestDay, key },
+    { rule: RATE_LIMITS.feedbackAll, key: SITE_KEY },
+  ])
+  if (!day.allowed) return tooManyRequests(day)
 
   const pictureLeftOut = note.screenshot !== null && !(user && (await checkLimits([
     { rule: RATE_LIMITS.feedbackPicturesUser, key: userKey(user.id) },

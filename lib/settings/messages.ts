@@ -1,11 +1,16 @@
-export const MIN_PASSWORD = 6
+import { LEAKED_PASSWORD } from '@/lib/auth/leaked-password'
+
+export const MIN_PASSWORD = 8
+export const SHORT_PASSWORD = `Use at least ${MIN_PASSWORD} characters.`
 
 export function settingsError(code: string | undefined): string {
   switch (code) {
     case 'wrong_password':
       return 'That isn’t your current password.'
     case 'short_password':
-      return `Use at least ${MIN_PASSWORD} characters.`
+      return SHORT_PASSWORD
+    case 'leaked_password':
+      return LEAKED_PASSWORD
     case 'same_password':
       return 'That is already your password.'
     case 'weak_password':

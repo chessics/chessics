@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { loadClient } from '@/lib/supabase/lazy-client'
 import { ANALYZE_MORE_ID } from '@/lib/diagnosis/verdict'
 import { uuid } from '@/lib/uuid'
 import { sentenceCase } from '@/lib/diagnosis/finding'
@@ -105,15 +104,12 @@ export default function BatchControls({
     setSaving(true)
     setSaveFailed(false)
     try {
-      const supabase = await loadClient()
-      if (!supabase) throw new Error('Client unavailable')
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) throw new Error('Session unavailable')
-      const { error } = await supabase
-        .from('profiles')
-        .update({ preferred_calibration_override: next })
-        .eq('id', session.user.id)
-      if (error) throw error
+      const res = await fetch('/api/settings/level', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ level: next }),
+      })
+      if (!res.ok) throw new Error(`level ${res.status}`)
     } catch {
       setLevel(level)
       setSaveFailed(true)

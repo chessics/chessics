@@ -1,5 +1,6 @@
 import { onAccount } from '@/lib/accounts/rules'
 import { allRows } from '@/lib/supabase/row-cap'
+import { createServiceClient } from '@/lib/supabase/service'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { FinishTarget, TryResult, TryRow } from './finish'
 import { isChapterKey } from './progress'
@@ -28,8 +29,8 @@ export interface Commit {
   ms: number | null
 }
 
-export async function writeTry(supabase: SupabaseClient, userId: string, t: SealedTry, c: Commit): Promise<boolean> {
-  const { error } = await supabase.from('course_tries').insert({
+export async function writeTry(userId: string, t: SealedTry, c: Commit): Promise<boolean> {
+  const { error } = await createServiceClient().from('course_tries').insert({
     user_id: userId,
     account_id: t.account,
     chapter: t.chapter,

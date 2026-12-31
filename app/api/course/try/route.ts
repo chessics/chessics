@@ -5,6 +5,7 @@ import { openFinish, writeTry } from '@/lib/course/tries'
 import { tryRefKey } from '@/lib/course/try-ref'
 import { readTryRows } from '@/lib/course/try-rows'
 import { courseCheckEnabled } from '@/lib/flags'
+import { checkLimits, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { createClient } from '@/lib/supabase/server'
 import { createGradingEngine } from '@/lib/training/grading-engine'
 import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
@@ -24,6 +25,8 @@ export async function POST(req: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return no('unauthorized', 401)
+  const limited = await checkLimits([{ rule: RATE_LIMITS.course, key: userKey(user.id) }])
+  if (!limited.allowed) return tooManyRequests(limited, NO_STORE_HEADERS)
   const key = tryRefKey()
   if (!key) return no('not_configured', 500)
   const target = openFinish(key, user.id, body.ref)
@@ -35,6 +38,6 @@ export async function POST(req: NextRequest) {
 
   const done = await finishAnswer(target, read.row, read.previous, body.move, createGradingEngine(), !read.trained)
   if (done === 'illegal_move') return no('illegal_move', 400)
-  if (!(await writeTry(supabase, user.id, target, { move: body.move, result: done.result, ms: body.ms }))) return no('write_failed', 500)
+  if (!(await writeTry(user.id, target, { move: body.move, result: done.result, ms: body.ms }))) return no('write_failed', 500)
   return NextResponse.json(finishBody(done.answer, done.result), { headers: NO_STORE_HEADERS })
 }

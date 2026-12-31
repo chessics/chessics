@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/service'
 import { callerKey, checkLimits, newAnalysisChecks, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { pgnAnalysable, pgnParses } from '@/lib/sync/standard'
 import { QUEUED_STATUS_TTL_S } from '@/lib/sync/job-status'
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
   const day = await checkLimits(newAnalysisChecks({ userId }, 1))
   if (!day.allowed) return tooManyRequests(day)
 
-  const { data: job, error: jobError } = await supabase
+  const { data: job, error: jobError } = await createServiceClient()
     .from('analysis_jobs')
     .insert({
       user_id: userId,
@@ -125,7 +126,7 @@ export async function POST(request: NextRequest) {
     )
   } catch (err) {
     console.error('[analyze/game] could not queue job:', err)
-    await supabase
+    await createServiceClient()
       .from('analysis_jobs')
       .update({
         status: 'failed',
@@ -133,6 +134,7 @@ export async function POST(request: NextRequest) {
         completed_at: new Date().toISOString(),
       })
       .eq('id', job.id)
+      .eq('user_id', userId)
     return NextResponse.json(
       { error: 'Could not queue the analysis. Try again in a minute.' },
       { status: 503 }

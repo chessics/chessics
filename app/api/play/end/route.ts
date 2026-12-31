@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/service'
 import { checkLimits, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
 import { engineKind } from '@/lib/play/engine'
@@ -35,6 +36,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const built = endRow(game.context, body, user.id, engineKind())
   if (!('ok' in built)) return NextResponse.json(built.body, { status: built.status, headers: NO_STORE_HEADERS })
 
-  const result = await recordPlay(supabase, built.row)
+  const result = await recordPlay(createServiceClient(), built.row)
   return NextResponse.json({ logged: result.logged }, { headers: NO_STORE_HEADERS })
 }

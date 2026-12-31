@@ -185,7 +185,7 @@ function PasswordRow({ email, ready }: { email: string; ready: boolean }) {
         <form className="set-form" onSubmit={submit}>
           <input type="email" autoComplete="username" value={email} readOnly hidden />
           <PasswordField label="Current password" forgot refusal={f.about(/wrong_password/)} autoComplete="current-password" autoFocus value={current} onChange={setCurrent} />
-          <PasswordField label="New password" note={`At least ${MIN_PASSWORD} characters.`} refusal={f.about(/(short|same|weak)_password/)} autoComplete="new-password" minLength={MIN_PASSWORD} value={next} onChange={setNext} />
+          <PasswordField label="New password" note={`At least ${MIN_PASSWORD} characters.`} refusal={f.about(/(short|same|weak|leaked)_password/)} autoComplete="new-password" minLength={MIN_PASSWORD} value={next} onChange={setNext} />
           <div className="set-buttons">
             <Button type="submit" tone="main" busy={f.busy} disabled={!current || !next}>{f.busy ? 'Changing…' : 'Change password'}</Button>
             <Button tone="quiet" disabled={f.busy} onClick={() => { setCurrent(''); setNext(''); f.setSaid(null); f.close() }}>Cancel</Button>

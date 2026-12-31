@@ -3,6 +3,7 @@ import { fetchChessComWindow, type FetchWindow, type OnBatch, type TimeControlFi
 import { fetchLichessWindow } from '@/lib/sync/lichess'
 import { OWNER_SAMPLE, ownerName } from '@/lib/sync/owner'
 import { onAccount } from '@/lib/accounts/rules'
+import { createServiceClient } from '@/lib/supabase/service'
 import { GAME_LIST_COLUMNS, type LibraryGame } from '@/lib/games/read-accuracy'
 import { importPlatform, type Bounds, type ImportGame, type ImportResult } from './run'
 
@@ -96,7 +97,6 @@ export function gameRow(userId: string, g: ImportGame, accountId?: string) {
 export type OnStored = (rows: LibraryGame[]) => void
 
 export async function insertNewGames(
-  supabase: SupabaseClient,
   userId: string,
   games: ImportGame[],
   accountId?: string,
@@ -104,7 +104,7 @@ export async function insertNewGames(
 ): Promise<number> {
   let inserted = 0
   for (let i = 0; i < games.length; i += INSERT_CHUNK) {
-    const { data, error } = await supabase
+    const { data, error } = await createServiceClient()
       .from('games')
       .upsert(games.slice(i, i + INSERT_CHUNK).map((g) => gameRow(userId, g, accountId)), {
         onConflict: 'platform,platform_game_id,user_id',
@@ -138,7 +138,7 @@ export async function importAccountPlatform(a: AccountImportArgs): Promise<Impor
   return importPlatform({
     fetchWindow: a.fetchWindow ?? fetchWindowFor(a.platform, a.username),
     bounds: () => platformBounds(a.supabase, a.userId, a.platform, a.accountId),
-    insert: (games) => insertNewGames(a.supabase, a.userId, games, a.accountId, a.onStored),
+    insert: (games) => insertNewGames(a.userId, games, a.accountId, a.onStored),
     newOnly: a.newOnly,
     floorReached: async () => {
       try {
@@ -171,7 +171,7 @@ export async function fetchOlder(
     deadline: a.deadline,
     filter: a.filter,
   })
-  return { inserted: await insertNewGames(a.supabase, a.userId, games, a.accountId, a.onStored), complete }
+  return { inserted: await insertNewGames(a.userId, games, a.accountId, a.onStored), complete }
 }
 
 export interface ReportGame {

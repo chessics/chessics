@@ -1,9 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useFormState, useFormStatus } from 'react-dom'
 import PasswordField from '@/components/auth/PasswordField'
+import { useCaptcha } from '@/components/auth/useCaptcha'
+import { MIN_PASSWORD } from '@/lib/settings/messages'
 import s from '@/components/auth/auth.module.css'
 import { requestPasswordReset, setNewPassword, type RecoveryState } from './actions'
 
@@ -28,6 +30,11 @@ export function RequestLink({ invalidLink }: { invalidLink: boolean }) {
   const [state, action] = useFormState(requestPasswordReset, null)
   const { answer, title, dismiss } = useAnswer(state, 'auth-email')
   const [email, setEmail] = useState('')
+  const captcha = useCaptcha()
+  const send = captcha.slot === null ? action : async (form: FormData) => {
+    form.set('captcha', (await captcha.token()) ?? '')
+    startTransition(() => action(form))
+  }
 
   if (answer && 'sent' in answer) return (
     <>
@@ -53,7 +60,7 @@ export function RequestLink({ invalidLink }: { invalidLink: boolean }) {
         <h1 className={`font-headline ${s.title}`}>Reset your password</h1>
         {!(invalidLink && !state) && <p className={s.lead}>We’ll email you a link to set a new one.</p>}
       </div>
-      <form action={action} className={s.form}>
+      <form action={send} onFocus={() => void captcha.preload()} className={s.form}>
         {invalidLink && !state && (
           <p role="alert" className={s.error}>This reset link is no longer usable. Request a new one and open it in this browser.</p>
         )}
@@ -74,6 +81,7 @@ export function RequestLink({ invalidLink }: { invalidLink: boolean }) {
             className={s.input}
           />
         </div>
+        {captcha.slot}
         {answer && 'error' in answer && <p role="alert" className={s.error}>{answer.error}</p>}
         <Submit label="Send reset link" busy="Sending…" />
       </form>
@@ -92,7 +100,7 @@ export function NewPassword({ account }: { account: string }) {
     <>
       <h1 className={`font-headline ${s.title}`}>Set a new password</h1>
       <form action={action} className={s.form}>
-        <PasswordField label="New password" value={password} onChange={(v) => { setPassword(v); dismiss() }} disabled={false} autoComplete="new-password" minLength={6} hint="At least 6 characters" />
+        <PasswordField label="New password" value={password} onChange={(v) => { setPassword(v); dismiss() }} disabled={false} autoComplete="new-password" minLength={MIN_PASSWORD} hint={`At least ${MIN_PASSWORD} characters`} />
         {answer && 'error' in answer && <p role="alert" className={s.error}>{answer.error}</p>}
         <Submit label="Save password" busy="Saving…" />
       </form>

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { accountScope, scopeAccountId } from '@/lib/accounts/active'
 import { courseProgressEnabled } from '@/lib/flags'
 import { isChapterKey, progressAccount, recordFinished } from '@/lib/course/progress'
+import { checkLimits, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { createClient } from '@/lib/supabase/server'
 import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
 
@@ -24,6 +25,8 @@ export async function POST(req: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
+  const limited = await checkLimits([{ rule: RATE_LIMITS.course, key: userKey(user.id) }])
+  if (!limited.allowed) return tooManyRequests(limited, NO_STORE_HEADERS)
 
   const scope = await accountScope(supabase, user.id).catch(() => null)
   if (!scope) return NextResponse.json({ error: 'read_failed' }, { status: 500, headers: NO_STORE_HEADERS })

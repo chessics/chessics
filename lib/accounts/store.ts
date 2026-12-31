@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { userSideName } from '@/lib/sync/owner'
+import { createServiceClient } from '@/lib/supabase/service'
 import { allRows, MAX_IDS_PER_REQUEST } from '@/lib/supabase/row-cap'
 import { findAccount, sameName, type AccountPlatform, type LinkedAccount } from './rules'
 
@@ -36,7 +37,7 @@ export async function claimGames(supabase: SupabaseClient, userId: string, accou
     return name !== null && sameName(name, account.username)
   }).map((g) => g.id)
   for (let i = 0; i < ids.length; i += MAX_IDS_PER_REQUEST) {
-    const { error: updateError } = await supabase
+    const { error: updateError } = await createServiceClient()
       .from('games')
       .update({ account_id: account.id })
       .eq('user_id', userId)
@@ -57,7 +58,7 @@ export async function linkAccount(
   let account = existing
   let created = false
   if (!account) {
-    const { data, error } = await supabase
+    const { data, error } = await createServiceClient()
       .from('sync_accounts')
       .insert({ user_id: userId, platform, username })
       .select(ACCOUNT_SELECT)
@@ -75,8 +76,8 @@ export async function linkAccount(
   return { account, created, claimed }
 }
 
-export async function unlinkAccount(supabase: SupabaseClient, userId: string, accountId: string): Promise<boolean> {
-  const { data, error } = await supabase
+export async function unlinkAccount(userId: string, accountId: string): Promise<boolean> {
+  const { data, error } = await createServiceClient()
     .from('sync_accounts')
     .delete()
     .eq('user_id', userId)

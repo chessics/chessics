@@ -11,6 +11,7 @@ import { transferGuestSession } from '@/lib/auth/transfer'
 import { takeWanted } from '@/lib/auth/wanted'
 import AuthShell from '@/components/auth/AuthShell'
 import PasswordField from '@/components/auth/PasswordField'
+import { CAPTCHA_FAILED, useCaptcha } from '@/components/auth/useCaptcha'
 import { TOO_MANY, useAuthError } from '@/components/auth/useAuthError'
 import s from '@/components/auth/auth.module.css'
 
@@ -20,6 +21,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useAuthError(loading)
+  const captcha = useCaptcha()
 
   useEffect(() => { const carried = takeEmail(); if (carried) setEmail(carried) }, [])
 
@@ -39,13 +41,15 @@ export default function LoginPage() {
 
     const supabase = await authClient()
     if (!supabase) return
-    const { error: authError } = await supabase.auth.signInWithPassword({ email, password })
+    const { error: authError } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: await captcha.token() } })
 
     if (authError) {
       if (authError.message.toLowerCase().includes('invalid login credentials')) {
         setError({ field: 'password', text: 'Incorrect email or password. Please try again.' })
       } else if (authError.message.toLowerCase().includes('email not confirmed')) {
         setError({ field: 'email', text: 'Please confirm your email address before signing in.' })
+      } else if (authError.code === 'captcha_failed') {
+        setError({ text: CAPTCHA_FAILED })
       } else if (authError.status === 429) {
         setError({ text: TOO_MANY })
       } else {
@@ -75,7 +79,7 @@ export default function LoginPage() {
         </p>
       </div>
 
-      <form onFocus={preloadClient} onSubmit={handleSubmit} className={s.form}>
+      <form onFocus={() => { preloadClient(); void captcha.preload() }} onSubmit={handleSubmit} className={s.form}>
         <div>
           <div className={s.labelRow}>
             <label htmlFor="auth-email">Email</label>
@@ -101,6 +105,7 @@ export default function LoginPage() {
           Forgot password?
         </Link>
 
+        {captcha.slot}
         {error && <p role="alert" id="auth-error" className={s.error}>{error.text}</p>}
 
         <button type="submit" disabled={loading} className={s.submit}>

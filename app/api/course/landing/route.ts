@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { chaptersEnabled } from '@/lib/flags'
+import { checkLimits, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { createClient } from '@/lib/supabase/server'
 import { createGradingEngine } from '@/lib/training/grading-engine'
 import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
@@ -29,6 +30,8 @@ export async function POST(req: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) return fail('unauthorized', 401)
+  const limited = await checkLimits([{ rule: RATE_LIMITS.course, key: userKey(user.id) }])
+  if (!limited.allowed) return tooManyRequests(limited, NO_STORE_HEADERS)
 
   if (body.kind === 'coach') {
     const answer = coachBody(body.step, body.action)

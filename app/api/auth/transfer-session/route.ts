@@ -173,7 +173,7 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
       const tempId = data.gameId
       const at = (step: string) => `${step} (game ${guestGame.platform_game_id ?? tempId})`
 
-      const { data: gameRow, error: gameError } = await supabase
+      const { data: gameRow, error: gameError } = await admin
         .from('games')
         .upsert(
           {
@@ -201,15 +201,15 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
       if (!gameRow) throw new TransferError(at('upsert games'), 'no row returned')
       const gameId: string = gameRow.id
 
-      check(at('delete moves'), (await supabase.from('moves').delete().eq('game_id', gameId)).error)
-      check(at('delete game_analyses'), (await supabase.from('game_analyses').delete().eq('game_id', gameId)).error)
+      check(at('delete moves'), (await admin.from('moves').delete().eq('game_id', gameId)).error)
+      check(at('delete game_analyses'), (await admin.from('game_analyses').delete().eq('game_id', gameId)).error)
 
       if (data.moves.length > 0) {
-        const { error } = await supabase.from('moves').insert(data.moves.map(m => ({ ...m, game_id: gameId })))
+        const { error } = await admin.from('moves').insert(data.moves.map(m => ({ ...m, game_id: gameId })))
         check(at('insert moves'), error)
       }
 
-      const { data: gameAnalysis, error: analysisError } = await supabase
+      const { data: gameAnalysis, error: analysisError } = await admin
         .from('game_analyses')
         .insert({
           game_id: gameId,
@@ -223,7 +223,7 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
 
       for (const chain of data.causal_chains) {
         const step = at(`insert causal_chains (root ply ${chain.root_move_ply})`)
-        const { data: chainRecord, error: chainError } = await supabase
+        const { data: chainRecord, error: chainError } = await admin
           .from('causal_chains')
           .insert({
             game_analysis_id: gameAnalysis.id,
@@ -241,7 +241,7 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
         if (!chainRecord) throw new TransferError(step, 'no row returned')
 
         if (chain.nodes.length > 0) {
-          const { error: nodeError } = await supabase.from('causal_chain_nodes').insert(
+          const { error: nodeError } = await admin.from('causal_chain_nodes').insert(
             chain.nodes.map(n => ({
               causal_chain_id: chainRecord.id,
               move_ply: n.move_ply,
@@ -272,10 +272,11 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
         if (error) console.error(`[transfer] ${at('upsert blunder_lines')}: ${error.message}`)
       }
 
-      const { data: marked, error: markError } = await supabase
+      const { data: marked, error: markError } = await admin
         .from('games')
         .update({ is_analyzed: true })
         .eq('id', gameId)
+        .eq('user_id', userId)
         .select('id')
       check(at('mark is_analyzed'), markError)
       if (!marked || marked.length !== 1) {
@@ -303,7 +304,7 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
     }
 
     if (!done) {
-      const { data: insertedBatch, error: batchError } = await supabase
+      const { data: insertedBatch, error: batchError } = await admin
         .from('batch_reports')
         .insert({
           user_id: userId,
@@ -337,7 +338,7 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
       }
       const urgency = maxScore > 0 ? Math.min(10, Math.round((group.score / maxScore) * 10)) : 0
 
-      const { data: existing, error: existingError } = await supabase
+      const { data: existing, error: existingError } = await admin
         .from('user_patterns')
         .select('id, frequency_count, batch_history')
         .eq('user_id', userId)
@@ -347,7 +348,7 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
 
       if (existing) {
         const history = Array.isArray(existing.batch_history) ? existing.batch_history : []
-        const { error } = await supabase
+        const { error } = await admin
           .from('user_patterns')
           .update({
             frequency_count: existing.frequency_count + group.frequency,
@@ -356,9 +357,10 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
             last_detected_at: new Date().toISOString(),
           })
           .eq('id', existing.id)
+          .eq('user_id', userId)
         check(`update user_patterns (${group.tag})`, error)
       } else {
-        const { error } = await supabase.from('user_patterns').insert({
+        const { error } = await admin.from('user_patterns').insert({
           user_id: userId,
           pattern_type: group.tag,
           pattern_label: group.label,

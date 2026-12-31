@@ -15,7 +15,7 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   try {
-    if (!(await unlinkAccount(supabase, user.id, id))) return NextResponse.json({ error: 'not_found' }, { status: 404 })
+    if (!(await unlinkAccount(user.id, id))) return NextResponse.json({ error: 'not_found' }, { status: 404 })
     const rest = await listAccounts(supabase, user.id)
     const active = pickActive(rest, req.cookies.get(ACTIVE_ACCOUNT_COOKIE)?.value)
     const res = NextResponse.json({ removed: id, activeId: active?.id ?? null })

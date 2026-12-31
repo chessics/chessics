@@ -7,6 +7,7 @@ import { gamesWithTag, type RecurrenceRow } from '@/lib/training/recurrence'
 import { allRows } from '@/lib/supabase/row-cap'
 import { positionAnswer, sanToUci, shownTag, type AnswerRow } from '@/lib/training/position-answer'
 import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/service'
 import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
 import { isUnderFloor } from '@/lib/training/timing'
 import { gradeCommit, gradingColumns, gradingFromRow, legalUci, type Grading, type StoredGrading } from '@/lib/training/grading'
@@ -257,7 +258,7 @@ export async function POST(
     : null
 
   if (!existing) {
-    const { error: insertError } = await supabase.from('interactions').insert({
+    const { error: insertError } = await createServiceClient().from('interactions').insert({
       user_id: user.id,
       session_id: body.session_id,
       position_id: params.id,

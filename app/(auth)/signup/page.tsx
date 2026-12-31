@@ -14,6 +14,9 @@ import SignInFooter from '@/components/auth/SignInFooter'
 import { FILM_WAIT_SCRIPT } from '@/components/auth/film-wait'
 import AuthShell from '@/components/auth/AuthShell'
 import PasswordField from '@/components/auth/PasswordField'
+import { CAPTCHA_FAILED, useCaptcha } from '@/components/auth/useCaptcha'
+import { LEAKED_PASSWORD } from '@/lib/auth/leaked-password'
+import { MIN_PASSWORD, SHORT_PASSWORD } from '@/lib/settings/messages'
 import { TOO_MANY, useAuthError } from '@/components/auth/useAuthError'
 import s from '@/components/auth/auth.module.css'
 
@@ -26,6 +29,7 @@ export default function SignupPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useAuthError(loading)
+  const captcha = useCaptcha()
   const [confirmFor, setConfirmFor] = useState<string | null>(null)
   const [guestInBrowser, setGuestInBrowser] = useState(false)
   const [report, setReport] = useState<{ found: string | null } | null>(null)
@@ -76,7 +80,7 @@ export default function SignupPage() {
     setResent('sending')
     const client = await loadClient()
     const { error: failed } = client
-      ? await client.auth.resend({ type: 'signup', email: confirmFor, options: { emailRedirectTo: window.location.origin + EMAIL_CONFIRM_REDIRECT_PATH } })
+      ? await client.auth.resend({ type: 'signup', email: confirmFor, options: { emailRedirectTo: window.location.origin + EMAIL_CONFIRM_REDIRECT_PATH, captchaToken: await captcha.token() } })
       : { error: true }
     setResent(failed ? 'failed' : 'sent')
   }
@@ -88,14 +92,16 @@ export default function SignupPage() {
 
     const supabase = await authClient()
     if (!supabase) return
-    const answer = await createAccount(supabase, email, password)
+    const answer = await createAccount(supabase, email, password, captcha.token)
 
     if (answer.kind === 'refused') {
       setError({
         taken: { field: 'email' as const, text: <>An account with this email already exists. <Link href="/login">Sign in instead</Link></> },
         bad_email: { field: 'email' as const, text: 'This email address was not accepted. Check it for typos or use another one.' },
         too_many: { text: TOO_MANY },
-        password: { field: 'password' as const, text: 'Use a password with at least 6 characters.' },
+        password: { field: 'password' as const, text: SHORT_PASSWORD },
+        leaked: { field: 'password' as const, text: LEAKED_PASSWORD },
+        captcha: { text: CAPTCHA_FAILED },
         unknown: { text: 'The account was not created. Check your connection and try again.' },
       }[answer.why])
       setLoading(false)
@@ -160,7 +166,7 @@ export default function SignupPage() {
                 : 'Chessics finds the move where a loss began in your Chess.com or Lichess games, then has you find a better one.'}
             </p>
           </div>
-          <form onFocus={preloadClient} onSubmit={handleSubmit} className={s.form}>
+          <form onFocus={() => { preloadClient(); void captcha.preload() }} onSubmit={handleSubmit} className={s.form}>
             <div>
               <div className={s.labelRow}>
                 <label htmlFor="auth-email">Email</label>
@@ -181,7 +187,7 @@ export default function SignupPage() {
                 className={s.input}
               />
             </div>
-            <PasswordField value={password} onChange={(v) => { setPassword(v); setError(null) }} disabled={loading} autoComplete="new-password" minLength={6} hint="At least 6 characters" invalid={error?.field === 'password'} />
+            <PasswordField value={password} onChange={(v) => { setPassword(v); setError(null) }} disabled={loading} autoComplete="new-password" minLength={MIN_PASSWORD} hint={`At least ${MIN_PASSWORD} characters`} invalid={error?.field === 'password'} />
 
             {error && <p role="alert" id="auth-error" className={s.error}>{error.text}</p>}
 
@@ -219,6 +225,8 @@ export default function SignupPage() {
           )}
         </>
       )}
+
+      {captcha.slot}
 
       {!confirmFor && (
         <div className={s.foot}>

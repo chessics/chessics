@@ -22,8 +22,8 @@ export interface FeedbackMessage {
 
 export const MAX_MESSAGE = 4000
 export const MAX_FACTS = 1500
-export const MAX_SCREENSHOT = 1_400_000
-export const MAX_BODY = 1_500_000
+export const MAX_SCREENSHOT = 500_000
+export const MAX_BODY = 600_000
 
 const JPEG = 'data:image/jpeg;base64,'
 const JPEG_START = '/9j/'

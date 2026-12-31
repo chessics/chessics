@@ -34,9 +34,8 @@ main:has(> .study-frame) { overflow: visible; }
   font: 800 1em/1 'Geist', sans-serif; letter-spacing: -.04em;
 }
 .badge[data-kind=lead] { color: var(--bg); }
-.badge[data-kind=miss] { background: var(--bg); color: var(--kind); border: 2px solid var(--kind); }
 .badge svg { width: .95em; height: .95em; }
-.badge[data-kind=miss] svg { width: .8em; height: .8em; }
+.badge[data-kind=miss] svg { width: 1.2em; height: 1.2em; }
 
 .study-stage { grid-area: board; min-width: 0; }
 .study-board { display: flex; gap: 8px; height: 100%; align-items: flex-start; }
@@ -85,7 +84,12 @@ main:has(> .study-frame) { overflow: visible; }
   position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; pointer-events: none;
   background: var(--kind); outline: 2px solid var(--bg);
 }
-.line-mark[data-kind=miss] { background: var(--bg); border: 2px solid var(--kind); }
+.line-mark[data-kind=miss] {
+  background:
+    linear-gradient(45deg, transparent 41%, var(--on-accent) 41% 59%, transparent 59%) center / 9px 9px no-repeat,
+    linear-gradient(-45deg, transparent 41%, var(--on-accent) 41% 59%, transparent 59%) center / 9px 9px no-repeat,
+    var(--kind);
+}
 .line-mark[data-on] { z-index: 1; scale: 1.45; }
 .line-mark[data-thread]::after { content: ''; position: absolute; left: calc(100% + 2px); top: 2.5px; width: 10px; height: 6px; background: var(--kind); clip-path: polygon(0 2px, 6px 2px, 6px 0, 10px 3px, 6px 6px, 6px 4px, 0 4px); }
 .line-slide { fill: none; stroke: var(--text); stroke-width: 3.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }

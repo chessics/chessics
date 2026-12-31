@@ -139,6 +139,8 @@ main:has(> .study-frame) { overflow: visible; }
 .moment-line span[data-on] { color: var(--text); font-weight: 700; }
 .moment-actions { display: grid; border-top: 1px solid var(--border); }
 .moment-actions button { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--text-muted); text-align: left; }
+.moment-actions button[data-lead] { justify-content: center; min-height: 48px; margin: 12px 0 4px; padding: 0 16px; font-size: 15px; font-weight: 600; color: var(--on-accent) !important; background: var(--gold); }
+.study:has([data-lead]) .study-primary { color: var(--text) !important; background: var(--surface-3) !important; }
 .moment-actions button[aria-pressed=true] { color: var(--text); font-weight: 600; }
 
 .sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; }

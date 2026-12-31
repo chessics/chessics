@@ -1,12 +1,14 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { loadClient, preloadClient } from '@/lib/supabase/lazy-client'
 import { googleSignInEnabled } from '@/lib/auth/google'
 import { loginReviewPath } from '@/lib/auth/next-path'
+import { takeEmail } from '@/lib/auth/carry-email'
 import { transferGuestSession } from '@/lib/auth/transfer'
+import { takeWanted } from '@/lib/auth/wanted'
 import AuthShell from '@/components/auth/AuthShell'
 import PasswordField from '@/components/auth/PasswordField'
 import { TOO_MANY, useAuthError } from '@/components/auth/useAuthError'
@@ -18,6 +20,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useAuthError(loading)
+
+  useEffect(() => { const carried = takeEmail(); if (carried) setEmail(carried) }, [])
 
   async function authClient() {
     const client = await loadClient()
@@ -54,7 +58,9 @@ export default function LoginPage() {
     await transferGuestSession()
 
     const next = new URLSearchParams(window.location.search).get('next')
-    router.push(loginReviewPath(next))
+    const wanted = takeWanted()
+    if (wanted && !next) router.push(wanted)
+    else router.push(loginReviewPath(next))
     router.refresh()
   }
 

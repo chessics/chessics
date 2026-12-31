@@ -315,6 +315,7 @@ export interface GameReviewProps {
   showEvalGraph?: boolean
   trainingReturn?: TrainingReturn
   initialChainRootPly?: number | null
+  drew?: string | null
   takeOver?: PlayMode | null
   visibility?: VisibilityClaim[]
   showRecorder?: boolean

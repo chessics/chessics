@@ -12,7 +12,7 @@ import Tile from './Tile'
 const FIRST = 8
 const ALL_UP_TO = 12
 
-export default function Ledger({ games, boards, looks, plies, slice, onAll, reviewLinks, facts }: {
+export default function Ledger({ games, boards, looks, plies, slice, onAll, reviewLinks, facts, onReview }: {
   games: ReportGame[]
   boards: ReadonlyMap<string, PlayedBoard>
   looks?: ReadonlyMap<string, Look>
@@ -21,6 +21,7 @@ export default function Ledger({ games, boards, looks, plies, slice, onAll, revi
   onAll: () => void
   reviewLinks: boolean
   facts: ReactNode
+  onReview?: (gameId: string, ply: number | null) => void
 }) {
   const timeZone = useDisplayTimeZone()
   const [whole, setWhole] = useState(false)
@@ -57,6 +58,8 @@ export default function Ledger({ games, boards, looks, plies, slice, onAll, revi
             <li key={g.id}>
               {reviewLinks
                 ? <Link href={`/games/${g.id}/review${ply ? `?chain=${ply}` : ''}`} prefetch={false} className="ledger-row" data-plain={board ? undefined : ''}>{cells}</Link>
+                : onReview
+                  ? <button type="button" className="ledger-row" data-ask="" data-plain={board ? undefined : ''} onClick={() => onReview(g.id, ply ?? null)}>{cells}<span className="ledger-ask">Review</span></button>
                 : <div className="ledger-row" data-plain={board ? undefined : ''}>{cells}</div>}
             </li>
           )

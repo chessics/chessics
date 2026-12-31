@@ -7,7 +7,7 @@ import { prefersReducedMotion } from '@/lib/motion'
 type Side = 'white' | 'black'
 
 export const SEEN = 0.8
-export const TONE = { yours: '#d6344f', theirs: '#12110f' } as const
+export const TONE = { yours: '#d6344f', theirs: '#12110f',  mine: '#f3ede2' } as const
 export const GROW_MS = 360
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect

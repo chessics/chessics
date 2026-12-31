@@ -12,7 +12,7 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 
 const IN = 'cubic-bezier(0.32, 0.72, 0, 1)'
 
-export default function Dock({ title, board, phase, lost, at, count, some, onStep, onAgain, pressed, onOpen, onClose }: {
+export default function Dock({ title, board, phase, lost, at, count, some, onStep, onAgain, pressed, onOpen, onClose, ask, onAsk }: {
   title: string
   board: PlayedBoard
   phase: Phase
@@ -25,6 +25,8 @@ export default function Dock({ title, board, phase, lost, at, count, some, onSte
   pressed: number
   onOpen: (board: HTMLElement) => void
   onClose: () => void
+  ask?: string
+  onAsk: () => void
 }) {
   const bar = useRef<HTMLElement>(null)
   useIsoLayoutEffect(() => {
@@ -68,6 +70,7 @@ export default function Dock({ title, board, phase, lost, at, count, some, onSte
         <Words board={board} phase={phase} className="dock-caption" />
         <Pager at={at} count={count} some={some} onStep={onStep} />
       </div>
+      {ask && <button type="button" className="stage-ask" onClick={onAsk}>{ask}</button>}
       <button type="button" className="pager-step dock-close" aria-label="Close" onClick={leave}>
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
       </button>

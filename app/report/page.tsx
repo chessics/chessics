@@ -28,6 +28,7 @@ import { mergeEvidence, type StandAloneByTag } from '@/lib/diagnosis/instance'
 import type { GuestReportResult } from '@/types/guest'
 import { reportLoadState, type ReportLoadState } from '@/lib/report/load-state'
 import { countNoun } from '@/lib/count-noun'
+import GuestReport from '@/components/report/guest/GuestReport'
 import { GUEST_SESSION_KEY, transferableGuestToken, type GuestTransferSession } from '@/lib/auth/transfer'
 
 export default function GuestReportPage() {
@@ -161,6 +162,24 @@ export default function GuestReportPage() {
     const g = byGameId.get(id)
     return g ? [{ id, result: g.result, opponent: g.opponent_username, playedAt: g.played_at ?? null }] : []
   })
+
+  if (result.reportV2 === true) {
+    return (
+      <GuestReport
+        id={result.sessionToken}
+        headline={verdict?.text ?? null}
+        line={verdict?.line ?? null}
+        tail={prose.tail}
+        games={rows.map(({ game: g, evaluated, overall_accuracy }) => ({ id: g.analysis_data.gameId, result: g.result, opponent: g.opponent_username, playedAt: g.played_at ?? null, accuracy: overall_accuracy, evaluated, opening: g.opening_name, color: g.user_color }))}
+        affected={Array.from(affected)}
+        blunders={blunders}
+        accuracy={accuracy}
+        signedIn={!canSaveReport}
+      >
+        {(shownFindings.length > 0 || !verdict?.needsMoreGames) && <Diagnosis findings={shownFindings} reviewLinks={false} />}
+      </GuestReport>
+    )
+  }
 
   return (
     <main className="min-h-screen px-4 sm:px-8 lg:px-12 py-12" style={{ background: 'var(--bg)' }}>

@@ -31,7 +31,7 @@ function useRing(now: string | null) {
   return root
 }
 
-export default function Sections({ report, moves, openings, looks, names, colors, reviewLinks, now, pressed, counted, lit: games, first, points, onSlice, onGames }: {
+export default function Sections({ report, moves, openings, looks, names, colors, reviewLinks, now, pressed, counted, lit: games, first, points, onSlice, onGames, brief = false }: {
   report: BlunderReport
   moves: { columns: MoveColumn[]; span: number; ticks: { move: number; column: number }[] }
   openings: OpeningRow[]
@@ -47,6 +47,7 @@ export default function Sections({ report, moves, openings, looks, names, colors
   points: Points
   onSlice: (slice: Slice, at?: number | string) => void
   onGames: () => void
+  brief?: boolean
 }) {
   const { open, pieces } = report
   const root = useRing(now)
@@ -170,7 +171,7 @@ export default function Sections({ report, moves, openings, looks, names, colors
           )}
         </section>
       )}
-      {(report.when.length > 0 || report.all.n >= 3) && (
+      {!brief && (report.when.length > 0 || report.all.n >= 3) && (
         <section aria-labelledby="tally-when">
           {head('tally-when', 'When it happened', pressed && report.when.some((s) => s.id === pressed.id) ? <button type="button" className="sheet-link" onClick={onGames}>See the games</button> : null)}
           <div className="when">
@@ -179,7 +180,7 @@ export default function Sections({ report, moves, openings, looks, names, colors
           </div>
         </section>
       )}
-      {openings.length > 0 && (
+      {!brief && openings.length > 0 && (
         <section aria-labelledby="tally-openings">
           {head('tally-openings', 'Sudden blunders by opening')}
           <Openings rows={openings} names={names} now={now} lit={games} first={first} points={points} pressed={pressed?.id ?? null} reviewLinks={reviewLinks} onSlice={onSlice} />

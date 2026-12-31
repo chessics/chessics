@@ -16,7 +16,7 @@ import './sheet.css'
 
 const NO_BOARDS = new Map<string, never>()
 
-export default function PlainSheet({ id, meta, headline, line, needsMoreGames, tail, games, affected, facts, children }: {
+export default function PlainSheet({ id, meta, headline, line, needsMoreGames, tail, games, affected, facts, children, guest, onReview }: {
   id: string
   meta: ReactNode
   headline: string | null
@@ -27,6 +27,8 @@ export default function PlainSheet({ id, meta, headline, line, needsMoreGames, t
   affected: readonly string[]
   facts: ReactNode
   children?: ReactNode
+  guest?: boolean
+  onReview?: (gameId: string, ply: number | null) => void
 }) {
   const [counted, setCounted] = useState(false)
   const newest = useMemo(() => inPlayOrder(uniqueStripGames(games)).reverse(), [games])
@@ -46,14 +48,14 @@ export default function PlainSheet({ id, meta, headline, line, needsMoreGames, t
         {line && <p className="sheet-line" data-headline-line>{line}</p>}
         {affected.length > 0 && <Strip games={newest.slice().reverse()} keys={new Map(affected.map((id) => [id, id]))} ended={null} now={null} lit={null} />}
         {tail && <p className="sheet-tail">{tail}</p>}
-        <div className="sheet-actions">
+        {!guest && <div className="sheet-actions">
           <Link href={trainReportHref(id)} className="editorial-action">Train positions from this report</Link>
           <a href={`#${ANALYZE_MORE_ID}`} className="sheet-link">{needsMoreGames ? MORE_GAMES_HINT : 'Analyze more games'}</a>
-        </div>
+        </div>}
       </div>
       <div className="sheet-rest">
         {children}
-        <Ledger key={counted ? 'counted' : 'all'} games={newest} boards={NO_BOARDS} plies={NO_BOARDS} slice={slice} onAll={press} reviewLinks facts={facts} />
+        <Ledger key={counted ? 'counted' : 'all'} games={newest} boards={NO_BOARDS} plies={NO_BOARDS} slice={slice} onAll={press} reviewLinks={!guest} onReview={onReview} facts={facts} />
       </div>
     </div>
   )

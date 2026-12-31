@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { transferGuestSession } from '@/lib/auth/transfer'
+import { takeWanted } from '@/lib/auth/wanted'
 
 export default function AuthCompletePage() {
   const router = useRouter()
@@ -10,7 +11,7 @@ export default function AuthCompletePage() {
   useEffect(() => {
     async function transferAndRedirect() {
       await transferGuestSession()
-      router.replace('/workbench')
+      router.replace(takeWanted() ?? '/workbench')
     }
 
     transferAndRedirect()

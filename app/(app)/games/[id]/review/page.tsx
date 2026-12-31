@@ -12,6 +12,7 @@ import GameReviewClient from '@/components/workbench/GameReviewClient'
 import ReviewExercise from '@/components/workbench/ReviewExercise'
 import ReplyExercise from '@/components/workbench/ReplyExercise'
 import { theirReply } from '@/lib/review/their-reply'
+import { drawnMove } from '@/lib/auth/wanted'
 import { commitReviewMove, commitReviewReply, showBetterMove } from './actions'
 
 export const metadata: Metadata = { title: 'Game review' }
@@ -19,7 +20,7 @@ export const maxDuration = 15
 
 interface Props {
   params: { id: string }
-  searchParams: { chain?: string }
+  searchParams: { chain?: string; drew?: string }
 }
 
 export default async function GameReviewPage({ params, searchParams }: Props) {
@@ -66,7 +67,7 @@ export default async function GameReviewPage({ params, searchParams }: Props) {
   if (reply && !recorder) return <ReplyExercise key={params.id + reply.prompt.fen} prompt={reply.prompt}
     commitAction={commitReviewReply.bind(null, params.id, reply.prompt.fen, initialChainRootPly, null)} />
   const relatedBoards = await loadRelatedBoards(supabase, review)
-  return <GameReviewClient {...review} relatedBoards={relatedBoards} initialChainRootPly={initialChainRootPly}
+  return <GameReviewClient {...review} relatedBoards={relatedBoards} initialChainRootPly={initialChainRootPly} drew={drawnMove(searchParams.drew)}
     askBetterMove={recorder ? showBetterMove.bind(null, params.id) : null}
     replyExercise={recorder && reply
       ? { prompt: reply.prompt, commitAction: commitReviewReply.bind(null, params.id, reply.prompt.fen, initialChainRootPly, null) }

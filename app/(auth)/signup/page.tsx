@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { loadClient, preloadClient } from '@/lib/supabase/lazy-client'
 import { googleSignInEnabled } from '@/lib/auth/google'
-import { alreadyRegistered, EMAIL_CONFIRM_REDIRECT_PATH, signUpOutcome } from '@/lib/auth/signup'
+import { createAccount } from '@/lib/auth/create-account'
+import { EMAIL_CONFIRM_REDIRECT_PATH } from '@/lib/auth/signup'
+import { takeWanted } from '@/lib/auth/wanted'
 import { GUEST_SESSION_KEY, transferableGuestToken, transferGuestSession } from '@/lib/auth/transfer'
 import { GUEST_WAIT_SCRIPT, guestReport, markGuestWait } from '@/lib/auth/guest-report'
 import SignInFooter from '@/components/auth/SignInFooter'
@@ -86,44 +88,30 @@ export default function SignupPage() {
 
     const supabase = await authClient()
     if (!supabase) return
-    const { data, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { emailRedirectTo: window.location.origin + EMAIL_CONFIRM_REDIRECT_PATH },
-    })
+    const answer = await createAccount(supabase, email, password)
 
-    if (authError || alreadyRegistered(data.user)) {
-      const message = authError?.message.toLowerCase() ?? 'already registered'
-      if (message.includes('already registered')) {
-        setError({ field: 'email', text: <>An account with this email already exists. <Link href="/login">Sign in instead</Link></> })
-      } else if (authError?.code === 'email_address_invalid') {
-        setError({ field: 'email', text: 'This email address was not accepted. Check it for typos or use another one.' })
-      } else if (authError?.status === 429) {
-        setError({ text: TOO_MANY })
-      } else if (message.includes('password')) {
-        setError({ field: 'password', text: 'Use a password with at least 6 characters.' })
-      } else {
-        setError({ text: 'The account was not created. Check your connection and try again.' })
-      }
+    if (answer.kind === 'refused') {
+      setError({
+        taken: { field: 'email' as const, text: <>An account with this email already exists. <Link href="/login">Sign in instead</Link></> },
+        bad_email: { field: 'email' as const, text: 'This email address was not accepted. Check it for typos or use another one.' },
+        too_many: { text: TOO_MANY },
+        password: { field: 'password' as const, text: 'Use a password with at least 6 characters.' },
+        unknown: { text: 'The account was not created. Check your connection and try again.' },
+      }[answer.why])
       setLoading(false)
       return
     }
 
-    if (signUpOutcome(data.session) === 'confirm_email') {
+    if (answer.kind === 'confirm_email') {
       setChanging(false)
       setConfirmFor(email)
       setLoading(false)
       return
     }
 
-    const user = data.user
-    if (user) {
-      await supabase.from('profiles').insert({ id: user.id })
+    await transferGuestSession()
 
-      await transferGuestSession()
-    }
-
-    router.push('/workbench')
+    router.push(takeWanted() ?? '/workbench')
     router.refresh()
   }
 

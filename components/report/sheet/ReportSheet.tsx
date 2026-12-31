@@ -7,6 +7,7 @@ import { sliceById, type BlunderReport, type PlayedBoard, type Slice } from '@/l
 import { endings, headlineKeys, inRowOrder, keyByGame, gameOfKey, plyOfKey, lookOf, markedSquare, moveColumns, openingRows, wonAnyway, wonClean } from '@/lib/report/sheet'
 import { scrollBehavior } from '@/lib/motion'
 import { trainReportHref } from '@/lib/training/report-scope'
+import type { Mine } from '@/components/report/guest/AskBoard'
 import type { ReportGame } from '@/components/report/ReportView'
 import Dock from './Dock'
 import { bring, FLY_MS } from './fly'
@@ -14,17 +15,23 @@ import Headline from './Headline'
 import Ledger from './Ledger'
 import type { Phase } from './Position'
 import Sections from './Sections'
-import Stage from './Stage'
+import Stage, { type StageAsk } from './Stage'
 import Strip from './Strip'
 import { useGather } from './use-gather'
 import { usePointed } from './use-pointed'
 import './sheet.css'
 
+export interface GuestSlots {
+  action: (key: string | null) => ReactNode
+  better: (Omit<StageAsk, 'go' | 'onDrawn' | 'offer'> & { offer: (key: string) => ReactNode; go: (key: string, mine: Mine | null) => void; onDrawn: (key: string, mine: Mine | null) => void }) | null
+  onReview: ((gameId: string, ply: number | null) => void) | null
+}
+
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 const ARRIVE_MS = 1100
 
-export default function ReportSheet({ id, meta, headline, line, tail, report, games, opened, reviewLinks, facts, after }: {
+export default function ReportSheet({ id, meta, headline, line, tail, report, games, opened, reviewLinks, facts, after, guest }: {
   id: string
   meta: ReactNode
   headline: string | null
@@ -36,6 +43,7 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
   reviewLinks: boolean
   facts: ReactNode
   after?: ReactNode
+  guest?: GuestSlots
 }) {
   const asked = opened ? sliceById(report, opened) : null
   const [pressed, setPressed] = useState<Slice | null>(asked && asked.id !== report.open.id ? asked : null)
@@ -45,6 +53,7 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
   const [docked, setDocked] = useState(false)
   const [landing, setLanding] = useState(0)
   const [phase, setPhase] = useState<Phase>('before')
+  const [asks, setAsks] = useState(0)
   const wood = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -184,7 +193,7 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
         <Strip games={ordered} keys={own} ended={ended} won={won} clean={clean?.slice} pressed={pressed?.id ?? null} now={key} first={lit} lit={pointed ?? lit} points={points} reviewLinks={reviewLinks} onGame={(k) => (report.boards[k] ? press(report.open, k) : toGames())} onSlice={press} onClean={pressClean} />
         {tail && <p className="sheet-tail">{tail}</p>}
         <div className="sheet-actions">
-          <Link href={trainReportHref(id)} className="editorial-action">Train positions from this report</Link>
+          {guest ? guest.action(key) : <Link href={trainReportHref(id)} className="editorial-action">Train positions from this report</Link>}
         </div>
       </div>
 
@@ -204,13 +213,15 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
           lost={lost}
           landing={landing}
           onPhase={setPhase}
+          askNow={asks}
+          better={guest?.better && key ? { ...guest.better, offer: guest.better.offer(key), go: (mine) => guest.better!.go(key, mine), onDrawn: (mine) => guest.better!.onDrawn(key, mine) } : undefined}
         />
       </div>
 
-      <Sections report={report} moves={moves} openings={openings} looks={looks} reviewLinks={reviewLinks} names={names} colors={colors} now={key} pressed={pressed} counted={over ?? pressed} lit={pointed ?? lit} first={lit} points={points} onSlice={press} onGames={toGames} />
+      <Sections brief={!!guest} report={report} moves={moves} openings={openings} looks={looks} reviewLinks={reviewLinks} names={names} colors={colors} now={key} pressed={pressed} counted={over ?? pressed} lit={pointed ?? lit} first={lit} points={points} onSlice={press} onGames={toGames} />
 
       <div className="sheet-rest">
-        <Link href={trainReportHref(id)} className="editorial-action sheet-end">Train positions from this report</Link>
+        {!guest && <Link href={trainReportHref(id)} className="editorial-action sheet-end">Train positions from this report</Link>}
         <Ledger
           key={pressed?.id ?? 'all'}
           games={newest}
@@ -221,11 +232,12 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
           looks={looksByGame}
           reviewLinks={reviewLinks}
           facts={facts}
+          onReview={guest?.onReview ?? undefined}
         />
         {after}
       </div>
       {docked && key && (
-        <Dock title={run.label} board={report.boards[key]!} phase={phase} lost={lost} onAgain={replay} pressed={again} onOpen={(el) => { fly(key, el) }} at={place} count={playable.length} some={playable.length < run.n} onStep={stepTo} onClose={() => { letGo(); opener.current?.focus({ preventScroll: true }) }} />
+        <Dock ask={guest?.better?.ask} onAsk={() => { setDocked(false); setAsks((n) => n + 1) }} title={run.label} board={report.boards[key]!} phase={phase} lost={lost} onAgain={replay} pressed={again} onOpen={(el) => { fly(key, el) }} at={place} count={playable.length} some={playable.length < run.n} onStep={stepTo} onClose={() => { letGo(); opener.current?.focus({ preventScroll: true }) }} />
       )}
     </div>
   )

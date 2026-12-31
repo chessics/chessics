@@ -1,3 +1,5 @@
+import { settleWanted } from './wanted'
+
 export const GUEST_SESSION_KEY = 'chessics_session'
 
 export type TransferOutcome =
@@ -57,6 +59,7 @@ async function run(storage: SessionStorage | undefined, doFetch: typeof fetch): 
   }
 
   if (res.ok) {
+    await settleWanted(res)
     try {
       store.removeItem(GUEST_SESSION_KEY)
     } catch {

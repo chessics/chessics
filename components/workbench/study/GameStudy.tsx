@@ -51,6 +51,7 @@ interface Stage {
   stamped: boolean
   played?: boolean
   via?: number
+  drew?: boolean
 }
 const still = (ply: number): Stage => ({ ply, focus: ply, mode: 'after', stamped: false })
 
@@ -67,7 +68,7 @@ function moveOn(fen: string, move: string): { from: string; to: string; san: str
 
 export default function GameStudy({
   game, moves: storedMoves, analysis: storedAnalysis, causalChains, trainingReturn = null,
-  initialChainRootPly = null, takeOver = null, visibility = [], replyExercise = null, askBetterMove = null, engineChoices = null,
+  initialChainRootPly = null, drew = null, takeOver = null, visibility = [], replyExercise = null, askBetterMove = null, engineChoices = null,
 }: GameReviewProps) {
   const timeZone = useDisplayTimeZone()
   const color = game.user_color
@@ -99,9 +100,15 @@ export default function GameStudy({
   }, [initialChainRootPly, causalChains, moves, color])
   const moments = useMemo(() => door === null || keys.includes(door) ? keys : [...keys, door].sort((a, b) => a - b), [keys, door])
 
+  const mine = useMemo(() => {
+    const slip = door !== null && door === initialChainRootPly ? moves[door - 1] : null
+    const made = slip && drew ? moveOn(slip.fen_before, drew) : null
+    return made && made.san !== slip!.san ? made : null
+  }, [door, initialChainRootPly, drew, moves])
+
   const [view, setView] = useState<View>(door !== null ? 'Moments' : evaluated ? 'Summary' : 'Moves')
   const [from, setFrom] = useState<'left' | 'right'>('right')
-  const [stage, setStage] = useState<Stage>(() => door === null ? still(0) : { ply: door - 1, focus: door, mode: 'before', stamped: false })
+  const [stage, setStage] = useState<Stage>(() => door === null ? still(0) : { ply: door - 1, focus: door, mode: 'before', stamped: false, drew: !!mine })
   const [picked, setPicked] = useState<GradeGroup | null>(null)
   const [pointed, setPointed] = useState<GradeGroup | null>(null)
   const [exercise, setExercise] = useState(false)
@@ -133,7 +140,7 @@ export default function GameStudy({
     timers.current.push(window.setTimeout(() => setStage({ ply: to, focus: to, mode: 'after', stamped: true, played: true }), HOLD_MS))
   }, [hush])
 
-  useEffect(() => { if (door !== null) present(door) }, [door, present])
+  useEffect(() => { if (door !== null && !mine) present(door) }, [door, mine, present])
 
   const followed = useMemo(() => focus > 0 ? followEnd(moves, focus) - focus : 0, [moves, focus])
   const follow = () => {
@@ -186,7 +193,7 @@ export default function GameStudy({
     present((group?.plies ?? moments)[0])
   }
   useEffect(() => {
-    if (view === 'Moments' && document.activeElement === document.body) primary.current?.focus({ preventScroll: true })
+    if (view === 'Moments' && !latest.current.drew && document.activeElement === document.body) primary.current?.focus({ preventScroll: true })
   }, [view, picked])
   const study = useRef<HTMLDivElement>(null)
   const landed = useRef(false)
@@ -236,16 +243,18 @@ export default function GameStudy({
   const pressBetter = async () => {
     if (mode === 'better') { go(focus); return }
     if (better) { showBetter(focus); return }
-    go(focus)
+    if (!stage.drew) go(focus)
     const asked = focus
     setFound(f => ({ ...f, [asked]: 'asking' }))
     const reply = await askBetterMove!(asked).catch((): BetterMove => ({ failed: true }))
     setFound(f => ({ ...f, [asked]: reply }))
-    if ('uci' in reply && latest.current.focus === asked && latest.current.mode === 'after') showBetter(asked)
+    if ('uci' in reply && latest.current.focus === asked && (latest.current.mode === 'after' || latest.current.drew)) showBetter(asked)
   }
   const betterHere: Better | null = slip ? {
     state: mode === 'better' && better ? 'shown' : answer === 'asking' ? 'asking' : answer && 'none' in answer ? 'none' : answer && 'failed' in answer ? 'failed' : 'ready',
-    sentence: better && betterSentence(moves, focus, color, better.san), press: pressBetter,
+    sentence: better && (mine?.san === better.san && focus === door ? `Your ${better.san} was the better move.`
+      : mine && focus === door ? `The engine’s move was ${better.san}. You chose ${mine.san}.` : betterSentence(moves, focus, color, better.san)), press: pressBetter,
+    lead: !!stage.drew,
   } : null
   const lit = useLitSquares()
   const threadRoot = mode === 'thread' ? focus : stage.via ?? null
@@ -253,16 +262,19 @@ export default function GameStudy({
     const root = threadRoot !== null ? moves[threadRoot - 1] : null
     return root ? moveOn(root.fen_before, root.san) : null
   }, [threadRoot, moves])
-  const slipMove = useMemo(() => mode === 'better' && focus > 0 ? moveOn(moves[focus - 1].fen_before, moves[focus - 1].san) : null, [mode, focus, moves])
+  const mineHere = mine && focus === door && (stage.drew || (mode === 'better' && mine.san !== better?.san)) ? mine : null
+  const slipMove = useMemo(() => (mode === 'better' || stage.drew) && focus > 0 ? moveOn(moves[focus - 1].fen_before, moves[focus - 1].san) : null, [mode, stage.drew, focus, moves])
   const shapes = useMemo(
     () => lit.shapesWith([
+      ...(stage.drew && slipMove ? [{ orig: slipMove.from, dest: slipMove.to, brush: 'mistake', width: 8 }] : []),
+      ...(mineHere ? [{ orig: mineHere.from, dest: mineHere.to, brush: 'unchecked' }] : []),
       ...(mode === 'better' && better ? [
         ...(slipMove ? [{ orig: slipMove.from, dest: slipMove.to, brush: 'mistake', width: 5 }] : []),
         { orig: better.from, dest: better.to, brush: 'better', hilite: true },
       ] : []),
       ...(ghost ? [{ orig: ghost.from, dest: ghost.to, brush: 'thread' }] : []),
     ]),
-    [lit, mode, better, slipMove, ghost],
+    [lit, mode, better, slipMove, ghost, mineHere, stage.drew],
   )
   const slideHere = slides.find(s => s.root === focus || s.end === focus) ?? null
   const segment = slideHere ? { from: slideHere.root, to: mode === 'thread' ? ply : slideHere.end } : null
@@ -332,7 +344,7 @@ export default function GameStudy({
             </>
           )}
           {view === 'Moments' && (reading ? (
-            <MomentCard reading={quiet ? { ...reading, sentence: null } : reading} badge={kind} lit={lit}
+            <MomentCard reading={quiet ? { ...reading, sentence: null } : stage.drew ? { ...reading, sentence: `You chose ${mine!.san} instead of ${reading.san}.` } : reading} badge={kind} lit={lit}
               count={onList >= 0 && list.length > 1 ? `${onList + 1} of ${list.length}` : null}
               list={picked ? GRADE_WORDS[picked.grade][1] : null}
               onClear={() => { setPicked(null); if (moments.length && !moments.includes(focus)) present(moments[0]) }}

@@ -69,16 +69,16 @@ function moveOn(fen: string, move: string): { from: string; to: string; san: str
 
 export default function GameStudy({
   game, moves: storedMoves, analysis: storedAnalysis, causalChains, trainingReturn = null,
-  initialChainRootPly = null, drew = null, showBetter: cameFor = false, takeOver = null, visibility = [], replyExercise = null, betterMoveUrl = null, askBetterMove = betterMoveUrl ? askBetterMoveAt(betterMoveUrl) : null, engineChoices = null,
+  initialChainRootPly = null, drew = null, showBetter: cameFor = false, takeOver = null, visibility = [], replyExercise = null, betterMoveUrl = null, askBetterMove = betterMoveUrl ? askBetterMoveAt(betterMoveUrl) : null, engineChoices = null, guest = false,
 }: GameReviewProps) {
   const timeZone = useDisplayTimeZone()
   const color = game.user_color
   const orientation = color ?? 'white'
   const evaluated = useMemo(() => hasEngineEvals(storedMoves), [storedMoves])
   const analysis = evaluated ? storedAnalysis : null
-  const moves = useMemo(() => evaluated ? withGrades(storedMoves) : storedMoves.map(m => ({
+  const moves = useMemo(() => evaluated ? withGrades(storedMoves, engineChoices ? new Set(engineChoices) : undefined) : storedMoves.map(m => ({
     ...m, eval_before: null, eval_after: null, eval_delta: null, classification: null,
-  })), [evaluated, storedMoves])
+  })), [evaluated, storedMoves, engineChoices])
   const total = moves.length
 
   const moment = useMemo(() => evaluated ? keyMoment({
@@ -87,7 +87,10 @@ export default function GameStudy({
   const slides = useMemo(() => evaluated ? reviewSlides(causalChains, moves, color, new Set(engineChoices ?? [])) : [], [evaluated, causalChains, moves, color, engineChoices])
   const keys = useMemo(() => evaluated ? keyPlies(moves, color, moment, slides) : [], [evaluated, moves, color, moment, slides])
   const groups = useMemo(() => evaluated ? gradeGroups(moves, color) : [], [evaluated, moves, color])
-  const said = useMemo(() => verdict({ moves, color, result: game.result, pgn: game.pgn, moment }), [moves, color, game.result, game.pgn, moment])
+  const said = useMemo(() => {
+    const text = verdict({ moves, color, result: game.result, pgn: game.pgn, moment })
+    return guest && evaluated && text?.ply === null && !keys.length ? { ...text, text: `No mistakes or blunders. ${text.text}` } : text
+  }, [moves, color, game.result, game.pgn, moment, guest, evaluated, keys])
   const marks = useMemo(() => moveMarks(moves, color, moment, slides), [moves, color, moment, slides])
   const badges = useMemo(() => new Map(Array.from(marks, ([ply, mark]) => [ply, mark.kind] as const)), [marks])
 
@@ -109,7 +112,7 @@ export default function GameStudy({
 
   const [view, setView] = useState<View>(door !== null ? 'Moments' : evaluated ? 'Summary' : 'Moves')
   const [from, setFrom] = useState<'left' | 'right'>('right')
-  const [stage, setStage] = useState<Stage>(() => door === null ? still(0) : { ply: door - 1, focus: door, mode: 'before', stamped: false, drew: !!mine })
+  const [stage, setStage] = useState<Stage>(() => door === null ? { ...still(guest ? total : 0), focus: 0 } : { ply: door - 1, focus: door, mode: 'before', stamped: false, drew: !!mine })
   const [picked, setPicked] = useState<GradeGroup | null>(null)
   const [pointed, setPointed] = useState<GradeGroup | null>(null)
   const [exercise, setExercise] = useState(false)
@@ -194,8 +197,11 @@ export default function GameStudy({
     present((group?.plies ?? moments)[0])
   }
   useEffect(() => {
-    if (view === 'Moments' && !latest.current.drew && document.activeElement === document.body) primary.current?.focus({ preventScroll: true })
-  }, [view, picked])
+    if (view === 'Moments' && !latest.current.drew && document.activeElement === document.body) {
+      const to = guest ? study.current?.querySelector<HTMLElement>('[data-testid=better-move]') : null
+      ;(to ?? primary.current)?.focus({ preventScroll: true, ...(guest && { focusVisible: document.documentElement.hasAttribute('data-keyboard') }) } as FocusOptions)
+    }
+  }, [view, picked, guest])
   const study = useRef<HTMLDivElement>(null)
   const landed = useRef(false)
   useEffect(() => {
@@ -262,7 +268,7 @@ export default function GameStudy({
   const betterHere: Better | null = slip ? {
     state: mode === 'better' && better ? 'shown' : answer === 'asking' ? 'asking' : answer && 'none' in answer ? 'none' : answer && 'failed' in answer ? 'failed' : 'ready',
     sentence: better && (mine?.san === better.san && focus === door ? `Your ${better.san} was the better move.`
-      : mine && focus === door ? `The engine’s move was ${better.san}. You chose ${mine.san}.` : betterSentence(moves, focus, color, better.san)), press: () => void pressBetter(),
+      : mine && focus === door ? `The engine’s move was ${better.san}. You chose ${mine.san}.` : betterSentence(moves, focus, color, better.san, guest)), press: () => void pressBetter(),
     lead: !!stage.drew,
   } : null
   const lit = useLitSquares()
@@ -346,7 +352,7 @@ export default function GameStudy({
           )}
           {summary && evaluated && (
             <>
-              <Summary said={said} groups={groups} accuracy={analysis?.overall_accuracy ?? null}
+              <Summary said={said} groups={groups} accuracy={guest ? null : analysis?.overall_accuracy ?? null}
                 slide={slides[0] ? { label: moveLabel(slides[0].root, moves[slides[0].root - 1].san), kind: badges.get(slides[0].root) ?? 'inaccuracy', ply: slides[0].root } : null}
                 onOpen={openMove} onPoint={setPointed} onChoose={openList} onAccuracy={() => turnTo('Stats')} />
               <TrainingReturnLine when={trainingReturn} />
@@ -358,7 +364,7 @@ export default function GameStudy({
               list={picked ? GRADE_WORDS[picked.grade][1] : null}
               onClear={() => { setPicked(null); if (moments.length && !moments.includes(focus)) present(moments[0]) }}
               better={betterHere}
-              following={followed > 0 ? mode === 'following' || mode === 'thread' : null} line={played} onFollow={follow}
+              guest={guest} following={followed > 0 ? mode === 'following' || mode === 'thread' : null} line={played} onFollow={follow}
               thread={!!marks.get(focus)?.thread}
               slide={reading.slide ? {
                 role: reading.slide.role, via: stage.via ?? null,
@@ -390,16 +396,16 @@ export default function GameStudy({
         <div className="study-foot">
           {(summary || stepping) && (moments.length > 0 || summary) ? (
             <>
-              {stepping && (
+              {stepping && (!guest || list.length > 1) && (
                 <button type="button" className="study-step" aria-label="Previous moment" aria-disabled={prev === null || undefined}
                   onClick={() => { if (prev !== null) present(prev) }}><ChevronLeft size={20} aria-hidden /></button>
               )}
               <button ref={primary} key="primary" type="button" className="study-primary" onClick={() => {
                 if (summary) { if (moments.length) openList(null); else { go(1); turnTo('Moves') } }
                 else if (next !== null) present(next)
-                else { turnTo('Summary'); go(0) }
+                else { turnTo('Summary'); if (!guest) go(0) }
               }}>
-                {summary ? (moments.length > 1 ? 'Show me the key moments' : moments.length ? 'Show me the key moment' : 'Replay the game') : next !== null ? 'Next' : 'Back to the summary'}
+                {summary ? (moments.length > 1 ? 'Show me the key moments' : moments.length ? 'Show me the key moment' : 'Replay the game') : next !== null ? 'Next' : guest ? 'See the summary' : 'Back to the summary'}
                 {(summary || next !== null) && <ArrowRight size={18} aria-hidden />}
               </button>
             </>

@@ -6,7 +6,7 @@ import { LitProse, type LitSquares } from '@/components/board/lit-squares'
 import Badge, { type BadgeKind } from './Badge'
 import BetterButton, { type Better } from './BetterButton'
 
-export default function MomentCard({ reading, badge, thread = false, slide = null, count, list, lit, better, following, line, onFollow, onClear, onExercise, about }: {
+export default function MomentCard({ reading, badge, thread = false, slide = null, count, list, lit, better, following, line, onFollow, onClear, onExercise, about, guest = false }: {
   reading: Reading
   badge: BadgeKind | null
   thread?: boolean
@@ -21,6 +21,7 @@ export default function MomentCard({ reading, badge, thread = false, slide = nul
   onClear: () => void
   onExercise: (() => void) | null
   about: () => FeedbackAbout
+  guest?: boolean
 }) {
   const name = moveLabel(reading.ply, reading.san)
   const sentence = better?.state === 'shown' && better.sentence ? better.sentence : reading.sentence
@@ -54,7 +55,7 @@ export default function MomentCard({ reading, badge, thread = false, slide = nul
           </button>
         )}
         {onExercise && <button type="button" onClick={onExercise}>Guess their reply</button>}
-        <FeedbackButton signedIn tip="Report a problem" className="moment-report" about={() => {
+        <FeedbackButton signedIn={!guest} tip="Report a problem" className="moment-report" about={() => {
           const { board, facts = [] } = about()
           return { board, facts: [...facts, `The page said: ${[reading.label && `${reading.label}.`, sentence].filter(Boolean).join(' ')}`] }
         }}>

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { PROP_SOURCES, type Source } from './source'
 
 export const EVENT_NAMES = [
   'guest_analysis_started',
@@ -10,6 +11,7 @@ export const EVENT_NAMES = [
   'share_created',
   'share_viewed',
   'share_answered',
+  'game_reviewed',
 ] as const
 export type EventName = (typeof EVENT_NAMES)[number]
 
@@ -21,9 +23,10 @@ export interface EventProps {
   platform?: (typeof PROP_PLATFORMS)[number]
   game_count?: number
   time_class?: (typeof PROP_TIME_CLASSES)[number]
+  source?: Source
 }
 
-export const PROP_KEYS = ['platform', 'game_count', 'time_class'] as const
+export const PROP_KEYS = ['platform', 'game_count', 'time_class', 'source'] as const
 
 const isOneOf = <T extends string>(list: readonly T[], v: unknown): v is T =>
   typeof v === 'string' && (list as readonly string[]).includes(v)
@@ -42,6 +45,7 @@ export function cleanProps(raw: unknown): EventProps {
     out.game_count = r.game_count
   }
   if (isOneOf(PROP_TIME_CLASSES, r.time_class)) out.time_class = r.time_class
+  if (isOneOf(PROP_SOURCES, r.source)) out.source = r.source
   return out
 }
 

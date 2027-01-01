@@ -37,8 +37,11 @@ export function openingFromEcoUrl(url: string | null): string | null {
   const words: string[] = []
   for (const part of slug.split('-')) {
     if (!part || /^\d/.test(part)) break
-    words.push(part)
+    const [word, moves] = part.split('...', 2)
+    if (word) words.push(word)
+    if (moves !== undefined) break
   }
+  while (/^(?:with|and)$/i.test(words[words.length - 1] ?? '')) words.pop()
   if (words.length === 0) return null
   return words
     .map((w, i) => (i < words.length - 1 && /^(Queens|Kings|Bishops)$/.test(w) ? `${w.slice(0, -1)}'s` : w))
@@ -105,7 +108,7 @@ function determineResult(
   return 'draw'
 }
 
-function mapChessComGame(game: ChessComGame, username: string): SyncedGame {
+export function mapChessComGame(game: ChessComGame, username: string): SyncedGame {
   const lowerUsername = username.toLowerCase()
   const userColor: 'white' | 'black' =
     game.white.username.toLowerCase() === lowerUsername ? 'white' : 'black'

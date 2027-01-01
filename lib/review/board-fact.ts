@@ -118,6 +118,7 @@ export function costFact(moves: readonly FactMove[], ply: number, color: Color, 
   if (!own || own.color !== (color === 'white' ? 'w' : 'b')) return null
   const reply = play(byPly.get(ply + 1))
   const once = (clause: string): Fact => ({ clause, when: 'at once' })
+  if (reply?.san.endsWith('#')) return once(`${reply.san} was checkmate`)
   if (reply) {
     const net = reply.captured ? settled(byPly, ply, ply + 1, own.color) : null
     if (reply.captured && reply.captured !== 'p' && net !== null && net <= -A_PIECE && -net >= PIECE_VALUE[reply.captured] - 1) {

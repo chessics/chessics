@@ -27,7 +27,7 @@ Chessics is built on the open-source software below. Each keeps its own license.
 
 | Software | License | Use |
 |---|---|---|
-| [Stockfish](https://github.com/official-stockfish/Stockfish) | GPL-3.0 | Every evaluation in the analysis. Runs on the analysis worker; never sent to the browser. The landing page's evaluations were computed offline by `scripts/landing/bake.mjs` and stored as JSON |
+| [Stockfish](https://github.com/official-stockfish/Stockfish) | GPL-3.0 | Every evaluation in the analysis. Runs on the analysis worker. The one-game review (`/game-review`) runs the small build below in the visitor's browser. The landing page's evaluations were computed offline by `scripts/landing/bake.mjs` and stored as JSON |
 | [Anthropic TypeScript SDK](https://github.com/anthropics/anthropic-sdk-typescript) | MIT | Calls Claude to write the game narratives. Stockfish supplies every chess fact; the model writes language only |
 | [@upstash/redis](https://github.com/upstash/redis-js) and [@upstash/ratelimit](https://github.com/upstash/ratelimit-js) | MIT | Job queue and rate limits |
 | [@vercel/functions](https://github.com/vercel/vercel/tree/main/packages/functions) 1.6.0 | Apache-2.0 | Lets the product-event counts finish writing after the response is sent |
@@ -42,7 +42,7 @@ Chessics is built on the open-source software below. Each keeps its own license.
 Stockfish 19 grades training answers on the site: the small WebAssembly build from
 [Stockfish.js](https://github.com/nmrugg/stockfish.js) 19.0.2 by Nathan Rugg and Chess.com, LLC, based on
 [Stockfish](https://github.com/official-stockfish/Stockfish) by T. Romstad, M. Costalba, J. Kiiski, G. Linscott and
-other contributors. GPL-3.0; the files are unchanged, in `vendor/stockfish` with the full license.
+other contributors. GPL-3.0; the files are unchanged, in `vendor/stockfish` with the full license. `public/engine` holds the same files, for the one-game review.
 
 ## Piece sets
 

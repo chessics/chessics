@@ -324,6 +324,7 @@ export interface GameReviewProps {
   betterMoveUrl?: string | null
   askBetterMove?: AskBetterMove | null
   engineChoices?: number[] | null
+  guest?: boolean
 }
 
 export default function GameReviewClient(props: GameReviewProps) {

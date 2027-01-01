@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import type { Source } from '@/lib/analytics/source'
 import { NextRequest, NextResponse } from 'next/server'
 import { Redis } from '@upstash/redis'
 import { createClient } from '@/lib/supabase/server'
@@ -387,7 +388,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   await rememberBatchGames(jobId, gameCount, async () => guestGames ?? libraryGames(supabase, libraryIds))
 
-  track(userId ? 'analysis_started' : 'guest_analysis_started', { userId, guestToken: userId ? null : sessionToken, props: { platform, game_count: gameCount, time_class: timeControlFilter } })
+  track(userId ? 'analysis_started' : 'guest_analysis_started', { userId, guestToken: userId ? null : sessionToken, props: { platform, game_count: gameCount, time_class: timeControlFilter, source: (raw as { source?: Source }).source } })
 
   const res = NextResponse.json({
     jobId,

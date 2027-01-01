@@ -219,17 +219,20 @@ function readPlain(moves: readonly StudyMove[], ply: number, color: Color | null
       : now === standing(r.before) ? `this kept you ${now}` : `after this you were ${now}`
     return { ...base, kind: 'chance', label: 'Chance taken', sentence: reviewStanding(`${theirs!.move.san} was ${slip}, and ${then}.`) }
   }
+  if (fact?.clause.endsWith(' was checkmate')) return { ...base, sentence: `This allowed ${fact.clause.replace(' was', ',')}.` }
   const then = fact?.ply ? read(moves.find(m => m.ply_number === fact.ply), color)?.after : undefined
   const worse = then !== undefined && !atLeastAboutEqual(then) && !isMateStanding(standing(then)) ? standing(then) : null
   return { ...base, sentence: reviewStanding(changeSentence(r, own, fact, worse)) }
 }
 
-export function betterSentence(moves: readonly StudyMove[], ply: number, color: Color | null, san: string): string | null {
+export function betterSentence(moves: readonly StudyMove[], ply: number, color: Color | null, san: string, same = false): string | null {
   const r = read(moves.find(m => m.ply_number === ply), color)
   if (!r) return null
   if (san.endsWith('#')) return `Better was ${san}, which is mate.`
   const what = takes(r.move.fen_before, san)
-  return `Better was ${san}${what ? `, ${what}` : ''}.`
+  const kept = standing(r.before)
+  const still = same && kept !== standing(r.after) ? `: ${reviewStanding(standingClause(kept, 'would')).replace("you'd", 'you’d still')}` : ''
+  return `Better was ${san}${what ? `, ${what}` : ''}${still}.`
 }
 
 export interface Verdict { text: string; name: string | null; ply: number | null }

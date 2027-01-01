@@ -1,5 +1,6 @@
 'use client'
 
+import { notedSource } from '@/lib/analytics/source'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import AnalyzingView, { type StageStatus } from '@/components/analyzing/AnalyzingView'
@@ -158,6 +159,7 @@ export default function AnalyzingPage() {
             timeControlFilter: session!.timeControlFilter ?? 'rapid_blitz',
             sessionToken: session!.sessionToken,
             older: session!.older,
+            source: notedSource(),
           }),
         })
 

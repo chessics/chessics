@@ -96,6 +96,9 @@ async function insert(row: EventRow): Promise<InsertOutcome> {
   }
   if (!error) return 'inserted'
   if (error.code === '23505') return 'duplicate'
+  if (error.code === '23514' && row.props.source) {
+    return insert({ ...row, props: { ...row.props, source: undefined } })
+  }
   if (isMissingTable(error)) {
     missingUntil = Date.now() + MISSING_TABLE_BACKOFF_MS
     warnOnce('missing-table', 'the events table does not exist (migration 013 not applied); not counted')

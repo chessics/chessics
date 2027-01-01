@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { HOME_TITLE, SITE_DESCRIPTION, SITE_NAME, jsonLdScript, siteJsonLd, siteUrl } from '@/lib/site'
+import { HOME_TITLE, SITE_DESCRIPTION, SITE_NAME, siteUrl } from '@/lib/site'
 import PageAnalytics from '@/components/layout/PageAnalytics'
 import * as ReactDOM from 'react-dom'
 import './fonts.css'
@@ -37,7 +37,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: PREFS_BOOT_SCRIPT }} />
       </head>
       <body>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(siteJsonLd()) }} />
         {children}
         <PageAnalytics />
       </body>

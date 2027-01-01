@@ -7,47 +7,18 @@ import { DAILY_CAP_CODE, limitMessage, OWN_LIMIT_CODE } from '@/lib/ratelimit-me
 import { CONTACT_EMAIL } from '@/lib/site'
 import { useLimitNotice } from '@/lib/use-limit-notice'
 import { landingPlan } from '@/lib/sync/resume'
-import { uuid } from '@/lib/uuid'
+import { saveGuestSession, STORAGE_MESSAGE, type ChessicsSession, type Platform } from '@/lib/guest-session'
+import { routeHref, SOLO_PATH } from '@/lib/review/solo/route'
 import styles from './landing.module.css'
 import { CHESS_USERNAME_FIELD, chessUsernameText } from '@/lib/forms/chess-username-field'
 
-export type Platform = 'chess.com' | 'lichess'
-
-interface ChessicsSession {
-  username: string
-  platform: Platform
-  batchSize?: number
-  calibrationLevel?: number
-  timeControlFilter?: 'rapid_blitz' | 'all'
-  sessionToken?: string
-  jobId?: string
-  authed?: boolean
-}
-
 type ResumeState = 'idle' | 'checking' | 'ready' | 'processing'
 
-export const STORAGE_MESSAGE = 'Allow browser storage to start your analysis.'
-
-export function saveGuestSession(username: string, platform: Platform): boolean {
-  let savedFilter: ChessicsSession['timeControlFilter']
-  try {
-    const prev = localStorage.getItem('chessics_session')
-    if (prev) savedFilter = (JSON.parse(prev) as ChessicsSession).timeControlFilter
-  } catch {  }
-  const session: ChessicsSession = {
-    username: username.trim(),
-    platform,
-    batchSize: 10,
-    timeControlFilter: savedFilter ?? 'rapid_blitz',
-    sessionToken: uuid(),
-  }
-  try {
-    localStorage.setItem('chessics_session', JSON.stringify(session))
-  } catch {
-    return false
-  }
-  return true
-}
+type Job = 'ten' | 'one'
+const JOBS: Array<{ job: Job; title: string; what: string }> = [
+  { job: 'ten', title: 'Last 10 games', what: 'Find repeated mistakes' },
+  { job: 'one', title: 'One game', what: 'See where it turned' },
+]
 
 function ErrorNotice({ text, onClose }: { text: string; onClose: () => void }) {
   const end = text.indexOf('. ')
@@ -73,6 +44,7 @@ function ErrorNotice({ text, onClose }: { text: string; onClose: () => void }) {
 export default function GuestAnalysis() {
   const [username, setUsername] = useState('')
   const [platform, setPlatform] = useState<Platform>('chess.com')
+  const [job, setJob] = useState<Job>('ten')
   const [resumeState, setResumeState] = useState<ResumeState>('checking')
   const [resumeSession, setResumeSession] = useState<ChessicsSession | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -132,6 +104,10 @@ export default function GuestAnalysis() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!username.trim()) { inputRef.current?.focus(); return }
+    if (job === 'one') {
+      router.push(routeHref({ at: 'games', site: platform === 'lichess' ? 'lichess' : 'chess_com', name: username.trim() }))
+      return
+    }
     if (!saveGuestSession(username, platform)) {
       setError(STORAGE_MESSAGE)
       return
@@ -185,11 +161,15 @@ export default function GuestAnalysis() {
             <p>{limit.why}</p>
             <div className={styles.resumeActions}>
               {refused?.code === DAILY_CAP_CODE ? (
-                <a href="/example" className={styles.primary}>See an example report</a>
+                <>
+                  <a href={SOLO_PATH} className={styles.primary}>Review one game</a>
+                  <a href="/example" className={styles.secondary}>See an example report</a>
+                </>
               ) : (
                 <>
                   <a href="/signup" className={styles.primary}>Sign up free</a>
                   <a href="/login" className={styles.secondary}>Sign in</a>
+                  <a href={SOLO_PATH} className={styles.secondary}>Review one game</a>
                 </>
               )}
             </div>
@@ -201,6 +181,13 @@ export default function GuestAnalysis() {
 
         {showForm && !limit && (
           <form onSubmit={handleSubmit} className={styles.form}>
+            <div className={styles.jobs} role="group" aria-label="What to analyze">
+              {JOBS.map((j) => (
+                <button key={j.job} type="button" onClick={() => setJob(j.job)} aria-pressed={job === j.job} className={styles.job}>
+                  <span>{j.title}</span> <span>{j.what}</span>
+                </button>
+              ))}
+            </div>
             <div className={styles.fields}>
               <div className={styles.platformPicker} role="group" aria-label="Platform">
                 {(['chess.com', 'lichess'] as Platform[]).map((p) => (
@@ -227,13 +214,12 @@ export default function GuestAnalysis() {
               />
 
               <button type="submit" className={styles.analyzeButton}>
-                Analyze 10 games <span aria-hidden="true">→</span>
+                {job === 'one' ? 'Choose a game' : 'Analyze 10 games'} <span aria-hidden="true">→</span>
               </button>
             </div>
             <p className={styles.note}>
-              <span>Your last 10 games, analyzed for free. No signup needed.</span>
-              <a href="/example">See an example report</a>
-              <span className={styles.accountLinks}><a href="/signup">Create an account</a> or <a href="/login">sign in</a></span>
+              <span>Free. No signup needed.</span>
+              {job === 'one' ? <a href={routeHref({ at: 'paste' })}>Paste a game instead</a> : <a href="/example">See an example report</a>}
             </p>
           </form>
         )}

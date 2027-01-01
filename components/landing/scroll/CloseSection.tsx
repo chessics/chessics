@@ -32,6 +32,7 @@ export default function CloseSection() {
       <footer className={s.footer}>
         <span className={s.footerMark}>chessics</span>
         <nav aria-label="Footer">
+          <Link href="/game-review">Free game review</Link>
           <Link href="/about">How it works</Link>
           <Link href="/privacy">Privacy</Link>
           <FeedbackButton>Feedback</FeedbackButton>

@@ -1,12 +1,14 @@
 export const SITE_NAME = 'Chessics'
-export const HOME_TITLE = 'Free chess game review to find recurring mistakes · Chessics'
+export const HOME_TITLE = 'Find the chess mistakes you repeat, free · Chessics'
 
 export const SITE_TAGLINE = 'Find the move behind the blunder.'
 
 export const SITE_DESCRIPTION =
-  'Review 10 to 100 chess games at once from Chess.com or Lichess. Find repeated mistakes and practice those positions. Try your first review without an account.'
+  'Review 10 to 100 chess games at once from Chess.com or Lichess. Find repeated mistakes and practice positions from your own games. Try your first review without an account.'
 
-export const PUBLIC_PATHS = ['/', '/about', '/example', '/privacy'] as const
+export const NOT_IN_SEARCH = { robots: { index: false, follow: true } } as const
+
+export const PUBLIC_PATHS = ['/', '/game-review', '/about', '/example', '/privacy'] as const
 
 export const CONTACT_EMAIL = 'adrian@chessics.com'
 
@@ -24,6 +26,19 @@ export function siteJsonLd(base: URL = siteUrl()): Record<string, unknown> {
     isAccessibleForFree: true,
     license: 'https://www.gnu.org/licenses/agpl-3.0.html',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  }
+}
+
+export function homeJsonLd(base: URL = siteUrl()): Record<string, unknown> {
+  const home = new URL('/', base).toString()
+  const { '@context': context, ...app } = siteJsonLd(base)
+  return {
+    '@context': context,
+    '@graph': [
+      { '@type': 'WebSite', '@id': `${home}#website`, name: SITE_NAME, alternateName: base.host, url: home, publisher: { '@id': `${home}#org` } },
+      { '@type': 'Organization', '@id': `${home}#org`, name: SITE_NAME, url: home, logo: new URL('/apple-icon.png', base).toString() },
+      { ...app, publisher: { '@id': `${home}#org` } },
+    ],
   }
 }
 

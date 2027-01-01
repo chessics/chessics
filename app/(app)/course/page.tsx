@@ -10,7 +10,7 @@ import { readTries } from '@/lib/course/tries'
 import { chaptersEnabled, courseCheckEnabled, reportV2Enabled } from '@/lib/flags'
 import { createClient } from '@/lib/supabase/server'
 
-export const metadata: Metadata = { title: 'Course' }
+export const metadata: Metadata = { title: 'Course', robots: { index: true, follow: true } }
 export const dynamic = 'force-dynamic'
 
 export default async function CoursePage() {

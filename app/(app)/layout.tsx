@@ -1,8 +1,12 @@
+import type { Metadata } from 'next'
 import Topbar from '@/components/layout/Topbar'
 import Sidebar from '@/components/layout/Sidebar'
 import { createClient } from '@/lib/supabase/server'
 import PrefsSync from '@/components/settings/PrefsSync'
+import { NOT_IN_SEARCH } from '@/lib/site'
 import { chaptersEnabled, linkedAccountsEnabled } from '@/lib/flags'
+
+export const metadata: Metadata = NOT_IN_SEARCH
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()

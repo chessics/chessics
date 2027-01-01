@@ -25,7 +25,7 @@ const SECTIONS: ReadonlyArray<{ heading: string; before?: ReactNode; lines?: rea
       ['What the engine found', 'The score of each move, your mistakes and your reports.'],
       ['Your training', 'The moves you draw and play in training, the course and play-outs, whether they were right, and how long an answer took.'],
       ['Your settings', 'So they follow you to your other devices.'],
-      ['A few steps', 'Such as signing up, starting an analysis or answering a position. They are linked to your account and show which parts of Chessics get used.'],
+      ['A few steps', 'Such as signing up, starting an analysis or answering a position. They are linked to your account and show which parts of Chessics get used. Starting an analysis also notes the kind of site you came from, such as Google or Reddit.'],
     ],
   },
   {
@@ -33,7 +33,8 @@ const SECTIONS: ReadonlyArray<{ heading: string; before?: ReactNode; lines?: rea
     lines: [
       ['Your report', 'The username you type, up to 10 of that player’s recent games and the report made from them. They are deleted after 7 days.'],
       ['A random code', 'Kept in your browser, so you can come back to the report.'],
-      ['A few steps', 'Such as starting an analysis, linked to a scrambled version of that code. If you sign up, they can be linked to your account.'],
+      ['A few steps', 'Such as starting an analysis, linked to a scrambled version of that code. If you sign up, they can be linked to your account. They also note the kind of site you came from, such as Google or Reddit.'],
+      ['A single game review', 'Your browser gets the game from Chess.com or Lichess and checks it itself. Chessics only counts that a review was done, on which chess site, and the kind of site you came from.'],
       ['Your internet address', 'Used for up to two days to stop one visitor from overloading the site.'],
     ],
   },

@@ -12,6 +12,7 @@ export interface EventRecord {
   user_id: string | null
   guest_key: string | null
   created_at: string
+  source?: string | null
 }
 
 export interface TimeRecord {
@@ -231,6 +232,23 @@ export function existingSummary(t: ExistingTables, now: number, days: number): E
   }
 }
 
+export function bySource(events: readonly EventRecord[], now: number, days: number): Array<[source: string, reviews: number, analyses: number, signups: number]> {
+  const out = new Map<string, [number, number, number]>()
+  const from = new Map<string, string>()
+  const row = (source: string) => { const r = out.get(source) ?? [0, 0, 0]; out.set(source, r); return r }
+  for (const e of events) {
+    const source = e.source
+    if (!source || !inWindow(e.created_at, now, days)) continue
+    if (e.name === 'game_reviewed') row(source)[0]++
+    if (e.name === 'guest_analysis_started') { row(source)[1]++; if (e.guest_key) from.set(e.guest_key, source) }
+  }
+  for (const e of events) {
+    const source = e.name === 'signup' && e.guest_key && inWindow(e.created_at, now, days) ? from.get(e.guest_key) : undefined
+    if (source) row(source)[2]++
+  }
+  return Array.from(out).map(([source, r]) => [source, ...r] as [string, number, number, number]).sort((a, b) => b[1] + b[2] - a[1] - a[2] || a[0].localeCompare(b[0]))
+}
+
 function table(header: string[], rows: (string | number)[][]): string[] {
   const cells = [header, ...rows.map((r) => r.map(String))]
   const widths = header.map((_, i) => Math.max(...cells.map((r) => r[i].length)))
@@ -283,6 +301,12 @@ export function renderEventsReport(events: readonly EventRecord[], now: number, 
       ]
     )
   )
+  const sources = bySource(events, now, 30)
+  if (sources.length) {
+    lines.push('')
+    lines.push('Where visitors came from, last 30 days')
+    lines.push(...table(['', 'one-game reviews', 'guest analyses', 'signups after one'], sources))
+  }
   lines.push('')
   lines.push('First training commits are counted from the events table, which starts at migration 013;')
   lines.push('an account that trained before then counts again at its first commit after it.')
@@ -381,8 +405,8 @@ async function readAll<T>(
 }
 
 export async function readEvents(client: ReadClient): Promise<{ events: EventRecord[]; cut: boolean }> {
-  const { rows, cut } = await readAll<EventRecord>(client, 'events', 'id, name, user_id, guest_key, created_at', 'created_at', null)
-  return { events: rows.map((r) => ({ name: r.name, user_id: r.user_id, guest_key: r.guest_key, created_at: r.created_at })), cut }
+  const { rows, cut } = await readAll<EventRecord>(client, 'events', 'id, name, user_id, guest_key, created_at, source:props->>source', 'created_at', null)
+  return { events: rows.map((r) => ({ name: r.name, user_id: r.user_id, guest_key: r.guest_key, created_at: r.created_at, source: r.source })), cut }
 }
 
 async function ttlsOf(redis: ReadRedis, pattern: string): Promise<number[]> {

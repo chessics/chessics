@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { saveGuestSession, STORAGE_MESSAGE, type Platform } from '@/components/landing/GuestAnalysis'
+import { saveGuestSession, STORAGE_MESSAGE, type Platform } from '@/lib/guest-session'
 import { CHESS_USERNAME_FIELD, chessUsernameText } from '@/lib/forms/chess-username-field'
 import { CTA_EVENT } from './cta'
 import s from './story.module.css'

@@ -151,7 +151,7 @@ export async function fetchLichessGames(
   return games.slice(0, batchSize)
 }
 
-function keptGame(line: string, username: string, timeControlFilter: WindowFilter): LichessSyncedGame | null {
+export function keptGame(line: string, username: string, timeControlFilter: WindowFilter): LichessSyncedGame | null {
   try {
     const raw = JSON.parse(line) as LichessGame
     if (timeControlFilter === 'rapid_blitz' && raw.speed !== undefined && !KEPT_SPEEDS.has(raw.speed)) return null

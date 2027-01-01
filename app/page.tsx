@@ -1,5 +1,5 @@
 import { publicPageMetadata } from '@/lib/public-page-metadata'
-import { HOME_TITLE, SITE_DESCRIPTION } from '@/lib/site'
+import { HOME_TITLE, homeJsonLd, jsonLdScript, SITE_DESCRIPTION } from '@/lib/site'
 import Link from 'next/link'
 import Gallery from '@/components/landing/Gallery'
 import GuestAnalysis from '@/components/landing/GuestAnalysis'
@@ -15,6 +15,7 @@ export default function LandingPage() {
   ReactDOM.preload?.(HEADLINE_FONT, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' })
   return (
     <main className={styles.page}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(homeJsonLd()) }} />
       <section className={styles.hero} aria-labelledby="landing-title">
         <Gallery />
 

@@ -1,5 +1,7 @@
 import { join } from 'node:path'
 import { Worker } from 'node:worker_threads'
+import { lastExact, type Found } from './uci'
+export { lastExact, type Found } from './uci'
 
 export const STOCKFISH_FILE = join(process.cwd(), 'vendor', 'stockfish', 'stockfish-19-lite-single.js')
 
@@ -7,13 +9,6 @@ export interface Search {
   depth: number
   movetimeMs: number
   timeoutMs: number
-}
-
-export interface Found {
-  depth: number
-  centipawns: number | null
-  mate: number | null
-  continuationArr: string[]
 }
 
 const BOOT = `
@@ -24,16 +19,6 @@ parentPort.on('message', command => engine.processCommand(command))
 `
 
 const HASH_MB = 16
-
-export function lastExact(lines: readonly string[], whiteToMove: boolean): Found | null {
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const m = lines[i].match(/^info depth (\d+) .*\bscore (cp|mate) (-?\d+) (?!lowerbound|upperbound).*?\bpv (.+)$/)
-    if (!m) continue
-    const score = Number(m[3]) * (whiteToMove ? 1 : -1)
-    return { depth: Number(m[1]), centipawns: m[2] === 'cp' ? score : null, mate: m[2] === 'mate' ? score : null, continuationArr: m[4].trim().split(/\s+/) }
-  }
-  return null
-}
 
 export function createStockfish(file: string = STOCKFISH_FILE) {
   let worker: Worker | null = null

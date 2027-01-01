@@ -14,7 +14,6 @@ export const hoursFrom = (h: number, run = RUN) => `${hourName(h)} and ${hourNam
 export interface Answer {
   kind: 'best' | 'worst' | 'maybe' | 'same' | 'few' | 'narrow'
   title: string
-  aside: string
   line: string
   from: number | null
   sure: boolean
@@ -25,35 +24,34 @@ const SAME = 3
 const shares = (g: Group): [number, number] => [pct(g.won, g.games), Math.round(100 * g.rest)]
 const byLuck = (luck: number) => `Luck alone would do this to fewer than 1 player in ${luck * TRIED < .01 ? 100 : 20}.`
 
-function long(ms: number): string {
+export function long(ms: number): string {
   const minutes = Math.round(ms / 60_000), halves = Math.round(minutes / 30)
   const hours = halves < 20 && halves % 2 ? `${(halves - 1) / 2}½` : n(halves < 20 ? halves / 2 : Math.round(minutes / 60))
   return minutes < 120 ? `${n(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}` : `${hours} hours`
 }
 
-export function answer(hours: readonly Three[], found: Found['hours'], { who = 'you', spent = null, more = false }: { who?: Who;  spent?: number | null;  more?: boolean } = {}): Answer {
+export function answer(hours: readonly Three[], found: Found['hours'], who: Who = 'you'): Answer {
   const games = hours.reduce((a, h) => a + total(h), 0), you = who === 'you', they = `${you ? 'You' : 'This player'} won`
   const g = found.top
   if (g) {
     const from = g.cells[0]!, best = g === found.best
-    return { kind: best ? 'best' : 'worst', from, sure: true, shares: shares(g), aside: '', title: `${they} ${best ? 'most' : 'least'} between ${hoursFrom(from)}`, line: `${byLuck(found.luck)} Expect a smaller gap in ${you ? 'your' : 'their'} next games.` }
+    return { kind: best ? 'best' : 'worst', from, sure: true, shares: shares(g), title: `${they} ${best ? 'most' : 'least'} between ${hoursFrom(from)}`, line: `${byLuck(found.luck)} Expect a smaller gap in ${you ? 'your' : 'their'} next games.` }
   }
-  const days = Math.round((spent ?? 0) / 43_200_000) / 2
-  const took = spent === null ? null : { title: `${you ? 'Your' : 'This player’s'} ${more ? 'last ' : ''}${games === 1 ? 'game' : `${n(games)} games`} took ${long(spent)}`, aside: days > 1 ? `That is ${Math.floor(days)}${days % 1 ? '½' : ''} days and nights without a break.` : '' }
-  const plain = { from: null, sure: false, shares: null, aside: took?.aside ?? '' }
-  if (games < 2 * FEWEST) return { kind: 'few', ...plain, title: took?.title ?? `${n(games)} ${games === 1 ? 'game is' : 'games are'} too few to compare hours`, line: `It takes ${2 * FEWEST} rated games or more to compare your hours.` }
+  const plain = { from: null, sure: false, shares: null }
+  if (games < 2 * FEWEST) return { kind: 'few', ...plain, title: `${n(games)} ${games === 1 ? 'game is' : 'games are'} too few to compare hours`, line: `It takes ${2 * FEWEST} rated games or more to compare your hours.` }
   const top = found.groups[0]
   if (!top) {
-    const most = Math.max(...hours.map((_, h) => Array.from({ length: RUN }, (_, i) => total(hours[(h + i) % 24]!)).reduce((a, b) => a + b, 0)))
-    const line = most >= .9 * games ? 'You nearly always play at the same time, so there are no other hours to compare.' : 'There are too few games at each hour to compare them.'
-    return { kind: 'narrow', ...plain, title: took?.title ?? `${n(games)} games are too few to compare hours`, line }
+    const runs = hours.map((_, h) => Array.from({ length: RUN }, (_, i) => total(hours[(h + i) % 24]!)).reduce((a, b) => a + b, 0)), most = Math.max(...runs)
+    return most >= .9 * games
+      ? { kind: 'narrow', ...plain, title: `${you ? 'You' : 'This player'} nearly always played between ${hoursFrom(runs.indexOf(most))}`, line: 'So there are no other hours to compare.' }
+      : { kind: 'narrow', ...plain, title: 'Too few games at each hour to compare', line: 'It takes more games, on more days.' }
   }
-  const from = top.cells[0]!, apart = shares(top), same = `${they} about as often at any hour`
-  if (apart[0] - apart[1] < SAME) return { kind: 'same', ...plain, title: took?.title ?? same, line: took ? 'No three hours are clearly better than the rest.' : `No three hours are ${SAME} points or more above the rest of the day.` }
-  return { kind: 'maybe', from, sure: false, shares: apart, aside: plain.aside, title: took?.title ?? `${you ? 'You' : 'This player'} won\u00a0most from ${hourName(from)} to ${hourName(from + RUN)}`, line: 'Any player’s best three hours look good, so this could be luck.' }
+  const from = top.cells[0]!, apart = shares(top)
+  if (apart[0] - apart[1] < SAME) return { kind: 'same', ...plain, title: `${they} about as often at any hour`, line: `No three hours are ${SAME} points or more above the rest of the day.` }
+  return { kind: 'maybe', from, sure: false, shares: apart, title: `${they}\u00a0most between ${hoursFrom(from)}`, line: 'Any player’s best three hours look good, so this could be luck.' }
 }
 
-export const shareOf = (a: Answer): [string, string] => [a.sure || a.from === null ? 'won in those hours' : `won from ${hourName(a.from)} to ${hourName(a.from + RUN)}`, 'in the rest of the day']
+export const SHARE_OF: [string, string] = ['won in those hours', 'in the rest of the day']
 
 export function afterWords(after: Found['after']): { title: string; shares: [number, number]; of: [string, string]; line: string } {
   return { title: 'You won less right after a loss', shares: [share(after.loss), share(after.win)], of: ['won right after a loss', 'won right after a win'], line: byLuck(after.luck) }
@@ -77,16 +75,15 @@ export function dayWords(day: Day): { short: string; title: string; line: string
   }
 }
 
-const about = (title: string, name: string) => title.replace(/^Your /, `${name}’s `).replace(/^You /, `${name} `)
+const about = (title: string, name: string) => title.replace(/^You /, `${name} `)
 
-export function card(said: Answer, only: { day: Day } | { after: Found['after'] } | null, { name, site, games, unit }: { name: string; site: Site; games: number; unit: number }): { title: string; lines: string[] } {
-  const key = `White pawns are wins, black ones losses, ${unit === 1 ? 'one' : `about ${unit}`} to a pawn.`, from = `${n(games)} rated ${games === 1 ? 'game' : 'games'} on ${SITE_NAMES[site]}.`
+export function card(said: Answer, only: { day: Day } | { after: Found['after'] } | null, { name, site, games, unit, spent = null }: { name: string; site: Site; games: number; unit: number;  spent?: number | null }): { title: string; lines: string[] } {
+  const key = `White pawns are wins, black ones losses, ${unit === 1 ? 'one' : `about ${unit}`} to a pawn.`, rated = `${n(games)} rated ${games === 1 ? 'game' : 'games'} on ${SITE_NAMES[site]}`, from = `${rated}.`
   if (only && 'day' in only) { const d = dayWords(only.day); return { title: about(d.title, name), lines: [d.line, `${d.result} ${key}`] } }
   if (only) { const a = afterWords(only.after); return { title: about(a.title, name), lines: [`${a.shares[0]}% won right after a loss, ${a.shares[1]}% right after a win, in ${from}`, `The pawns are games begun after a loss: white won, black lost, ${unit === 1 ? 'one' : `about ${unit}`} to a pawn.`] } }
-  const [these, rest] = shareOf(said)
   return {
-    title: (said.kind === 'few' || said.kind === 'narrow') && !said.title.startsWith('Your') ? `When ${name} plays` : about(said.title, name),
-    lines: [...(said.aside ? [said.aside] : []), ...(said.shares ? [`${said.shares[0]}% ${these}, ${said.shares[1]}% ${rest}.${said.sure ? '' : ' That could be luck.'}`] : []), `${said.title.includes(n(games)) ? `Rated games on ${SITE_NAMES[site]}.` : from} ${key}`],
+    title: said.title.startsWith('You ') ? about(said.title, name) : `When ${name} plays`,
+    lines: [...(said.shares ? [`${said.shares[0]}% ${SHARE_OF[0]}, ${said.shares[1]}% ${SHARE_OF[1]}.${said.sure ? '' : ' That could be luck.'}`] : []), `${rated}${spent === null ? '' : `, ${long(spent)} in all`}. ${key}`],
   }
 }
 
@@ -108,11 +105,11 @@ export interface Row {
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-export function rows(c: Counts, is: Found, led: 'hours' | 'after' = 'hours'): Row[] {
+export function rows(c: Counts, is: Found): Row[] {
   const out: Row[] = []
 
   const { loss, win, sure, luck } = is.after
-  if (led !== 'after' && total(loss) >= FEWEST && total(win) >= FEWEST) out.push({
+  if (total(loss) >= FEWEST && total(win) >= FEWEST) out.push({
     key: 'after', what: 'Right after a loss', clear: sure, luck: luck > FIRST, short: `${share(loss)}% won, ${share(win)}% after a win`,
     title: `You won less right after a loss`,
     bars: [{ name: 'After a loss', parts: loss }, { name: 'After a win', parts: win }],

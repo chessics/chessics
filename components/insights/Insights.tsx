@@ -8,7 +8,7 @@ import { CHESS_USERNAME_FIELD, chessUsernameText } from '@/lib/forms/chess-usern
 import { saveGuestSession, STORAGE_MESSAGE } from '@/lib/guest-session'
 import { afterLoss, busiestDay, count, inOrder, judge, pawns, timeSpent, total, unitFor, type Counts, type Day, type Found, type Game, type Three } from '@/lib/insights/count'
 import { MOST, type Mark, type Problem, type Site } from '@/lib/insights/read'
-import { afterWords, answer, card, dayWords, hourLine, problemText, rows, shareOf, soFar, type Answer } from '@/lib/insights/words'
+import { afterWords, answer, card, dayWords, hourLine, long, problemText, rows, SHARE_OF, soFar, type Answer } from '@/lib/insights/words'
 import { prefersReducedMotion } from '@/lib/motion'
 import type { Dial } from './dial'
 import Flat from './Flat'
@@ -25,7 +25,7 @@ const restOn = (a: Answer): [number, number] => (a.from === null ? [DAYTIME, 0] 
 
 interface Reading { name: string; site: Site; games: Game[]; next: Mark | undefined;  helping: number }
 type View = 'hours' | 'day' | 'after'
-interface Result extends Reading { counts: Counts; found: Found; said: Answer; day: Day | null;  after: Game[];  lead: 'hours' | 'after'; more: boolean; stopped: Problem | 'asked' | null }
+interface Result extends Reading { counts: Counts; found: Found; said: Answer; day: Day | null;  after: Game[];  spent: number | null; more: boolean; stopped: Problem | 'asked' | null }
 
 function canShow() {
   if ((navigator.hardwareConcurrency ?? 2) < 4 || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return false
@@ -54,7 +54,7 @@ export default function Insights({ example, children, close }: { example: { hour
 
   const day = result && view === 'day' ? result.day : null, after = result && view === 'after' ? result.found.after : null
   const only = useMemo(() => (!result || view === 'hours' ? null : view === 'after' ? result.after : result.day?.games ?? null), [result, view]), onlyHours = useMemo(() => (only ? count(only).hours : null), [only])
-  const ofExample = useMemo(() => answer(example.hours, example.found, { who: 'player' }), [example]), shown = result?.said ?? ofExample
+  const ofExample = useMemo(() => answer(example.hours, example.found, 'player'), [example]), shown = result?.said ?? ofExample
   const hours = useMemo(() => (reading ? count(reading.games).hours : onlyHours ?? (result ? result.counts.hours : example.hours)), [reading, result, example, onlyHours])
   const unit = unitFor(hours), ordered = useMemo(() => (day ? inOrder(day.games) : null), [day]), standing = useMemo(() => ordered ?? pawns(hours, unit), [ordered, hours, unit])
   useEffect(() => {
@@ -138,9 +138,9 @@ export default function Insights({ example, children, close }: { example: { hour
     asking.current = stop
     setProblem(null); setResult(null); setHour(null); setReading({ ...now })
     const finish = (more: boolean, stopped: Result['stopped']) => {
-      const counts = count(now.games), found = judge(now.games, counts), lead = found.after.sure && !found.hours.top ? 'after' : 'hours'
-      setView(lead)
-      setResult({ ...now, counts, found, lead, said: answer(counts.hours, found.hours, { spent: timeSpent(now.games), more }), day: busiestDay(now.games), after: afterLoss(now.games).which, more, stopped })
+      const counts = count(now.games), found = judge(now.games, counts)
+      setView('hours')
+      setResult({ ...now, counts, found, said: answer(counts.hours, found.hours), spent: timeSpent(now.games), day: busiestDay(now.games), after: afterLoss(now.games).which, more, stopped })
       setReading(null)
     }
     const { readGames, ReadError } = await import('@/lib/insights/read')
@@ -190,17 +190,17 @@ export default function Insights({ example, children, close }: { example: { hour
     dial.current.show(standing, true)
     dial.current.rest(...where, true)
     dial.current.mark(marked, lifted, true)
-    await savePicture(dial.current, card(result.said, day ? { day } : after ? { after } : null, { name: result.name, site: result.site, games: result.games.length, unit }))
+    await savePicture(dial.current, card(result.said, day ? { day } : after ? { after } : null, { name: result.name, site: result.site, games: result.games.length, unit, spent: result.spent }))
   }
 
   const at = hour === null ? null : only ? { when: hourLine(hour, hours[hour]!).when, what: `${total(hours[hour]!)} ${total(hours[hour]!) === 1 ? 'game' : 'games'} ${day ? 'that day' : 'right after a loss'}` } : hourLine(hour, hours[hour]!)
   const first = result?.games.length ? Math.min(...result.games.map((g) => g.at)) : null
-  const list = useMemo(() => (result ? rows(result.counts, result.found, result.lead) : []), [result])
+  const list = useMemo(() => (result ? rows(result.counts, result.found) : []), [result])
   const known = useMemo(() => (result ? { name: result.name, platform: result.site } : null), [result])
-  const told = !result ? null : day ? { aside: '', shares: null, of: [], ...dayWords(day) } : after ? { aside: '', ...afterWords(after) } : { ...result.said, of: shareOf(result.said) }
+  const told = !result ? null : day ? { shares: null, of: [], ...dayWords(day) } : after ? afterWords(after) : { ...result.said, of: SHARE_OF }
   const views: [View, string][] = !result ? [] : [
-    ...(result.lead === 'after' ? [['after', 'Right after a loss'] as [View, string]] : []),
-    ['hours', view === 'day' && result.lead === 'hours' ? 'Back to all your games' : 'All your games by hour'],
+    ['hours', 'Back to your hours'],
+    ...(result.found.after.sure ? [['after', 'You won less right after a loss'] as [View, string]] : []),
     ...(result.day ? [['day', `Busiest day: ${say(result.day.games.length)} games`] as [View, string]] : []),
   ]
   const notice = problem && (
@@ -270,7 +270,6 @@ export default function Insights({ example, children, close }: { example: { hour
           {result && (
             <div key={view} className={s.result}>
               <h2 ref={heading} tabIndex={-1}>{told!.title}</h2>
-              {told!.aside && <p>{told!.aside}</p>}
               {told!.shares && (
                 <dl className={s.shares}>
                   {told!.shares.map((share, i) => <div key={i}><dt>{told!.of[i]}</dt><dd>{share}%</dd></div>)}
@@ -293,7 +292,7 @@ export default function Insights({ example, children, close }: { example: { hour
                 <button type="button" className={landing.secondary} onClick={again}>Another player</button>
               </div>
               <p className={s.small}>
-                {say(result.games.length)} rated {result.games.length === 1 ? 'game' : 'games'} by {result.name}{first !== null && ` since ${month(first)}`}, by this device’s clock.
+                {say(result.games.length)} rated {result.games.length === 1 ? 'game' : 'games'} by {result.name}{first !== null && ` since ${month(first)}`}{result.spent !== null && `, ${long(result.spent)} in all`}. Times are by this device’s clock.
                 {result.more && !result.stopped && <> <button type="button" onClick={() => void read({ ...result, helping: result.helping + 1 })}>Count older games too</button></>}
               </p>
             </div>

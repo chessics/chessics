@@ -484,7 +484,7 @@ export default function GameReviewTool() {
           <div className="gr gr-review" ref={review} data-arriving={arriving || undefined}>
             <GameStudy key={`${result.game.site}-${result.game.id}-${result.game.color}`} {...result.review.props} guest askBetterMove={result.review.better} initialChainRootPly={result.at} />
           </div>
-          <Close id="gr-next-title" title={example ? 'Now try one of yours' : 'Find the mistakes you repeat'}>
+          <Close ready id="gr-next-title" title={example ? 'Now try one of yours' : 'Find the mistakes you repeat'}>
             <p>{example ? 'Enter your Chess.com or Lichess username, or paste a game. It’s free and needs no account.'
               : 'One game can’t show you a habit. Chessics can check your last 10 games together, free and without an account.'}</p>
             {error && <ErrorNote text={error} />}

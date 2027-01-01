@@ -10,7 +10,7 @@ export const metadata = publicPageMetadata(
   'What Chessics keeps when it reviews your chess games, why, who handles it, how long it stays, and how to get a copy or have it deleted.',
 )
 
-const UPDATED = 'December 31, 2026'
+const UPDATED = 'January 1, 2027'
 
 type Line = readonly [string, ReactNode]
 
@@ -45,7 +45,7 @@ const SECTIONS: ReadonlyArray<{ heading: string; before?: ReactNode; lines?: rea
   },
   {
     heading: 'Why Chessics uses it',
-    before: 'To give you what you asked for: your account, games, reports and training. And because there is a fair reason to: reviewing a game needs both players’ moves, the site has to be kept safe, and it helps to know which parts get used. You can object to that second group by email.',
+    before: 'To give you what you asked for: your account, games, reports and training. And because there is a fair reason to: reviewing a game needs both players’ moves, the site has to be kept safe, and it helps to know which parts get used and what people think of them. You can object to that second group by email.',
     after: 'There are no ads, and your data is not sold.',
   },
   {
@@ -66,9 +66,13 @@ const SECTIONS: ReadonlyArray<{ heading: string; before?: ReactNode; lines?: rea
       ['Resend', 'Emails your feedback to Chessics, and emails you a code to confirm your address.'],
       ['Cloudflare', 'Checks that a sign-up, a sign-in or a password reset comes from a person. It sees your internet address and details of your browser.'],
       ['Have I Been Pwned', 'Says whether a new password has been leaked by another site. It is sent five characters of a scrambled version, never the password or your email.'],
-      ['Zoho', 'Carries the email you send to Chessics.'],
+      ['Zoho', 'Carries the email between you and the person who runs Chessics.'],
     ],
     after: 'Data can also be handed over when the law requires it.',
+  },
+  {
+    heading: 'Emails you may get',
+    before: 'If you have an account, the person who runs Chessics may email you to ask what you think of it. Reply that you don’t want these and you won’t get another.',
   },
   {
     heading: 'Feedback you send',

@@ -1,5 +1,6 @@
 'use client'
 
+import { failedHref } from '@/lib/guest-session'
 import { notedSource } from '@/lib/analytics/source'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
@@ -94,7 +95,7 @@ export default function AnalyzingPage() {
         fetchStatus: () => fetch(`/api/sync/status?jobId=${jobId}`),
         onGiveUp: (reason) => {
           clearInterval(pollRef.current!)
-          router.push(`/?error=${reason}`)
+          router.push(failedHref(`/?error=${reason}`))
         },
         onStatus: (data) => {
           const stageIndex = (data.stage ?? 1) - 1
@@ -114,7 +115,7 @@ export default function AnalyzingPage() {
           }
           if (data.status === 'failed') {
             clearInterval(pollRef.current!)
-            router.push('/?error=analysis_failed')
+            router.push(failedHref('/?error=analysis_failed'))
             return 'stop'
           }
         },
@@ -166,7 +167,7 @@ export default function AnalyzingPage() {
         if (cancelled) return
         if (!res.ok) {
           const errData = await res.json().catch(() => ({ error: `HTTP ${res.status}` }))
-          if (!cancelled) router.push(syncErrorHref(errData.error ?? 'sync_failed', res.headers.get('Retry-After')))
+          if (!cancelled) router.push(failedHref(syncErrorHref(errData.error ?? 'sync_failed', res.headers.get('Retry-After'))))
           return
         }
 
@@ -189,7 +190,7 @@ export default function AnalyzingPage() {
         setWait({ message: 'Waiting for analysis to start.', estimate: INITIAL_ESTIMATE })
         startPolling(data.jobId, authed)
       } catch {
-        if (!cancelled) router.push('/?error=network_error')
+        if (!cancelled) router.push(failedHref('/?error=network_error'))
       }
     }
 

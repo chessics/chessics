@@ -1,0 +1,28 @@
+.hundred { --gutter: max(clamp(20px, 3.4vw, 56px), (100vw - 2200px) / 2); --graphite: var(--ink); position: relative; display: flex; flex-direction: column; overflow: hidden; background: var(--ink); }
+.pic { position: absolute; top: 0; left: 50%; width: max(100%, 160lvh); aspect-ratio: 1.6; transform: translateX(-50%); }
+.pic img, .pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; user-select: none; }
+.pic img { transition: opacity 420ms var(--ease-out); }
+.pic :is(img, video)[data-on] { opacity: 1; }
+.pic:has(video[data-on]) img { transition-delay: 600ms; }
+.shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, var(--ink) 0, rgba(13, 11, 9, 0) 16%), linear-gradient(to top, var(--ink) 90px, rgba(13, 11, 9, 0) 240px), radial-gradient(ellipse 66% 68% at 92% 84%, rgba(13, 11, 9, .97) 0, rgba(13, 11, 9, .92) 56%, rgba(13, 11, 9, 0) 100%); }
+.ask { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-self: flex-end; width: clamp(400px, 34vw, 720px); min-height: 100vh; min-height: 100svh; margin-right: var(--gutter); padding-bottom: 20px; }
+.ask h2 { font: 400 clamp(34px, min(2.9vw, 8svh), 76px)/1.04 var(--serif); letter-spacing: -.018em; text-wrap: balance; }
+.ask > p { margin: 14px 0 22px; font: 400 clamp(17px, 1.2vw, 23px)/1.45 var(--sans); color: var(--ivory-2); text-wrap: pretty; }
+.ask > div { width: 100%; }
+.ask form > p { font-size: clamp(15px, .95vw, 23px); }
+
+@media (max-width: 1240px) and (min-aspect-ratio: 1/1) { .hundred { --field-text: 16px; --pick-text: 15px; } .ask { width: clamp(360px, 54vw, 460px); } }
+@media (min-aspect-ratio: 16/9) { .hundred { --field-h: 54px; } }
+@media (min-width: 1800px) and (min-height: 900px) and (min-aspect-ratio: 1/1) { .hundred { --field-h: clamp(62px, 3.1vw, 88px); --field-text: clamp(20px, 1.05vw, 28px); --pick-text: clamp(18px, .95vw, 25px); } }
+
+@media (max-aspect-ratio: 1/1) {
+  .hundred { --gutter: clamp(20px, 5vw, 56px); }
+  .pic { width: max(100%, 56.25lvh); aspect-ratio: .5625; }
+  .shade { background: linear-gradient(to bottom, var(--ink) 0, rgba(13, 11, 9, 0) 10svh, rgba(13, 11, 9, 0) 34svh, var(--ink) 50svh); }
+  .ask { width: auto; align-self: stretch; min-height: 0; margin-inline: var(--gutter); padding-top: 50svh; }
+  .ask h2 { font-size: clamp(34px, 9.2vw, 76px); }
+  .hundred footer nav { margin-inline-start: -10px; }
+}
+@media (min-width: 1600px) { .hundred footer :is(p, a, button):is(p, nav *) { font-size: clamp(15px, .85vw, 20px); } }
+@media (min-aspect-ratio: 1/1) and (max-height: 500px) { .shade { background: linear-gradient(to left, var(--ink) 58%, rgba(13, 11, 9, 0) 78%), linear-gradient(to top, var(--ink) 180px, rgba(13, 11, 9, 0) 250px); } }
+@media (prefers-reduced-motion: reduce) { .pic img { transition-duration: 200ms; transition-delay: 0ms; } }

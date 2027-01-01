@@ -1,3 +1,4 @@
+import { winChance } from '../review/win-chance'
 import { blunderStandsAlone, preTerminalEvalFromRow } from '../chains/stands-alone'
 
 export const TRAINING_QUEUE_SOURCE_TABLE = 'training_positions' as const
@@ -29,6 +30,7 @@ export type RejectionReason =
   | 'no_best_move'
   | 'no_refutation'
   | 'no_sign_flip'
+  | 'not_a_blunder'
   | 'no_root_loss'
   | 'blunder_stands_alone'
 
@@ -48,6 +50,15 @@ function hasSignFlip(c: QueueCandidate): boolean {
 
   const after = c.refutation_evals[c.refutation_evals.length - 1]
   return c.eval_cp > 0 && after < 0
+}
+
+const SUDDEN_BLUNDER_POINTS = 20
+const held = (cp: number) => winChance(Math.max(-300, Math.min(300, cp)))
+
+function suddenBlunderShows(c: QueueCandidate): boolean {
+  if (c.eval_cp === null || c.refutation_evals.length === 0) return false
+  const after = c.refutation_evals[c.refutation_evals.length - 1]
+  return held(c.eval_cp) - held(after) >= SUDDEN_BLUNDER_POINTS
 }
 
 function rootLostEval(c: QueueCandidate): boolean {
@@ -91,7 +102,12 @@ export function qualityFilter(candidates: QueueCandidate[]): FilterResult {
       rejected.push({ position: c, reason: 'no_refutation' })
       continue
     }
-    if (!hasSignFlip(c)) {
+    if (c.span_plies === 0) {
+      if (!suddenBlunderShows(c)) {
+        rejected.push({ position: c, reason: 'not_a_blunder' })
+        continue
+      }
+    } else if (!hasSignFlip(c)) {
       rejected.push({ position: c, reason: 'no_sign_flip' })
       continue
     }

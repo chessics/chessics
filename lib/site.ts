@@ -8,7 +8,7 @@ export const SITE_DESCRIPTION =
 
 export const NOT_IN_SEARCH = { robots: { index: false, follow: true } } as const
 
-export const PUBLIC_PATHS = ['/', '/game-review', '/about', '/example', '/privacy'] as const
+export const PUBLIC_PATHS = ['/', '/game-review', '/analyze-chess-games', '/where-chess-games-are-lost', '/hanging-pieces', '/guides/chess-com-insights', '/guides/what-is-a-miss-in-chess', '/about', '/example', '/privacy'] as const
 
 export const CONTACT_EMAIL = 'adrian@chessics.com'
 

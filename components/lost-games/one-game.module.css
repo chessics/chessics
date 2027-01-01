@@ -1,0 +1,43 @@
+.game { --gutter: max(clamp(20px, 3.4vw, 56px), (100vw - 2200px) / 2); --size: min(54vw, 100svh - 96px, 1120px); display: grid; grid-template-columns: calc(var(--size) + 26px) minmax(0, 1fr); align-items: center; gap: clamp(32px, 5.5vw, 130px); min-height: 100svh; padding: 48px var(--gutter); }
+.side { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 12px; }
+.bar { position: relative; overflow: hidden; background: #3a342b; }
+.bar::after { content: ''; position: absolute; inset: 0; background: #efe6d4; transform: scaleY(var(--won)); transform-origin: bottom; transition: transform 900ms cubic-bezier(.3, 0, .1, 1); }
+.bar[data-up='black'] { background: #efe6d4; }
+.bar[data-up='black']::after { background: #3a342b; }
+.board { position: relative; aspect-ratio: 1; touch-action: manipulation; }
+.live { position: absolute; inset: 0; }
+.board :global(.cg-wrap) { width: 100%; height: 100%; }
+.board :global(cg-board square.lost-by) { background: rgba(201, 32, 43, .72); }
+.board :global(cg-board square.answer) { background: var(--board-last, rgba(201, 165, 92, .5)); }
+.board :global(.cg-wrap coords) { font: 600 clamp(12px, 1vw, 17px)/1 var(--sans); opacity: 1; }
+.board :global(.cg-wrap coords.files) { left: 0; right: 0; bottom: 4px; width: 100%; height: auto; text-transform: lowercase; }
+.board :global(.cg-wrap coords.ranks) { top: 0; left: 4px; width: auto; height: 100%; }
+.board :global(.cg-wrap coords.ranks coord) { flex: 1 1 0; padding-top: 4px; transform: none; }
+.board :global(.cg-wrap coords.files coord) { flex: 1 1 0; min-width: 0; padding-right: 5px; text-align: right; }
+.board :global(.orientation-black coords.ranks coord:nth-child(odd)), .board :global(.orientation-white coords.ranks coord:nth-child(even)) { color: rgba(90, 52, 20, .92); }
+.board :global(.orientation-black coords.ranks coord:nth-child(even)), .board :global(.orientation-white coords.ranks coord:nth-child(odd)) { color: rgba(240, 214, 170, .95); }
+
+.words h2 { font: 400 clamp(40px, min(5.8vw, 10.5svh), 150px)/1 var(--serif); letter-spacing: -.02em; }
+.words h2:focus { outline: none; }
+.words h2 span { display: block; font-variant-numeric: lining-nums; }
+.words p { margin-top: clamp(16px, 2.2svh, 28px); max-width: 22em; font: 400 clamp(17px, 1.35vw, 28px)/1.5 var(--sans); color: var(--ivory-2); text-wrap: pretty; }
+.words .say { margin-top: clamp(24px, 4.5svh, 52px); min-height: 2.5em; max-width: 15em; font: 400 clamp(26px, 2.5vw, 56px)/1.2 var(--serif); color: var(--ivory); font-variant-numeric: lining-nums; }
+.say b { display: block; font-weight: 400; }
+.act { display: flex; flex-wrap: wrap; gap: 12px; margin-top: clamp(18px, 2.6svh, 32px); }
+.act :is(button, a) { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 26px; font: 600 clamp(16px, 1.15vw, 22px) var(--sans); text-decoration: none; cursor: pointer; transition: transform 150ms ease-out, background-color 150ms ease-out, opacity 200ms ease-out; }
+.act button { min-width: 11em; border: 1px solid rgba(239, 230, 212, .5); background: none; color: var(--ivory); }
+.act button:disabled { opacity: .5; cursor: default; }
+.act a { background: var(--ivory); color: var(--ink); }
+.act a:not([data-shown]) { visibility: hidden; opacity: 0; }
+.act :is(button:not(:disabled), a):active { transform: scale(.96); }
+@media (hover: hover) { .act button:not(:disabled):hover { background: rgba(239, 230, 212, .14); } .act a:hover { background: #fff8ea; } }
+
+@media (max-width: 960px), (max-aspect-ratio: 1/1) {
+  .game { --size: 100%; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 24px; min-height: 0; padding: 56px 20px 24px; }
+  .side { grid-template-columns: 10px minmax(0, 1fr); gap: 8px; width: min(100%, 70svh); margin-inline: auto; }
+  .words p { margin-top: 10px; }
+  .words .say { margin-top: 18px; max-width: none; }
+  .act > * { flex: 1 1 auto; }
+  .act a:not([data-shown]) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .bar::after { transition: none; } .act :is(button, a):active { transform: none; } }

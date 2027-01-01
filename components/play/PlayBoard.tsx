@@ -53,9 +53,10 @@ interface PlayBoardProps {
   movingSide?: 'white' | 'black'
   onMove: (uci: string) => void
   onAnnounce: (text: string) => void
+  scene?: number
 }
 
-export default function PlayBoard({ fen, orientation, lastMove, canMove, size, movingSide = orientation, onMove, onAnnounce }: PlayBoardProps) {
+export default function PlayBoard({ fen, orientation, lastMove, canMove, size, movingSide = orientation, onMove, onAnnounce, scene }: PlayBoardProps) {
   const elRef = useRef<HTMLDivElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -63,11 +64,14 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, m
   const latest = useRef({ fen, lastMove, canMove, onMove, orientation, movingSide })
   latest.current = { fen, lastMove, canMove, onMove, orientation, movingSide }
 
+  const drawnScene = useRef(scene)
   function sync() {
     const cg = cgRef.current
     if (!cg) return
     const s = latest.current
-    cg.set({ animation: boardAnimation(MOVE_ANIMATION_MS) })
+    const jump = drawnScene.current !== scene
+    drawnScene.current = scene
+    cg.set({ animation: jump ? { enabled: false } : boardAnimation(MOVE_ANIMATION_MS) })
     cg.set({
       fen: s.fen,
       turnColor: turnOf(s.fen),
@@ -128,11 +132,7 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, m
   }, [fen])
   useEffect(() => {
     sync()
-  }, [fen, lastMove, canMove, movingSide]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    cgRef.current?.redrawAll()
-  }, [size])
+  }, [fen, lastMove, canMove, movingSide, scene]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kb = useRef<KeyboardState | null>(null)
   const [cursor, setCursor] = useState<string | null>(null)
@@ -143,6 +143,10 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, m
     const shapes: DrawShape[] = canMove && cursor ? [{ orig: cursor as Key, customSvg: { html: CURSOR_SVG } }] : []
     cgRef.current?.setAutoShapes(shapes)
   }, [cursor, canMove])
+
+  useEffect(() => {
+    cgRef.current?.redrawAll()
+  }, [size, canMove])
 
   const ctx = () => ({ fen, orientation, movingSide, locked: !canMove })
   const keyState = (): KeyboardState => {

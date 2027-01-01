@@ -13,7 +13,7 @@
 .closeForm { --field-h: 48px; --field-text: 16px; --pick-text: 15px; width: min(560px, 100%); margin-top: 40px; }
 .footer { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 28px var(--gutter) 32px; font: 400 14px/1.5 var(--sans); color: var(--ivory-dim); }
 .footerMark { font: 500 24px/1 var(--serif); color: var(--ivory); }
-.footer nav { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.footer nav { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-inline: -10px; }
 .footer nav :is(a, button), .footerSource :global(a) { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; color: var(--ivory-2) !important; text-decoration: none; font-size: 14px; }
 .footer p { flex-basis: 100%; }
 .close :focus-visible { outline: 2px solid var(--ivory); outline-offset: 3px; }

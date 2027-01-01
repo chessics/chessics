@@ -1,0 +1,10 @@
+lichess_rating,lost_games,one_blunder_pct,smaller_mistake_pct,no_single_mistake_pct,never_behind_pct,median_move_of_blunder,median_move_of_smaller_mistake,median_seconds_on_blunder,median_seconds_usual,decided_by_move_10_pct
+All ratings,718484,64,21,7,7,21,12,7,4.5,20
+Under 1000,68494,71,16,4,8,17,6,7,6,33
+1000 to 1199,82146,70,18,5,7,19,9,7,5,26
+1200 to 1399,106737,68,20,6,7,20,10,7,5,23
+1400 to 1599,125892,66,21,7,7,21,11,7,5,21
+1600 to 1799,120875,64,22,7,7,22,13,7,4,17
+1800 to 1999,100452,61,24,8,8,24,14,6,4,15
+2000 to 2199,63382,58,25,9,8,25,15,5,3.5,13
+2200 and up,50506,54,26,11,9,27,17,4,3,10

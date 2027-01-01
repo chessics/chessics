@@ -75,6 +75,9 @@ The puzzles shown while an analysis runs come from the [Lichess puzzle database]
 (CC0), each with its rating and themes as Lichess publishes them. The file is
 `public/puzzles/lichess.json`.
 
+The example on `/guides/chess-com-insights` is counted from the
+[Lichess open database](https://database.lichess.org/) (CC0), January to April 2014.
+
 ## Services
 
 Supabase (database and accounts), Upstash (Redis), Vercel (the site, and Web Analytics for anonymous visit counts), Railway (the analysis

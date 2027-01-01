@@ -1,0 +1,120 @@
+{
+ "example": {
+  "fen": "8/2p2ppk/3p3p/Pq4n1/3Q3N/2rp1P2/6PP/R5K1 w - - 2 28",
+  "hangs": "c3",
+  "take": "d4c3"
+ },
+ "boards": [
+  {
+   "before": "7r/pkp2ppp/1p3n2/8/1P6/8/P4PPP/3R2K1 w - - 1 22",
+   "move": "d1d7",
+   "fen": "7r/pkpR1ppp/1p3n2/8/1P6/8/P4PPP/6K1 b - - 2 22",
+   "hangs": "d7",
+   "line": [
+    "f6d7"
+   ],
+   "asks": 1,
+   "says": "Their knight, and nothing takes back."
+  },
+  {
+   "before": "6k1/1p3ppp/pBn1q1b1/8/8/2N4P/PP3PP1/3Q2K1 w - - 1 25",
+   "move": "b6e3",
+   "fen": "6k1/1p3ppp/p1n1q1b1/8/8/2N1B2P/PP3PP1/3Q2K1 b - - 2 25",
+   "hangs": null,
+   "line": [
+    "e6e3",
+    "f2e3"
+   ],
+   "asks": 2,
+   "says": "Their queen, because a pawn protects the bishop.",
+   "presses": {
+    "h3": {
+     "line": [
+      "e6h3",
+      "g2h3"
+     ],
+     "asks": 2,
+     "says": "Their queen, for a pawn."
+    },
+    "a2": {
+     "line": [
+      "e6a2",
+      "c3a2"
+     ],
+     "asks": 2,
+     "says": "Their queen, for a pawn."
+    }
+   }
+  },
+  {
+   "before": "r3k2r/pppq1ppp/8/3n4/1b1Pp3/8/PPP2PPP/RNBQ1RK1 w kq - 2 11",
+   "move": "f1e1",
+   "fen": "r3k2r/pppq1ppp/8/3n4/1b1Pp3/8/PPP2PPP/RNBQR1K1 b kq - 3 11",
+   "hangs": "e1",
+   "line": [
+    "b4e1",
+    "d1e1"
+   ],
+   "asks": 2,
+   "says": "Only a bishop, for your rook."
+  },
+  {
+   "before": "r2qkbnr/p1pppppp/b7/8/2N1PP2/8/PPQP2PP/RNB2RK1 w kq - 1 10",
+   "move": "c2d1",
+   "fen": "r2qkbnr/p1pppppp/b7/8/2N1PP2/8/PP1P2PP/RNBQ1RK1 b kq - 2 10",
+   "hangs": "c4",
+   "line": [
+    "a6c4"
+   ],
+   "asks": 3,
+   "says": "The knight. Nothing else protects it."
+  },
+  {
+   "before": "2rqk2r/3b1pp1/p3p2p/1p1p4/7R/1NP1PNP1/PP4P1/2KQ4 w k - 1 20",
+   "move": "f3e5",
+   "fen": "2rqk2r/3b1pp1/p3p2p/1p1pN3/7R/1NP1P1P1/PP4P1/2KQ4 b k - 2 20",
+   "hangs": null,
+   "line": [
+    "d8h4",
+    "g3h4"
+   ],
+   "asks": 3,
+   "says": "The rook, but a pawn still protects it.",
+   "presses": {
+    "c3": {
+     "line": [
+      "c8c3",
+      "b2c3"
+     ],
+     "asks": 2,
+     "says": "Their rook, for a pawn."
+    }
+   }
+  },
+  {
+   "before": "r1bq1rk1/pppp1ppp/2n1n3/4p3/1PB5/2P2N2/P4PPP/RNBQ1RK1 w - - 1 9",
+   "move": "f3g5",
+   "fen": "r1bq1rk1/pppp1ppp/2n1n3/4p1N1/1PB5/2P5/P4PPP/RNBQ1RK1 b - - 2 9",
+   "hangs": "g5",
+   "line": [
+    "e6g5",
+    "c1g5",
+    "d8g5"
+   ],
+   "asks": 2,
+   "says": "Not enough. Two pieces attack it and only one protects it."
+  },
+  {
+   "before": "rn1q1rk1/1p2bppp/p3pn2/3p2B1/3P2bP/2N2N2/PPP2PP1/R2QKB1R w KQ - 2 10",
+   "move": "f3e5",
+   "fen": "rn1q1rk1/1p2bppp/p3pn2/3pN1B1/3P2bP/2N5/PPP2PP1/R2QKB1R b KQ - 3 10",
+   "hangs": "d1",
+   "line": [
+    "g4d1",
+    "a1d1"
+   ],
+   "asks": 3,
+   "says": "The queen. Your knight stood in their bishop’s way."
+  }
+ ]
+}

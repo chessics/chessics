@@ -12,7 +12,8 @@ function canShow(): boolean {
   try { return !!document.createElement('canvas').getContext('webgl2') } catch { return false }
 }
 
-export function useTable(wanted: boolean) {
+export function useTable(wanted: boolean, look?: { top?: string; frame?: string }) {
+  const dressed = useRef(look)
   const canvas = useRef<HTMLCanvasElement>(null)
   const table = useRef<Table | null>(null)
   const [state, setState] = useState<TableState>('waiting')
@@ -25,7 +26,7 @@ export function useTable(wanted: boolean) {
     let gone = false
     let watch: ResizeObserver | null = null
     const light = window.matchMedia('(pointer: coarse)').matches
-    import('./table').then(m => m.createTable(el, { light, onLost: () => setState('flat') })).then(made => {
+    import('./table').then(m => m.createTable(el, { ...dressed.current, light, onLost: () => setState('flat') })).then(made => {
       if (gone) return made.dispose()
       table.current = made
       const fit = () => { if (el.clientWidth && el.clientHeight) { made.resize(el.clientWidth, el.clientHeight); setSize(n => n + 1) } }

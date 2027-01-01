@@ -1,14 +1,15 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useContext, useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { landingErrorMessage } from '@/lib/sync/poll'
 import { DAILY_CAP_CODE, limitMessage, OWN_LIMIT_CODE } from '@/lib/ratelimit-message'
 import { CONTACT_EMAIL } from '@/lib/site'
 import { useLimitNotice } from '@/lib/use-limit-notice'
 import { landingPlan } from '@/lib/sync/resume'
-import { saveGuestSession, STORAGE_MESSAGE, type ChessicsSession, type Platform } from '@/lib/guest-session'
+import { MANY_PATH, saveGuestSession, STORAGE_MESSAGE, type ChessicsSession, type Platform } from '@/lib/guest-session'
 import { routeHref, SOLO_PATH } from '@/lib/review/solo/route'
+import { GuestName } from './guest-name'
 import styles from './landing.module.css'
 import { CHESS_USERNAME_FIELD, chessUsernameText } from '@/lib/forms/chess-username-field'
 
@@ -41,16 +42,19 @@ function ErrorNotice({ text, onClose }: { text: string; onClose: () => void }) {
   )
 }
 
-export default function GuestAnalysis() {
+export default function GuestAnalysis({ tenOnly = false, oneOnly = false, here = false }: { tenOnly?: boolean; oneOnly?: boolean; here?: boolean }) {
   const [username, setUsername] = useState('')
   const [platform, setPlatform] = useState<Platform>('chess.com')
-  const [job, setJob] = useState<Job>('ten')
+  const [job, setJob] = useState<Job>(oneOnly ? 'one' : 'ten')
   const [resumeState, setResumeState] = useState<ResumeState>('checking')
   const [resumeSession, setResumeSession] = useState<ChessicsSession | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [empty, setEmpty] = useState(false)
   const [refused, setRefused] = useState<{ code: string; retryAt: string | null } | null>(null)
   const limit = useLimitNotice(refused?.code ?? null, refused?.retryAt ?? null)
   const router = useRouter()
+  const known = useContext(GuestName)
+  useEffect(() => { if (known) { setUsername(known.name); setPlatform(known.platform) } }, [known])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -97,18 +101,19 @@ export default function GuestAnalysis() {
   const handleUsernameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value
     setUsername(val)
+    setEmpty(false)
     if (val.includes('.')) setPlatform('chess.com')
   }
 
   const inputRef = useRef<HTMLInputElement>(null)
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!username.trim()) { inputRef.current?.focus(); return }
+    if (!username.trim()) { setEmpty(true); inputRef.current?.focus(); return }
     if (job === 'one') {
       router.push(routeHref({ at: 'games', site: platform === 'lichess' ? 'lichess' : 'chess_com', name: username.trim() }))
       return
     }
-    if (!saveGuestSession(username, platform)) {
+    if (!saveGuestSession(username, platform, here ? MANY_PATH : undefined)) {
       setError(STORAGE_MESSAGE)
       return
     }
@@ -181,13 +186,15 @@ export default function GuestAnalysis() {
 
         {showForm && !limit && (
           <form onSubmit={handleSubmit} className={styles.form}>
-            <div className={styles.jobs} role="group" aria-label="What to analyze">
-              {JOBS.map((j) => (
-                <button key={j.job} type="button" onClick={() => setJob(j.job)} aria-pressed={job === j.job} className={styles.job}>
-                  <span>{j.title}</span> <span>{j.what}</span>
-                </button>
-              ))}
-            </div>
+            {!tenOnly && !oneOnly && (
+              <div className={styles.jobs} role="group" aria-label="What to analyze">
+                {JOBS.map((j) => (
+                  <button key={j.job} type="button" onClick={() => setJob(j.job)} aria-pressed={job === j.job} className={styles.job}>
+                    <span>{j.title}</span> <span>{j.what}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className={styles.fields}>
               <div className={styles.platformPicker} role="group" aria-label="Platform">
                 {(['chess.com', 'lichess'] as Platform[]).map((p) => (
@@ -218,8 +225,8 @@ export default function GuestAnalysis() {
               </button>
             </div>
             <p className={styles.note}>
-              <span>Free. No signup needed.</span>
-              {job === 'one' ? <a href={routeHref({ at: 'paste' })}>Paste a game instead</a> : <a href="/example">See an example report</a>}
+              <span aria-live="polite" data-empty={empty || undefined}>{empty ? chessUsernameText('Type a username first.') : 'Free. No signup needed.'}</span>
+              {job === 'one' ? <a href={routeHref({ at: 'paste' })}>Paste a game instead</a> : <a href={here ? '#report' : '/example'}>See an example report</a>}
             </p>
           </form>
         )}

@@ -58,7 +58,7 @@ export default function GameReviewPage() {
       </div>
       <Close id="gr-close-title" title="Find the mistakes you repeat">
         <p>One game can’t show you a habit. Chessics can check your last 10 games together, free and without an account.</p>
-        <Link href="/" className="gr-primary">Check 10 games</Link>
+        <Link href="/analyze-chess-games" className="gr-primary">Check 10 games</Link>
         <Link href="/example" className="gr-quiet">See an example report</Link>
       </Close>
       <footer className="gr-foot">

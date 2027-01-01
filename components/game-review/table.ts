@@ -10,6 +10,8 @@ export interface Box { x: number; y: number; width: number; height: number }
 export type Glow = 'blunder' | 'mistake'
 
 const FOV = 30
+const INK = 0x0d0b09
+export const TOP = { y: -.36, size: 48, tile: 12 }
 const COLORS: Record<Glow, number> = { blunder: 0xd4232c, mistake: 0xd97a22 }
 const X = (square: string) => square.charCodeAt(0) - 97 - 3.5
 const Z = (square: string) => 3.5 - (Number(square[1]) - 1)
@@ -18,8 +20,13 @@ interface Piece {
   type: Kind; white: boolean; mesh: THREE.Mesh; shade: THREE.Mesh
   to: string | null
   x: number; y: number; z: number; size: number
+  held?: boolean
+  lean?: number
 }
-interface View { az: number; el: number; r: number; dx: number; dy: number }
+interface View { az: number; el: number; r: number; dx: number; dy: number; x: number; y: number; z: number; zoom: number }
+const CENTRE = { x: 0, y: 0, z: 0, zoom: 1 }
+export interface Shot { eye: [number, number, number]; look: [number, number, number]; fov: number; shift: [number, number] }
+export interface Taking { from: string; to: string; aside: [number, number] }
 
 export function piecesOf(fen: string): Array<{ type: Kind; white: boolean; square: string }> {
   return fen.split(' ')[0].split('/').flatMap((row, r) => {
@@ -77,8 +84,17 @@ function shadeTexture() {
   return new THREE.CanvasTexture(c)
 }
 
-export async function createTable(canvas: HTMLCanvasElement, { light = false, onLost }: { light?: boolean; onLost?: () => void } = {}) {
-  const [boardTex, frameTex] = await Promise.all([wood('/landing/staunton-board.webp'), wood('/landing/staunton-frame.webp')])
+function falling(t: number) {
+  if (t >= 1) return 1
+  if (t < .62) return Math.pow(t / .62, 2.4)
+  const a = (t - .62) / .38
+  return 1 - .07 * 4 * a * (1 - a)
+}
+const inOut = (t: number) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+const span = (now: number, from: number, ms: number) => Math.min(1, Math.max(0, (now - from) / ms))
+
+export async function createTable(canvas: HTMLCanvasElement, { light = false, onLost, top, frame: rail = '/landing/staunton-frame.webp' }: { light?: boolean; onLost?: () => void; top?: string; frame?: string } = {}) {
+  const [boardTex, frameTex, topTex] = await Promise.all([wood('/landing/staunton-board.webp'), wood(rail), top ? wood(top) : null])
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: light ? 'default' : 'high-performance' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, light ? 1.5 : 2))
   renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -91,6 +107,7 @@ export async function createTable(canvas: HTMLCanvasElement, { light = false, on
   canvas.addEventListener('webglcontextlost', lost)
 
   const scene = new THREE.Scene()
+  const fog = new THREE.Fog(INK)
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1.5, 140)
   const lamp = new THREE.SpotLight(0xffd9b0, 3.5, 0, .58, .85, 0)
   lamp.castShadow = !light
@@ -112,6 +129,18 @@ export async function createTable(canvas: HTMLCanvasElement, { light = false, on
   const frame = new THREE.Mesh(frameGeometry(), new THREE.MeshStandardMaterial({ map: frameTex, roughness: .43 }))
   frame.receiveShadow = !light
   scene.add(board, frame)
+  if (topTex) {
+    topTex.wrapS = topTex.wrapT = THREE.MirroredRepeatWrapping
+    topTex.repeat.set(TOP.size / TOP.tile, TOP.size / TOP.tile)
+    topTex.anisotropy = 4
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(TOP.size, TOP.size), new THREE.MeshStandardMaterial({ map: topTex, roughness: .62 }))
+    under.rotation.x = -Math.PI / 2
+    under.position.y = TOP.y
+    under.receiveShadow = frame.castShadow = !light
+    scene.add(under)
+    scene.fog = fog
+    scene.background = new THREE.Color(INK)
+  }
 
   function timber(color: number, roughness: number) {
     const mat = light ? new THREE.MeshStandardMaterial({ color, roughness, map: frameTex })
@@ -175,7 +204,7 @@ export async function createTable(canvas: HTMLCanvasElement, { light = false, on
   })
 
   let W = 1, H = 1
-  let view: View = { az: 0, el: 40, r: 24, dx: 0, dy: 0 }
+  let view: View = { az: 0, el: 40, r: 24, dx: 0, dy: 0, ...CENTRE }
   let aim: View = { ...view }
   let rise: { from: View; to: View; at: number; ms: number; done: () => void } | null = null
   let quick = false
@@ -183,8 +212,11 @@ export async function createTable(canvas: HTMLCanvasElement, { light = false, on
 
   function set(v: View) {
     const el = v.el * Math.PI / 180, az = v.az * Math.PI / 180
-    camera.position.set(Math.sin(az) * Math.cos(el) * v.r, Math.sin(el) * v.r, Math.cos(az) * Math.cos(el) * v.r)
-    camera.lookAt(0, 0, 0)
+    camera.position.set(v.x + Math.sin(az) * Math.cos(el) * v.r, v.y + Math.sin(el) * v.r, v.z + Math.cos(az) * Math.cos(el) * v.r)
+    camera.lookAt(v.x, v.y, v.z)
+    camera.zoom = v.zoom
+    fog.near = v.r + 2
+    fog.far = v.r + 21
     camera.setViewOffset(W, H, -v.dx, -v.dy, W, H)
     camera.updateProjectionMatrix()
     lamp.position.set(Math.sin(az - .9) * 8, 11.5, Math.cos(az - .9) * 8)
@@ -198,7 +230,7 @@ export async function createTable(canvas: HTMLCanvasElement, { light = false, on
     const keep = view
     for (let i = 0; i < 18; i++) {
       const r = (near + far) / 2
-      set({ az, el, r, dx: 0, dy: 0 })
+      set({ az, el, r, dx: 0, dy: 0, ...CENTRE })
       camera.updateMatrixWorld()
       const at = CORNERS.map(c => c.clone().project(camera))
       const xs = at.map(p => (p.x + 1) / 2 * W), ys = at.map(p => (1 - p.y) / 2 * H)
@@ -206,7 +238,65 @@ export async function createTable(canvas: HTMLCanvasElement, { light = false, on
       if (b.x1 - b.x0 > box.width || b.y1 - b.y0 > box.height) near = r; else far = r
     }
     set(keep)
-    return { az, el, r: far, dx: box.x + box.width / 2 - (b.x0 + b.x1) / 2, dy: box.y + box.height / 2 - (b.y0 + b.y1) / 2 }
+    return { az, el, r: far, dx: box.x + box.width / 2 - (b.x0 + b.x1) / 2, dy: box.y + box.height / 2 - (b.y0 + b.y1) / 2, ...CENTRE }
+  }
+
+  const won: Piece[] = [], shed: Piece[] = []
+  const aside = (p: Piece) => won.includes(p) || shed.includes(p)
+  let hands: Array<(now: number) => boolean> = []
+  const work = (now: number) => { const all = hands; hands = []; hands.push(...all.filter(h => !h(now))) }
+
+  function take({ from, to, aside: put }: Taking, at: number): number {
+    const hunter = pieces.find(p => p.to === from), prey = pieces.find(p => p.to === to)
+    if (!hunter || !prey) return at
+    const x0 = X(from), z0 = Z(from), x1 = X(to), z1 = Z(to)
+    const far = Math.hypot(x1 - x0, z1 - z0)
+    const hx = (x1 - x0) / far, hz = (z1 - z0) / far
+    const fly = 420 + far * 26
+    const hit = at + fly * .8, gone = hit + 740
+    hunter.to = to
+    prey.to = null
+    hunter.held = prey.held = true
+    hands.push(now => {
+      if (now < at) return false
+      const t = span(now, at, fly)
+      const e = inOut(t)
+      hunter.x = x0 + (x1 - x0) * e
+      hunter.z = z0 + (z1 - z0) * e
+      hunter.y = Math.sin(Math.PI * e) * (.35 + far * .09)
+      if (t === 1) { hunter.held = false; hunter.y = 0 }
+      return t === 1
+    })
+    const foot = geos[prey.type].boundingBox!.max.z, lie = lying(prey.type)
+    const axis = new THREE.Vector3(hz, 0, -hx), turn = new THREE.Quaternion(), stood = prey.mesh.quaternion.clone(), arm = new THREE.Vector3()
+    let lifted = false
+    hands.push(now => {
+      if (now < hit) return false
+      const off = inOut(span(now, gone, 680))
+      prey.lean = falling(span(now, hit, 460)) * (1 - off)
+      turn.setFromAxisAngle(axis, lie * prey.lean)
+      arm.set(-hx * foot, 0, -hz * foot).applyQuaternion(turn)
+      const out = foot + .7 * (1 - Math.pow(1 - span(now, hit, 620), 3))
+      if (off > 0 && !lifted) { lifted = true; shed.push(prey) }
+      const [tx, tz] = put
+      prey.x = (x1 + hx * out + arm.x) * (1 - off) + tx * off
+      prey.z = (z1 + hz * out + arm.z) * (1 - off) + tz * off
+      prey.y = arm.y + Math.sin(Math.PI * off) * 1.5 + TOP.y * off
+      prey.mesh.quaternion.copy(turn).multiply(stood)
+      return off === 1
+    })
+    return gone + 380
+  }
+  const lies = new Map<Kind, number>()
+  function lying(type: Kind) {
+    let gap = lies.get(type)
+    if (gap === undefined) {
+      const at = geos[type].getAttribute('position'), { max } = geos[type].boundingBox!
+      gap = Infinity
+      for (let i = 0; i < at.count; i++) if (at.getY(i) > max.y * .3) gap = Math.min(gap, Math.atan2(max.z - Math.hypot(at.getX(i), at.getZ(i)), at.getY(i)))
+      lies.set(type, gap)
+    }
+    return Math.PI / 2 + gap
   }
 
   function draw(now: number) {
@@ -215,12 +305,21 @@ export async function createTable(canvas: HTMLCanvasElement, { light = false, on
     before = now
     let busy = false
     const ease = (rate: number) => 1 - Math.exp(-dt * rate)
+    if (hands.length) { work(now); busy = true }
     const k = ease(quick ? 26 : 9), slow = ease(5)
     for (let i = pieces.length - 1; i >= 0; i--) {
       const p = pieces[i]
       const size = p.to ? 1 : 0
       p.size += (size - p.size) * ease(p.to ? 11 : 16)
       let away = 0
+      if (p.held) {
+        const ground = p.to ? 0 : aside(p) ? TOP.y : 0
+        p.mesh.position.set(p.x, p.y, p.z)
+        p.mesh.scale.setScalar(1)
+        p.shade.position.set(p.x, ground + .004, p.z)
+        p.shade.scale.setScalar(Math.max(.001, (1 - (p.lean ?? 0)) * Math.max(0, 1 - Math.abs(p.y - ground)) * 1.16 * geos[p.type].boundingBox!.max.z / .35))
+        continue
+      }
       if (p.to) {
         const dx = X(p.to) - p.x, dz = Z(p.to) - p.z
         away = Math.hypot(dx, dz)
@@ -252,7 +351,8 @@ export async function createTable(canvas: HTMLCanvasElement, { light = false, on
       const t = Math.min(1, (now - rise.at) / rise.ms)
       const e = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
       const mix = (key: keyof View) => rise!.from[key] + (rise!.to[key] - rise!.from[key]) * e
-      view = { az: mix('az'), el: mix('el'), r: mix('r'), dx: mix('dx'), dy: mix('dy') }
+      view = { az: mix('az'), el: mix('el'), r: mix('r'), dx: mix('dx'), dy: mix('dy'), x: mix('x'), y: mix('y'), z: mix('z'), zoom: mix('zoom') }
+      if (rise.from.zoom !== rise.to.zoom) view.zoom = view.r * Math.exp(Math.log(rise.from.zoom / rise.from.r) * (1 - e) + Math.log(rise.to.zoom / rise.to.r) * e)
       busy = true
       if (t === 1) { const { done, to } = rise; aim = view = { ...to }; rise = null; done() }
     } else {
@@ -271,11 +371,14 @@ export async function createTable(canvas: HTMLCanvasElement, { light = false, on
   return {
     place(fen: string, { move, fast = false }: { move?: [string, string] | null; fast?: boolean } = {}) {
       quick = fast
+      for (let now = 1e12; hands.length; now *= 10) work(now)
+      shed.splice(0).forEach(p => { p.held = false })
       const next = piecesOf(fen)
-      const now = pieces.map(p => ({ type: p.type, white: p.white, square: p.to }))
+      const free = pieces.filter(p => !p.held)
+      const now = free.map(p => ({ type: p.type, white: p.white, square: p.to }))
       const how = matchPieces(now, next)
-      const kept = new Set(how.filter(i => i >= 0).map(i => pieces[i]))
-      const old = pieces.slice()
+      const kept = new Set(how.filter(i => i >= 0).map(i => free[i]))
+      const old = free
       old.forEach(p => { if (!kept.has(p)) p.to = null })
       next.forEach((n, i) => {
         if (how[i] >= 0) old[how[i]].to = n.square
@@ -302,6 +405,51 @@ export async function createTable(canvas: HTMLCanvasElement, { light = false, on
       wake()
     },
     dark() { glows.forEach(g => { g.to = 0 }); wake() },
+    act(taking: Taking) { quick = false; take(taking, performance.now()); wake() },
+    step(from: string, to: string): number {
+      const p = pieces.find(q => q.to === from)
+      if (!p) return 0
+      const at = performance.now(), x0 = X(from), z0 = Z(from), dx = X(to) - x0, dz = Z(to) - z0
+      const far = Math.hypot(dx, dz), ms = 560 + far * 60
+      p.to = to
+      p.held = true
+      hands.push(now => {
+        const t = span(now, at, ms), e = inOut(t)
+        p.x = x0 + dx * e
+        p.z = z0 + dz * e
+        p.y = Math.sin(Math.PI * e) * (.9 + far * .12)
+        if (t === 1) { p.held = false; p.y = 0 }
+        return t === 1
+      })
+      wake()
+      return ms
+    },
+    bare(on: boolean) {
+      pieces.forEach(p => { if (!aside(p)) p.mesh.visible = p.shade.visible = !on })
+      wake()
+    },
+    award(men: Array<{ type: Kind; white: boolean }>, edge: 'right' | 'far' = 'right') {
+      won.splice(0).forEach(p => { p.held = false; p.to = null })
+      men.forEach(({ type, white }, i) => {
+        const p = bring(type, white, 'a1')
+        const [x, z] = edge === 'right' ? [5.5, 3.1 - i * 1.16] : [-2.9 + i * 1.16, -5.5]
+        Object.assign(p, { to: null, held: true, x, z, y: TOP.y })
+        won.push(p)
+      })
+      wake()
+    },
+    stand(shot: Shot, box: Box) {
+      const [x, y, z] = shot.look, ex = shot.eye[0] - x, ey = shot.eye[1] - y, ez = shot.eye[2] - z
+      const r = Math.hypot(ex, ey, ez), half = (fov: number) => Math.tan(fov * Math.PI / 360)
+      rise = null
+      aim = {
+        az: Math.atan2(ex, ez) * 180 / Math.PI, el: Math.asin(ey / r) * 180 / Math.PI, r, x, y, z,
+        zoom: box.height * half(FOV) / (H * half(shot.fov)),
+        dx: box.x + box.width * (.5 + shot.shift[0]) - W / 2, dy: box.y + box.height * (.5 + shot.shift[1]) - H / 2,
+      }
+      view = { ...aim }
+      wake()
+    },
     look(side: Color, box: Box, { turn = -22, height = 42, now = false }: { turn?: number; height?: number; now?: boolean } = {}) {
       rise = null
       aim = fit((side === 'white' ? 0 : 180) + turn, height, box)
@@ -311,7 +459,7 @@ export async function createTable(canvas: HTMLCanvasElement, { light = false, on
     land(side: Color, box: Box, ms = 1000): Promise<void> {
       quick = false
       const r = 8 * H / box.height / (2 * Math.tan(FOV * Math.PI / 360))
-      const to: View = { az: side === 'white' ? 0 : 180, el: 89.99, r, dx: box.x + box.width / 2 - W / 2, dy: box.y + box.height / 2 - H / 2 }
+      const to: View = { az: side === 'white' ? 0 : 180, el: 89.99, r, dx: box.x + box.width / 2 - W / 2, dy: box.y + box.height / 2 - H / 2, ...CENTRE }
       return new Promise(done => { rise = { from: { ...view }, to, at: performance.now(), ms, done }; wake() })
     },
     resize(w: number, h: number) {

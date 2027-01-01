@@ -9,7 +9,7 @@ const PAINTING_AVIF = [1280, 1920, 2880].map((w) => `/landing/eakins-desktop-${w
 const PAINTING_PHONE = [640, 960, 1280].map((w) => `/landing/eakins-phone-${w}.webp ${w}w`).join(', ')
 const PAINTING_PHONE_AVIF = [640, 960, 1280].map((w) => `/landing/eakins-phone-${w}.avif ${w}w`).join(', ')
 
-export default function CloseSection() {
+export default function CloseSection({ title = 'See where your games turn.', tenOnly = false, oneOnly = false }: { title?: string; tenOnly?: boolean; oneOnly?: boolean }) {
   return (
     <section className={s.close} data-section="close" aria-labelledby="close-title">
       <div className={s.closeArt} aria-hidden="true">
@@ -24,24 +24,35 @@ export default function CloseSection() {
         </div>
       </div>
       <div className={s.closeInner}>
-        <h2 id="close-title" className={s.closeTitle}>See where your games turn.</h2>
+        <h2 id="close-title" className={s.closeTitle}>{title}</h2>
         <div className={s.closeForm} data-close-form="">
-          <GuestAnalysis />
+          <GuestAnalysis tenOnly={tenOnly} oneOnly={oneOnly} />
         </div>
       </div>
-      <footer className={s.footer}>
-        <span className={s.footerMark}>chessics</span>
-        <nav aria-label="Footer">
-          <Link href="/game-review">Free game review</Link>
-          <Link href="/about">How it works</Link>
-          <Link href="/privacy">Privacy</Link>
-          <FeedbackButton>Feedback</FeedbackButton>
-          <Link href="/signup">Create account</Link>
-          <Link href="/login">Sign in</Link>
-          <span className={s.footerSource}><SourceLink /></span>
-        </nav>
-        <p>Free software under the AGPL. Not affiliated with Chess.com or Lichess.</p>
-      </footer>
+      <Footer />
     </section>
+  )
+}
+
+export function Footer() {
+  return (
+    <footer className={s.footer}>
+      <span className={s.footerMark}>chessics</span>
+      <nav aria-label="Footer">
+        <Link href="/game-review">Free game review</Link>
+        <Link href="/analyze-chess-games">Analyze many games</Link>
+        <Link href="/hanging-pieces">Hanging pieces</Link>
+        <Link href="/where-chess-games-are-lost">Where games are lost</Link>
+        <Link href="/guides/what-is-a-miss-in-chess">What is a miss?</Link>
+        <Link href="/guides/chess-com-insights">Chess.com Insights</Link>
+        <Link href="/about">How it works</Link>
+        <Link href="/privacy">Privacy</Link>
+        <FeedbackButton>Feedback</FeedbackButton>
+        <Link href="/signup">Create account</Link>
+        <Link href="/login">Sign in</Link>
+        <span className={s.footerSource}><SourceLink /></span>
+      </nav>
+      <p>Free software under the AGPL. Not affiliated with Chess.com or Lichess.</p>
+    </footer>
   )
 }

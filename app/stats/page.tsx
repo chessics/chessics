@@ -1,5 +1,4 @@
 import { notFound } from 'next/navigation'
-import { headers } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { isStatsOwner } from '@/lib/stats/owner'
@@ -10,13 +9,7 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 export const maxDuration = 30
 
-async function readerZone(): Promise<string | null> {
-  try {
-    return (await headers()).get('x-vercel-ip-timezone')
-  } catch {
-    return null
-  }
-}
+const ZONE = 'America/New_York'
 
 export default async function StatsPage() {
   const supabase = await createClient()
@@ -25,7 +18,7 @@ export default async function StatsPage() {
   } = await supabase.auth.getUser()
   if (!isStatsOwner(user?.id)) notFound()
 
-  const data = await loadStats(createServiceClient() as unknown as StatsClient, Date.now(), await readerZone())
+  const data = await loadStats(createServiceClient() as unknown as StatsClient, Date.now(), ZONE)
 
   return (
     <main className="min-h-screen px-4 pt-10 pb-20 sm:px-10 sm:pt-14" style={{ background: 'var(--bg)' }}>

@@ -9,7 +9,10 @@ import * as ReactDOM from 'react-dom'
 
 const HEADLINE_FONT = '/fonts/eb-garamond-latin.woff2'
 
-export const metadata = publicPageMetadata('/', HOME_TITLE, SITE_DESCRIPTION)
+export const metadata = {
+  ...publicPageMetadata('/', HOME_TITLE, SITE_DESCRIPTION),
+  verification: { other: { 'msvalidate.01': '851CD44BE65AAC30CCD538C7DD9567A8' } },
+}
 
 export default function LandingPage() {
   ReactDOM.preload?.(HEADLINE_FONT, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' })

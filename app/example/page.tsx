@@ -12,7 +12,7 @@ const board = exampleBoard(report)
 export const metadata = publicPageMetadata(
   '/example',
   'Example chess game review',
-  "See where one player's rapid and blitz chess games went wrong. This example report shows the recurring mistake and the positions where it appeared.",
+  "See where one player's blitz chess games went wrong. This example report shows the recurring mistake and the positions where it appeared.",
   {
     url: '/example/opengraph-image',
     alt: board ? `${board.label}. ${headline.text}` : headline.text,

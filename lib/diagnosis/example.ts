@@ -5,7 +5,7 @@ import { blunderReport, type BlunderReport } from '../report/blunder-report'
 import { reasonsFrom, type LinesRow } from '../report/blunder-lines'
 import { reportBlunders } from './out-of-nowhere'
 
-export const EXAMPLE_INTRO = 'Example report: one player’s 10 games from October 2026. Names are removed.'
+export const EXAMPLE_INTRO = 'Example report: one player’s 10 games from December 2026. Names are removed.'
 
 type Color = 'white' | 'black'
 type Result = 'win' | 'loss' | 'draw'

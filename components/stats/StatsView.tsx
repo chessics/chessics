@@ -10,7 +10,8 @@ import './stats.css'
 const VERCEL_ANALYTICS = 'https://vercel.com/chessics/chessics/analytics'
 
 const METRICS: ReadonlyArray<{ key: Metric; label: string; noun: [string, string] }> = [
-  { key: 'guests', label: 'Guest analyses', noun: ['guest analysis', 'guest analyses'] },
+  { key: 'guests', label: 'Guest 10-game reviews', noun: ['guest 10-game review', 'guest 10-game reviews'] },
+  { key: 'singles', label: 'Single-game reviews', noun: ['single-game review', 'single-game reviews'] },
   { key: 'signups', label: 'New accounts', noun: ['new account', 'new accounts'] },
   { key: 'reports', label: 'Account analyses', noun: ['account analysis', 'account analyses'] },
   { key: 'answers', label: 'Training answers', noun: ['training answer', 'training answers'] },
@@ -33,10 +34,10 @@ export default function StatsView({ data }: { data: StatsData }) {
   const length = RANGES.find((r) => r.key === range)!.days
   const chosen = METRICS.find((m) => m.key === metric)!
   const updated = new Date(data.now).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: data.zone }).replace(/\s/g, ' ')
-  const since = data.guestsSince && days[0].day < data.guestsSince ? `Counted since ${shortDay(data.guestsSince)}` : null
+  const since = (first: string | null) => (first && days[0].day < first ? `Counted since ${shortDay(first)}` : null)
   const numbers = METRICS.map((m) => {
     const value = total(days, m.key)
-    const said = (length && change(value, totalBefore(data.days, range, m.key), length)) || (m.key === 'guests' ? since : null)
+    const said = (length && change(value, totalBefore(data.days, range, m.key), length)) || (m.key === 'guests' ? since(data.guestsSince) : m.key === 'singles' ? since(data.singlesSince) : null)
     return { ...m, value, said }
   })
   const accounts = data.days.reduce((n, d) => n + d.signups, 0)
@@ -72,7 +73,7 @@ export default function StatsView({ data }: { data: StatsData }) {
         <h2 id="stats-funnel" className="stats-h2">From guest to training</h2>
         {stats.funnel ? (
           <FunnelSteps key={range} steps={[
-            { id: 'started', label: 'Started a guest analysis', value: stats.funnel.guestStarted },
+            { id: 'started', label: 'Started a 10-game review', value: stats.funnel.guestStarted },
             { id: 'viewed', label: 'Saw the report', value: stats.funnel.reportViewed },
             { id: 'signed', label: 'Signed up', value: stats.funnel.signedUp },
             { id: 'trained', label: 'Answered in training', value: stats.funnel.firstCommit },
@@ -111,7 +112,7 @@ export default function StatsView({ data }: { data: StatsData }) {
               {[...days].reverse().map((d) => (
                 <tr key={d.day}>
                   <th scope="row">{d.day}</th>
-                  {[d.guests, d.signups, d.reports, d.answers, d.games].map((n, i) => <td key={i} data-zero={!n || undefined}>{n === null ? '–' : fmt(n)}</td>)}
+                  {[d.guests, d.singles, d.signups, d.reports, d.answers, d.games].map((n, i) => <td key={i} data-zero={!n || undefined}>{n === null ? '–' : fmt(n)}</td>)}
                 </tr>
               ))}
             </tbody>

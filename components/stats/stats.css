@@ -17,7 +17,7 @@
 
 .stats-days + p { margin-top: -48px; }
 
-.stats-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.stats-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; }
 .stats .stats-metric { display: flex; flex-direction: column; gap: 10px; padding: 0 0 18px; border-bottom: 1px solid var(--border); position: relative; }
 .stats-metric::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--text); transform: scaleX(0); transform-origin: left; transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1); }
 .stats-metric[aria-pressed='true']::after { transform: scaleX(1); }
@@ -86,6 +86,7 @@
 
 @container (max-width: 820px) {
   .stats-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; }
+  .stats-metric:last-child { grid-column: 1 / -1; }
   .stats-pair { grid-template-columns: minmax(0, 1fr); gap: 72px; }
   .stats-figure { font-size: 44px; }
   .stats-plot { height: 220px; }

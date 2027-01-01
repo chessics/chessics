@@ -48,15 +48,18 @@ export function buildStats(rows: StatsRows, now: number, zone: string): StatsRep
   }, null)
   const guestsFrom = firstOf(events.map((e) => e.created_at))
   const guestsSince = guestsFrom === null ? null : local(guestsFrom).day
+  const singles = events.filter((e) => e.name === 'game_reviewed')
+  const singlesFrom = firstOf(singles.map((e) => e.created_at))
+  const singlesSince = singlesFrom === null ? null : local(singlesFrom).day
   const starts = [rows.accounts, ...[rows.reports, rows.answers, rows.games].map((l) => l.map((r) => r.at)), events.map((e) => e.created_at)]
     .map(firstOf).filter((t): t is number => t !== null)
   const first = starts.length > 0 ? local(Math.min(...starts)).day : today
 
   const byDay = new Map<string, StatsDay>()
   for (let day = first; day <= today; day = addDays(day, 1)) {
-    byDay.set(day, { day, guests: guestsSince !== null && day >= guestsSince ? 0 : null, signups: 0, reports: 0, answers: 0, games: 0 })
+    byDay.set(day, { day, guests: guestsSince !== null && day >= guestsSince ? 0 : null, singles: singlesSince !== null && day >= singlesSince ? 0 : null, signups: 0, reports: 0, answers: 0, games: 0 })
   }
-  const add = (iso: string, key: 'guests' | 'signups' | 'reports' | 'answers' | 'games') => {
+  const add = (iso: string, key: 'guests' | 'singles' | 'signups' | 'reports' | 'answers' | 'games') => {
     const t = time(iso)
     const row = t === null ? undefined : byDay.get(local(t).day)
     if (row) row[key] = (row[key] ?? 0) + 1
@@ -66,6 +69,7 @@ export function buildStats(rows: StatsRows, now: number, zone: string): StatsRep
   rows.answers.forEach((r) => add(r.at, 'answers'))
   rows.games.forEach((r) => add(r.at, 'games'))
   events.forEach((e) => { if (e.name === 'guest_analysis_started') add(e.created_at, 'guests') })
+  singles.forEach((e) => add(e.created_at, 'singles'))
 
   const seen: Array<{ account: string | null; who: string; t: number; day: string; hour: number }> = []
   const see = (account: string | null, guest: string | null, iso: string) => {
@@ -103,5 +107,5 @@ export function buildStats(rows: StatsRows, now: number, zone: string): StatsRep
     return [key, stats]
   })) as Record<RangeKey, RangeStats>
 
-  return { now, zone, days, ranges, guestsSince }
+  return { now, zone, days, ranges, guestsSince, singlesSince }
 }

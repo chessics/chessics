@@ -11,6 +11,7 @@ export type RangeKey = (typeof RANGES)[number]['key']
 export interface StatsDay {
   day: string
   guests: number | null
+  singles: number | null
   signups: number
   reports: number
   answers: number
@@ -30,9 +31,10 @@ export interface StatsReport {
   days: StatsDay[]
   ranges: Record<RangeKey, RangeStats>
   guestsSince: string | null
+  singlesSince: string | null
 }
 
-export type Metric = 'guests' | 'signups' | 'reports' | 'answers'
+export type Metric = 'guests' | 'singles' | 'signups' | 'reports' | 'answers'
 
 export function daysIn(days: readonly StatsDay[], range: RangeKey): StatsDay[] {
   const length = RANGES.find((r) => r.key === range)!.days

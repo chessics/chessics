@@ -37,9 +37,8 @@
 .cp-crop piece { will-change: auto; }
 .cp-crop-lit { position: absolute; width: 12.5%; height: 12.5%; background: rgb(214 52 79 / 0.62); }
 .cp-crop-lit.is-theirs { background: rgb(243 237 226 / 0.5); }
-.cp-crop svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; opacity: 0.9; }
-.cp-crop path { stroke: #f3ede2; stroke-width: 0.17; fill: none; }
-.cp-crop polygon { fill: #f3ede2; }
+.cp-crop svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; }
+.cp-crop polygon { fill: #12110f; fill-opacity: 0.85; }
 
 .cp-says { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 20px; margin: 12px 0 0; font-size: 15px; line-height: 25px; color: var(--text); }
 .cp-says b { font: 500 15px/25px var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); color: var(--red); margin-right: 2px; }

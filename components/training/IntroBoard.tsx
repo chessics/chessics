@@ -8,8 +8,8 @@ const START = '6k1/1q3ppp/8/8/8/1P6/5PPP/3R2K1 w - - 0 1'
 const TRY = '6k1/1q1R1ppp/8/8/8/1P6/5PPP/6K1 w - - 0 1'
 const FOUND = '3R2k1/1q3ppp/8/8/8/1P6/5PPP/6K1 w - - 0 1'
 
-const first = (brush: string): BoardShape => ({ orig: 'd1', dest: 'd7', brush, width: 8, hilite: true, enter: 'draw' })
-const second = (brush: string, enter: 'draw' | 'ink'): BoardShape => ({ orig: 'd1', dest: 'd8', brush, width: 12, hilite: true, enter })
+const first = (brush: string): BoardShape => ({ orig: 'd1', dest: 'd7', brush, enter: 'draw' })
+const second = (brush: string, enter: 'draw' | 'ink'): BoardShape => ({ orig: 'd1', dest: 'd8', brush, enter })
 
 const BEATS: { at: number; fen: string; shapes: BoardShape[]; step: number }[] = [
   { at: 0, fen: START, shapes: [], step: 0 },

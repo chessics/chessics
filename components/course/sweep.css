@@ -13,12 +13,12 @@
 .sweep-face { fill: var(--eval-black); stroke: var(--eval-black); stroke-width: 3; transition: fill 150ms; }
 .sweep-ring { fill: none; stroke: var(--eval-white); stroke-opacity: 0.3; stroke-width: 2.5; }
 @media (prefers-reduced-motion: no-preference) {
-  .sweep-stage .cg-shapes g > line { animation-delay: 550ms; }
-  .sweep-stage .cg-shapes g:nth-child(3) > line { animation-delay: 1100ms; }
-  .sweep-stage .cg-shapes g:nth-child(4) > line { animation-delay: 1650ms; }
-  .sweep-stage .cg-shapes g:nth-child(5) > line { animation-delay: 2200ms; }
-  .sweep-stage .cg-shapes g:nth-child(6) > line { animation-delay: 2750ms; }
-  .sweep-stage .cg-shapes g:nth-child(n + 7) > line { animation-delay: 3300ms; }
+  .sweep-stage .board-arrows g { --arrow-wait: 550ms; }
+  .sweep-stage .board-arrows g:nth-child(3) { --arrow-wait: 1100ms; }
+  .sweep-stage .board-arrows g:nth-child(4) { --arrow-wait: 1650ms; }
+  .sweep-stage .board-arrows g:nth-child(5) { --arrow-wait: 2200ms; }
+  .sweep-stage .board-arrows g:nth-child(6) { --arrow-wait: 2750ms; }
+  .sweep-stage .board-arrows g:nth-child(n + 7) { --arrow-wait: 3300ms; }
   .sweep-disc svg { transition: transform 160ms cubic-bezier(0.55, 0, 1, 0.45); }
   .sweep-disc.is-open svg { transform: scaleX(0); }
   .is-over .sweep-disc svg { transition-delay: calc(var(--far) * 45ms); }

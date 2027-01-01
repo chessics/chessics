@@ -168,7 +168,7 @@ export function BlindfoldSweep({ item, endpoint, onDone, doneLabel = 'Next' }: B
   const shapes: BoardShape[] = useMemo(() => {
     if (!result) return []
     const out: BoardShape[] = [{ orig: result.move.to, brush: result.verdict === 'hangs' ? 'mistake' : 'held' }]
-    if (played === null) result.line.forEach((m, i) => out.push({ orig: m.from, dest: m.to, brush: i === 0 ? 'unchecked' : 'thread', hilite: i === 0 }))
+    if (played === null) result.line.forEach((m, i) => out.push({ orig: m.from, dest: m.to, brush: i === 0 ? 'unchecked' : 'thread' }))
     return out
   }, [result, played])
 
@@ -482,8 +482,7 @@ export function SweepList({ items, results }: { items: readonly SweepItemPublic[
                 fen={placeOn(item.board, pieces)}
                 orientation={item.orientation}
                 label={`Your ${item.piece} on ${r.move.to}, every piece uncovered`}
-                className="[&_[data-arrow]_path]:stroke-current [&_[data-arrow]_polygon]:fill-current"
-                arrows={r.line.slice(0, 1).map(m => ({ ...m, kind: 'played' }))}
+                arrows={r.line.slice(0, 1).map(m => ({ ...m, kind: 'other' }))}
               />
               <i className={r.verdict === 'hangs' ? 'is-hangs' : 'is-safe'} aria-hidden="true" style={{ left: `${x * 12.5}%`, top: `${y * 12.5}%` }} />
             </div>

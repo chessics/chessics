@@ -157,9 +157,9 @@ export default function TrainSection() {
   const isPlayed = chosen && chosen.from === played.from && chosen.to === played.to
   const shapes: BoardShape[] = step < 0
     ? [
-        { orig: played.from, dest: played.to, brush: 'mistake', hilite: true },
+        { orig: played.from, dest: played.to, brush: 'mistake' },
         ...(chosen && !isBest && !isPlayed ? [{ orig: chosen.from, dest: chosen.to, brush: verdict?.correct ? 'alsoHeld' : 'unchecked' }] : []),
-        { orig: best.from, dest: best.to, brush: 'held', hilite: true },
+        { orig: best.from, dest: best.to, brush: 'held' },
       ]
     : step === LAST
       ? [{ orig: training.branch[step].to, brush: 'mistake' }]

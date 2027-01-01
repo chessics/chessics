@@ -19,7 +19,7 @@ export default function RelatedGameBoards({ boards }: { boards: RelatedBoard[] }
               <div className="board-placeholder aspect-square w-full overflow-hidden" role="img"
                 aria-label={`Before ${board.san}, arrow from ${board.from} to ${board.to}, ${board.orientation} at the bottom.`}>
                 <ChessBoard fen={board.fen} orientation={board.orientation} size="100%" coordinates={false} viewOnly
-                  shapes={[{ orig: board.from, dest: board.to, brush: 'chain_root', hilite: true }]} />
+                  shapes={[{ orig: board.from, dest: board.to, brush: 'chain_root' }]} />
               </div>
               <figcaption className="mt-1 text-sm text-text-muted">
                 <span className="text-brass underline [overflow-wrap:anywhere]">

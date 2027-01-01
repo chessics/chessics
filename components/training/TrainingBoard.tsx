@@ -6,9 +6,9 @@ import type { DrawShape } from 'chessground/draw'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import { Chessground } from 'chessground'
+import BoardArrows, { type BoardShape } from '@/components/board/BoardArrows'
 import BoardMarks from '@/components/board/BoardMarks'
 import { boardAnimation, slideMs } from '@/lib/motion'
-import { enterArrows } from '@/lib/board/arrow-motion'
 import { playBoardSound } from '@/lib/board/sound'
 import type { PreviousMove } from '@/lib/training/previous-move'
 import {
@@ -50,35 +50,22 @@ const useBoardEffect = typeof window === 'undefined' ? useEffect : useLayoutEffe
 const MOVE_ANIMATION_MS = 220
 const settleMs = () => slideMs(MOVE_ANIMATION_MS) + 60
 
-const BRUSHES = {
-  green: { key: 'green', color: '#15781B', opacity: 0.8, lineWidth: 10 },
-  red: { key: 'red', color: '#882020', opacity: 0.8, lineWidth: 10 },
-  blue: { key: 'blue', color: '#003088', opacity: 0.8, lineWidth: 10 },
-  yellow: { key: 'yellow', color: '#e68f00', opacity: 0.8, lineWidth: 10 },
-  pencil: { key: 'pencil', color: '#f3ede2', opacity: 0.6, lineWidth: 8 },
-  pencil_chosen: { key: 'pencil_chosen', color: '#f3ede2', opacity: 1, lineWidth: 12 },
-  played: { key: 'played', color: '#d6344f', opacity: 0.85, lineWidth: 12 },
-}
-
 const CURSOR_SVG =
   '<rect x="3" y="3" width="94" height="94" fill="none" stroke="#1a1512" stroke-width="6"/>' +
   '<rect x="9" y="9" width="82" height="82" fill="none" stroke="#f3ede2" stroke-width="5"/>'
 
-function toShapes(
-  arrows: DrawnArrow[],
-  selected: number | null,
-  cursor: string | null = null,
-  fixed: readonly { from: string; to: string }[] = []
-): DrawShape[] {
-  const shapes: DrawShape[] = fixed.map(a => ({ orig: a.from as Key, dest: a.to as Key, brush: 'played' }))
-  shapes.push(...arrows.map((a, i) => ({
-    orig: a.from as Key,
-    dest: a.to as Key,
-    brush: i === selected ? 'pencil_chosen' : 'pencil',
-    modifiers: { hilite: true as const },
-  })))
-  if (cursor) shapes.push({ orig: cursor as Key, customSvg: { html: CURSOR_SVG } })
-  return shapes
+const cursorShape = (cursor: string | null): DrawShape[] => (cursor ? [{ orig: cursor as Key, customSvg: { html: CURSOR_SVG } }] : [])
+
+function toShapes(arrows: DrawnArrow[], selected: number | null, fixed: readonly { from: string; to: string }[], kept: readonly DrawnArrow[]): BoardShape[] {
+  return [
+    ...fixed.map(a => ({ orig: a.from, dest: a.to, brush: 'mistake' })),
+    ...arrows.map((a, i): BoardShape => ({
+      orig: a.from,
+      dest: a.to,
+      brush: i === selected ? 'pencil_chosen' : 'pencil',
+      ...(kept.includes(a) ? {} : { enter: 'draw' }),
+    })),
+  ]
 }
 
 function focusIsVisible(el: Element): boolean {
@@ -110,10 +97,10 @@ export default function TrainingBoard({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cgRef = useRef<any>(null)
   const introPending = useRef(false)
-  const seen = useRef<DrawnArrow[]>(arrows)
+  const kept = useRef(arrows)
 
-  const latest = useRef({ arrows, selected, onDraw, onSelectArrow, locked, fixedArrows, introDelay })
-  latest.current = { arrows, selected, onDraw, onSelectArrow, locked, fixedArrows, introDelay }
+  const latest = useRef({ arrows, onDraw, onSelectArrow, locked, introDelay })
+  latest.current = { arrows, onDraw, onSelectArrow, locked, introDelay }
 
   useBoardEffect(() => {
     if (!elRef.current) return
@@ -172,8 +159,6 @@ export default function TrainingBoard({
         drawable: {
           enabled: false,
           visible: true,
-          brushes: BRUSHES,
-          autoShapes: toShapes(latest.current.arrows, latest.current.selected, null, latest.current.fixedArrows),
         },
       })
       if (introPending.current) {
@@ -210,14 +195,8 @@ export default function TrainingBoard({
 
   const shownCursor = locked ? null : cursor
   useEffect(() => {
-    cgRef.current?.setAutoShapes(toShapes(arrows, selected, shownCursor, fixedArrows))
-    const before = seen.current
-    seen.current = arrows
-    const added = arrows.filter(a => !before.some(b => b.from === a.from && b.to === a.to))
-    if (added.length && elRef.current) {
-      enterArrows(elRef.current, added.map(a => ({ orig: a.from, dest: a.to, enter: 'draw' as const })), { duration: 200 })
-    }
-  }, [arrows, selected, shownCursor, fixedArrows])
+    cgRef.current?.setAutoShapes(cursorShape(shownCursor))
+  }, [shownCursor, fen, orientation, turnColor, previousMove])
 
   useEffect(() => {
     cgRef.current?.set({ movable: { color: locked || introPending.current ? undefined : turnColor } })
@@ -303,6 +282,7 @@ export default function TrainingBoard({
         }
         data-locked={locked ? 'true' : undefined}
       />
+      <BoardArrows shapes={toShapes(arrows, selected, fixedArrows, kept.current)} orientation={orientation} grow={200} />
       <BoardMarks box={boxRef} fen={fen} orientation={orientation} />
     </div>
   )

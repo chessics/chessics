@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og'
 import { SOCIAL_CARD_SIZE } from '@/components/layout/social-card'
+import { outline, SEEN } from '@/lib/board/arrows'
 import { PIECE_IMAGES, type PieceCode } from '@/lib/share/pieces'
 import { SHARE_HEADLINE, sideToMoveText } from '@/lib/share/words'
 import type { PublicShare } from '@/lib/share/payload'
@@ -51,28 +52,7 @@ export function squareCentre(square: string, orientation: 'white' | 'black'): { 
 }
 
 export function arrowPolygon(from: string, to: string, orientation: 'white' | 'black'): string {
-  const s = squareCentre(from, orientation)
-  const e = squareCentre(to, orientation)
-  const len = Math.hypot(e.x - s.x, e.y - s.y) || 1
-  const dx = (e.x - s.x) / len
-  const dy = (e.y - s.y) / len
-  const px = -dy
-  const py = dx
-  const head = SQ * 0.5
-  const half = SQ * 0.32
-  const shaft = SQ * 0.11
-  const bx = e.x - dx * head
-  const by = e.y - dy * head
-  const pts = [
-    [s.x + px * shaft, s.y + py * shaft],
-    [bx + px * shaft, by + py * shaft],
-    [bx + px * half, by + py * half],
-    [e.x, e.y],
-    [bx - px * half, by - py * half],
-    [bx - px * shaft, by - py * shaft],
-    [s.x - px * shaft, s.y - py * shaft],
-  ]
-  return pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+  return outline(from, to, orientation).map(([x, y]) => `${(x * SQ).toFixed(1)},${(y * SQ).toFixed(1)}`).join(' ')
 }
 
 interface BoardCard {
@@ -120,7 +100,7 @@ export function boardCardElement({ fen, orientation, from, to, label, headline, 
           viewBox={`0 0 ${SHARE_CARD_BOARD} ${SHARE_CARD_BOARD}`}
           style={{ position: 'absolute', left: 0, top: 0 }}
         >
-          <polygon points={arrowPolygon(from, to, orientation)} fill={MISTAKE} fillOpacity={0.9} />
+          <polygon points={arrowPolygon(from, to, orientation)} fill={MISTAKE} fillOpacity={SEEN} />
         </svg>
       </div>
 

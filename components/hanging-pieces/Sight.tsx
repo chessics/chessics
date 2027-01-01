@@ -1,3 +1,4 @@
+import { arrowPoints } from '@/lib/board/arrows'
 import type { Sight as Seen } from './boards'
 import s from './hanging.module.css'
 
@@ -9,12 +10,9 @@ export function Man({ type, white, className, style }: { type: string; white: bo
 }
 
 function Ray({ from, to, white, i }: { from: string; to: string; white: boolean; i: number }) {
-  const [x0, y0] = at(from), [x1, y1] = at(to)
-  const far = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / far, uy = (y1 - y0) / far
-  const p = (along: number, across = 0) => `${(x0 + ux * along - uy * across).toFixed(3)} ${(y0 + uy * along + ux * across).toFixed(3)}`
-  const tip = far - .3
-  const d = `M${p(.34, -.055)}L${p(tip - .26, -.055)}L${p(tip - .26, -.17)}L${p(tip)}L${p(tip - .26, .17)}L${p(tip - .26, .055)}L${p(.34, .055)}Z`
-  return <path d={d} className={white ? s.taker : s.guard} style={{ ['--i' as string]: i, transformOrigin: `${x0}px ${y0}px` }} />
+  const [x, y] = at(from)
+  return <polygon points={arrowPoints({ orig: from, dest: to, brush: 'held', weight: 0.7 }, 'white', 1, true)}
+    className={white ? s.taker : s.guard} style={{ ['--i' as string]: i, transformOrigin: `${x}px ${y}px` }} />
 }
 
 export default function Sight({ seen, left = [] }: { seen: Seen; left?: Array<{ square: string; type: string; white: boolean }> }) {

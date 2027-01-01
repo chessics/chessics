@@ -9,7 +9,6 @@ import './course.css'
 import './path.css'
 
 const MOVE_AT = 700
-export const ARROW = 9
 type Beat = 'before' | 'reply'
 
 export const how = (g: { result: PathBoard['result']; playedAt: string | null }) => [resultWord(g.result), shortDate(g.playedAt)].filter(Boolean).join(', ')
@@ -65,8 +64,8 @@ export function GameStage({ board: b, plays }: { board: PathBoard; plays: number
 
   const shapes = useMemo<BoardShape[]>(() => {
     if (beat === 'before') return []
-    const out: BoardShape[] = [{ orig: b.from, dest: b.to, brush: 'mistake', width: ARROW }]
-    if (b.threat) out.push({ orig: b.threat.from, dest: b.threat.to, brush: 'unchecked', width: ARROW })
+    const out: BoardShape[] = [{ orig: b.from, dest: b.to, brush: 'mistake' }]
+    if (b.threat) out.push({ orig: b.threat.from, dest: b.threat.to, brush: 'unchecked' })
     return out
   }, [beat, b])
 
@@ -79,7 +78,7 @@ export function GameStage({ board: b, plays }: { board: PathBoard; plays: number
         lastMove={beat === 'before' ? b.lastMove : { from: b.from, to: b.to }}
         shapes={shapes}
         onReady={onReady}
-        label={`Your game after ${b.moveNumber}${b.san}, from ${b.color}'s side. Red is your move${b.threat ? ', and the pale arrow is what they can play' : ''}.`}
+        label={`Your game after ${b.moveNumber}${b.san}, from ${b.color}'s side. Red is your move${b.threat ? ', and the dark arrow is what they can play' : ''}.`}
       />
     </div>
   )

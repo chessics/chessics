@@ -123,8 +123,6 @@ export default function LosingBranch({
             orig: rootMove[0],
             dest: rootMove[1],
             brush: ownMove ? 'unchecked' : 'mistake',
-            hilite: true,
-            width: 10,
             ...(context === 'same-move' && index === 0 ? { enter: 'ink' as const } : {}),
           },
         ]

@@ -125,7 +125,6 @@ export default function Reveal({ fen, orientation, kind, commit, showGameMove = 
     orig: a.from,
     dest: a.to,
     brush: BRUSH[a.role],
-    hilite: true,
     ...(stage ? { width: a.role === 'held' ? 12 : 10 } : {}),
     ...(stage && !seen ? entrance(chosenMove?.slice(0, 4) === `${a.from}${a.to}`, watched) : {}),
   }))

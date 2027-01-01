@@ -65,8 +65,9 @@
 .stage [data-answer='blunder'] { --tone: var(--red); }
 .stage [data-answer='took'] { --tone: var(--blue); }
 .opened { position: absolute; z-index: 6; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.opened path { fill: var(--tone); stroke: #17100b; stroke-width: .035; stroke-linejoin: miter; animation: reach 380ms var(--ease-out) both; }
-.opened path + path { animation-delay: 260ms; }
+.opened polygon { fill: var(--tone); fill-opacity: .85; animation: reach 380ms var(--ease-out) both; }
+.opened polygon + polygon { animation-delay: 260ms; }
+.opened polygon[data-answer='miss'] { fill: #12110f; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes reach { from { opacity: 0; transform: scale(.55); } }
 
@@ -157,7 +158,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .opened path { animation: fade 200ms linear both; }
+  .opened polygon { animation: fade 200ms linear both; }
   .bar b, .level[data-answer='blunder'] b { transition: none; }
   :is(.press, .retry):not(:disabled):active { transform: none; }
 }

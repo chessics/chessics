@@ -18,8 +18,8 @@ const ChessBoard = dynamic(() => import('@/components/workbench/ChessBoard'), { 
 const LOST = 68, FROM = 46, BEAT = 130
 const NO_SHAPES: [] = []
 const BETTER = [
-  { orig: 'a7', dest: 'e3', brush: 'mistake', width: 5 },
-  { orig: 'h8', dest: 'g8', brush: 'better', hilite: true },
+  { orig: 'a7', dest: 'e3', brush: 'mistake', weight: 0.7 },
+  { orig: 'h8', dest: 'g8', brush: 'better' },
 ]
 const score = (chance: number) => Math.round(Math.log(100 / chance - 1) / .00368208)
 

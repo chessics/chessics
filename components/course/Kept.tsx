@@ -12,7 +12,6 @@ import { play } from '@/lib/course/landing-square'
 import { couldAlready, letNow } from '@/lib/course/lets'
 import { chapterDoor } from '@/lib/course/place'
 import type { ChapterSteps, TryPosition } from '@/lib/course/steps'
-import { ARROW } from './GameBoards'
 import { Board } from './shared'
 import { Station } from './Station'
 import { usePlaces } from './usePlaces'
@@ -23,10 +22,9 @@ export function keptNow(p: TryPosition, { chapter, yours, game }: CourseAnswer):
   return yours ? [{ fen: p.fen, color: p.color, moveNumber: p.moveNumber, yours: drawn(yours), game: game.repeats ? { ...drawn(game), ...letNow(chapter, p.fen, game.san, game.reply?.san ?? null) } : null, ...lastNow(chapter, p.fen, p.lastMove) }] : []
 }
 
-const red = (m: Way): BoardShape => ({ orig: m.from, dest: m.to, brush: 'mistake', width: ARROW })
-const near = ({ from, to }: Way) => Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) < 2 && Math.abs(Number(from[1]) - Number(to[1])) < 2
-const blue = (m: Way): BoardShape => ({ orig: m.from, dest: m.to, brush: 'held', width: near(m) ? ARROW * 0.6 : ARROW })
-const pale = (m: Way): BoardShape => ({ orig: m.from, dest: m.to, brush: 'unchecked', width: ARROW })
+const red = (m: Way): BoardShape => ({ orig: m.from, dest: m.to, brush: 'mistake' })
+const blue = (m: Way): BoardShape => ({ orig: m.from, dest: m.to, brush: 'held' })
+const pale = (m: Way): BoardShape => ({ orig: m.from, dest: m.to, brush: 'unchecked' })
 interface Way {
   from: string
   to: string
@@ -104,7 +102,7 @@ function KeptBoards({ boards, at, played, onShow }: { boards: readonly KeptBoard
         {boards.map((b, i) => (
           <li key={b.fen} style={{ ['--i' as string]: i } as CSSProperties}>
             <button type="button" aria-pressed={i === at} aria-label={`Show ${b.moveNumber}${b.yours.san}`} onClick={() => onShow(i)}>
-              <Board fen={b.fen} color={b.color} coordinates={false} shapes={[{ ...blue(b.yours), width: near(b.yours) ? ARROW : ARROW * 2 }]} label="" />
+              <Board fen={b.fen} color={b.color} coordinates={false} shapes={[{ ...blue(b.yours), weight: 1.3 }]} label="" />
             </button>
           </li>
         ))}
@@ -172,7 +170,7 @@ export function useSeen(b: PathBoard | undefined, theirs: boolean): { board: Rea
   const move = `${b.moveNumber}${b.san}`
   const after = theirs && b.lastMove ? `their ${theirNumber(b.moveNumber)}${b.lastMove.san} and your ${move}` : move
   return {
-    board: <PlayedStage id={id} color={b.color} text={b.after} played={played} label={`Your game after ${after}, from ${b.color}'s side. Red is your move${b.threat ? ', and the pale arrow is what they can play' : ''}.`} />,
+    board: <PlayedStage id={id} color={b.color} text={b.after} played={played} label={`Your game after ${after}, from ${b.color}'s side. Red is your move${b.threat ? ', and the dark arrow is what they can play' : ''}.`} />,
     words: <SeenMove board={b} theirs={theirs} late={!played.frame.shapes.some(s => s.brush === 'mistake')} />,
   }
 }
@@ -252,7 +250,7 @@ export function NextPanel({ next, base, rule }: { next: NextChapter | null; base
     <Panel row={[`Next: chapter ${next.n}`, next.habit]}>
       {b ? (
         <Link href={door.href} tabIndex={-1} aria-hidden="true">
-          <Board fen={b.fen} color={b.color} coordinates={false} shapes={[{ ...red(b), width: ARROW * 1.6 }, ...(b.reply ? [{ ...pale(b.reply), width: ARROW * 1.6 }] : [])]} label="" />
+          <Board fen={b.fen} color={b.color} coordinates={false} shapes={[{ ...red(b), weight: 1.3 }, ...(b.reply ? [{ ...pale(b.reply), weight: 1.3 }] : [])]} label="" />
         </Link>
       ) : null}
     </Panel>

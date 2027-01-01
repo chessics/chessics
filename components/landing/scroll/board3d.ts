@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { outline } from '@/lib/board/arrows'
 import { bishopGeo, kingGeo, pawnGeo, queenGeo, rookGeo } from './staunton'
 import occlusion from './data/occlusion.json'
 import { knightGeo } from './knight'
@@ -60,33 +61,9 @@ function shadowTexture(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c)
 }
 
-function arrowGeometry(a: [number, number], b: [number, number], t: number, width = 0.2, head = 0.46): THREE.BufferGeometry {
-  const dx = b[0] - a[0]
-  const dz = b[1] - a[1]
-  const full = Math.hypot(dx, dz) - 0.16
-  const shaftFull = Math.max(0.0001, full - head)
-  const ts = Math.min(1, t / 0.72)
-  const th = Math.max(0, Math.min(1, (t - 0.72) / 0.28))
-  const shaft = Math.max(0.0001, shaftFull * ts)
-  const hw = width / 2
-  const s = new THREE.Shape()
-  s.moveTo(0, -hw)
-  s.lineTo(shaft, -hw)
-  if (th > 0) {
-    const headW = width * 2.4 * th
-    s.lineTo(shaft, -Math.max(hw, headW / 2))
-    s.lineTo(shaft + head * th, 0)
-    s.lineTo(shaft, Math.max(hw, headW / 2))
-  } else {
-    s.lineTo(shaft + hw * 0.6, 0)
-  }
-  s.lineTo(shaft, hw)
-  s.lineTo(0, hw)
-  const g = new THREE.ShapeGeometry(s)
-  g.rotateX(Math.PI / 2)
-  g.rotateY(-Math.atan2(dz, dx))
-  g.translate(a[0], 0, a[1])
-  return g
+function arrowGeometry(from: string, to: string, t: number): THREE.BufferGeometry {
+  const g = new THREE.ShapeGeometry(new THREE.Shape(outline(from, to, 'white', { t, straight: true }).map(([x, y]) => new THREE.Vector2(x - 4, y - 4))))
+  return g.rotateX(Math.PI / 2)
 }
 
 function kingHighlight() {
@@ -320,8 +297,6 @@ export async function createBoardScene(canvas: HTMLCanvasElement, pieces: ProofP
     scene.add(f)
     return { f }
   })
-  const pA = squareXZ(marks.played[0])
-  const pB = squareXZ(marks.played[1])
   const pool = (sqs: string[]) => {
     const pts = sqs.map(squareXZ)
     const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length
@@ -434,7 +409,7 @@ export async function createBoardScene(canvas: HTMLCanvasElement, pieces: ProofP
     const pt = q(cur.played)
     if (pt !== drawn.played) {
       playedMesh.geometry.dispose()
-      playedMesh.geometry = pt > 0.005 ? arrowGeometry(pA, pB, pt) : new THREE.BufferGeometry()
+      playedMesh.geometry = pt > 0.005 ? arrowGeometry(marks.played[0], marks.played[1], pt) : new THREE.BufferGeometry()
       drawn.played = pt
     }
     const ft = q(cur.fork)
@@ -442,7 +417,7 @@ export async function createBoardScene(canvas: HTMLCanvasElement, pieces: ProofP
       marks.forks.forEach(([from, to], i) => {
         const { f } = forkMeshes[i]
         f.geometry.dispose()
-        f.geometry = ft > 0.005 ? arrowGeometry(squareXZ(from), squareXZ(to), ft) : new THREE.BufferGeometry()
+        f.geometry = ft > 0.005 ? arrowGeometry(from, to, ft) : new THREE.BufferGeometry()
       })
       drawn.fork = ft
     }

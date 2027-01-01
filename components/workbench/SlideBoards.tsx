@@ -37,7 +37,7 @@ export default memo(function SlideBoards({ moves, orientation, rootPly, terminal
           <div className="board-placeholder aspect-square w-full overflow-hidden" role="img"
             aria-label={`Before ${move.san}, arrow from ${move.from} to ${move.to}, ${orientation} at the bottom.`}>
             <ChessBoard fen={move.fen} orientation={orientation} size="100%" viewOnly coordinates={false}
-              shapes={[{ orig: move.from, dest: move.to, brush, hilite: true }]} />
+              shapes={[{ orig: move.from, dest: move.to, brush }]} />
           </div>
         </figure>
       ))}

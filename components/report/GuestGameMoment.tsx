@@ -26,7 +26,7 @@ export default function GuestGameMoment({ game, preview }: Pick<GuestGameRow, 'g
             orientation={game.user_color}
             viewOnly
             size="100%"
-            shapes={[{ orig: from, dest: to, brush: moment.kind === 'won' ? 'held' : 'mistake', hilite: true }]}
+            shapes={[{ orig: from, dest: to, brush: moment.kind === 'won' ? 'held' : 'mistake' }]}
           />
         </div>
       )}

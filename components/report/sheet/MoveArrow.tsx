@@ -1,17 +1,18 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { arrowOf, cornerOf } from '@/lib/board/marks'
+import { GRAPHITE, outline, RED, SEEN } from '@/lib/board/arrows'
+import { cornerOf } from '@/lib/board/marks'
 import { prefersReducedMotion } from '@/lib/motion'
 
 type Side = 'white' | 'black'
 
-export const SEEN = 0.8
-export const TONE = { yours: '#d6344f', theirs: '#12110f',  mine: '#f3ede2' } as const
+export { SEEN }
+export const TONE = { yours: RED, theirs: GRAPHITE,  mine: GRAPHITE } as const
 export const GROW_MS = 360
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
-const points = (from: string, to: string, side: Side, t = 1) => arrowOf({ from, to }, side, t).map((p) => p.map((n) => n.toFixed(3)).join(',')).join(' ')
+const points = (from: string, to: string, side: Side, t = 1) => outline(from, to, side, { t }).map((p) => p.map((n) => n.toFixed(3)).join(',')).join(' ')
 
 export default function MoveArrow({ from, to, side, tone, still = false }: { from: string; to: string; side: Side; tone: keyof typeof TONE; still?: boolean }) {
   const el = useRef<SVGPolygonElement>(null)
@@ -36,7 +37,7 @@ export function paintArrow(ctx: CanvasRenderingContext2D, square: number, from: 
   ctx.save()
   ctx.scale(square, square)
   ctx.beginPath()
-  arrowOf({ from, to }, side).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+  outline(from, to, side).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
   ctx.closePath()
   ctx.globalAlpha = SEEN
   ctx.fillStyle = TONE[tone]

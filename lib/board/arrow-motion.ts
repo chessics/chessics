@@ -1,81 +1,71 @@
+import { arrowPoints, brushOf, type ArrowShape } from '@/lib/board/arrows'
 import { prefersReducedMotion } from '@/lib/motion'
 
 export type ArrowEntrance = 'draw' | 'ink'
 
-export interface EnteringArrow {
-  orig: string
-  dest?: string
-  enter?: ArrowEntrance
-  wait?: number
+export interface Arriving {
+  group: SVGGElement
+  shape: ArrowShape & { enter?: ArrowEntrance; wait?: number }
+  shared: boolean
 }
 
-const PENCIL = '#f3ede2'
+export interface Run extends Arriving {
+  start: number
+  duration: number
+}
 
 export function easeOut(t: number): number {
   return 1 - Math.pow(1 - t, 3)
 }
 
-export function lineEnd(from: number, to: number, t: number): number {
-  return from + (to - from) * (0.12 + 0.88 * easeOut(Math.max(0, Math.min(1, t))))
+const DURATION = 320
+const STAGGER = 260
+
+const ms = (group: Element, name: string) => parseFloat(getComputedStyle(group).getPropertyValue(name)) || 0
+
+export function arrivals(added: readonly Arriving[], { duration = DURATION }: { duration?: number } = {}, read: (group: Element, name: string) => number = ms): Run[] {
+  const asked = added.filter(a => a.shape.enter).sort((a, b) => Number(b.shape.enter === 'ink') - Number(a.shape.enter === 'ink'))
+  return [
+    ...asked.map((a, i) => ({ ...a, start: (a.shape.wait ?? 0) + i * STAGGER, duration })),
+    ...added.filter(a => !a.shape.enter).flatMap(a => {
+      const grow = read(a.group, '--arrow-grow')
+      return grow ? [{ ...a, start: read(a.group, '--arrow-wait'), duration: grow }] : []
+    }),
+  ]
 }
 
-export function enterArrows(
-  root: HTMLElement,
-  arrows: readonly EnteringArrow[],
-  { duration = 320, stagger = 260, delay = 0 }: { duration?: number; stagger?: number; delay?: number } = {}
-): () => void {
-  const entering = arrows.filter(a => a.enter && a.dest).sort((a, b) => Number(b.enter === 'ink') - Number(a.enter === 'ink'))
-  if (!entering.length || prefersReducedMotion()) return () => {}
-
-  const runs = entering.flatMap((a, i) => {
-    const group = Array.from(root.querySelectorAll('.cg-shapes g[cgHash]')).find(g =>
-      `,${g.getAttribute('cgHash')},`.includes(`,${a.orig},${a.dest},`)
-    )
-    const lines = group ? Array.from(group.querySelectorAll('line')) : []
-    if (!group || !lines.length) return []
-    const main = lines[lines.length - 1]
+export function drawArrows(arrows: readonly Run[], side: 'white' | 'black'): () => void {
+  if (!arrows.length || prefersReducedMotion()) return () => {}
+  const pencil = brushOf('pencil_chosen')
+  const runs = arrows.flatMap(run => {
+    const line = run.group.querySelector('polygon')
+    if (!line) return []
     let under: Element | null = null
-    if (a.enter === 'ink') {
-      under = main.cloneNode() as Element
-      under.setAttribute('stroke', PENCIL)
-      under.setAttribute('opacity', '0.9')
-      under.removeAttribute('marker-end')
-      group.parentNode?.insertBefore(under, group)
+    if (run.shape.enter === 'ink') {
+      under = line.cloneNode() as Element
+      under.setAttribute('fill', pencil.color)
+      run.group.insertBefore(under, line)
     }
-    const ends = lines.map(el => ({
-      el,
-      x1: Number(el.getAttribute('x1')),
-      y1: Number(el.getAttribute('y1')),
-      x2: Number(el.getAttribute('x2')),
-      y2: Number(el.getAttribute('y2')),
-    }))
-    return [{ group: group as SVGGElement, under, ends, start: delay + (a.wait ?? 0) + i * stagger }]
+    return [{ ...run, line, under, over: false }]
   })
-  if (!runs.length) return () => {}
 
   const place = (run: (typeof runs)[number], t: number) => {
-    run.group.style.visibility = t <= 0 ? 'hidden' : ''
-    for (const e of run.ends) {
-      e.el.setAttribute('x2', String(t >= 1 ? e.x2 : lineEnd(e.x1, e.x2, t)))
-      e.el.setAttribute('y2', String(t >= 1 ? e.y2 : lineEnd(e.y1, e.y2, t)))
-    }
-    if (t >= 1) run.under?.remove()
+    run.line.style.visibility = t <= 0 ? 'hidden' : ''
+    run.line.setAttribute('points', arrowPoints(run.shape, side, t >= 1 ? 1 : easeOut(Math.max(0, t)), run.shared))
+    if (t < 1) return
+    run.over = true
+    run.under?.remove()
   }
 
   runs.forEach(r => place(r, 0))
   const began = performance.now()
   let frame = requestAnimationFrame(function tick(now) {
-    let open = false
-    for (const r of runs) {
-      const t = (now - began - r.start) / duration
-      place(r, t)
-      if (t < 1) open = true
-    }
-    if (open) frame = requestAnimationFrame(tick)
+    for (const r of runs) if (!r.over) place(r, (now - began - r.start) / r.duration)
+    if (runs.some(r => !r.over)) frame = requestAnimationFrame(tick)
   })
   return () => {
     cancelAnimationFrame(frame)
-    runs.forEach(r => place(r, 1))
+    runs.forEach(r => r.over || place(r, 1))
   }
 }
 

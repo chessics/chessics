@@ -58,16 +58,13 @@
   :is(.course-stage, .course-board) .cg-wrap coords.ranks coord { padding-top: 2px; }
 }
 
-:is(.course-stage, .course-board) .cg-shapes { opacity: 0.85; }
-
 @media (prefers-reduced-motion: no-preference) {
-  :is(.course-stage, .course-board) .cg-shapes line { stroke-dasharray: 12 14; animation: course-draw 340ms cubic-bezier(0.77, 0, 0.175, 1) both; }
-  :is(.course-stage, .course-board) .cg-shapes g:nth-child(2) > line { animation-delay: 200ms; }
-  :is(.course-stage, .course-board) .cg-shapes circle { transform-box: fill-box; transform-origin: center; animation: course-ring 320ms cubic-bezier(0.23, 1, 0.32, 1) both; }
-  :is(.course-stage, .course-board) .cg-shapes g:nth-child(n + 3) > circle { animation-delay: 420ms; }
-  @keyframes course-draw { from { stroke-dashoffset: 13; marker-end: none; } }
+  :is(.course-stage, .course-board) .board-arrows { --arrow-grow: 340ms; }
+  :is(.course-stage, .course-board) .board-arrows g:nth-child(2) { --arrow-wait: 200ms; }
+  :is(.course-stage, .course-board) .board-arrows circle { transform-box: fill-box; transform-origin: center; animation: course-ring 320ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+  :is(.course-stage, .course-board) .board-arrows g:nth-child(n + 3) > circle { animation-delay: 420ms; }
   @keyframes course-ring { from { opacity: 0; transform: scale(1.35); } }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.course-stage, .course-board) .cg-shapes :is(line, circle) { animation: course-fade 200ms both !important; }
+  :is(.course-stage, .course-board) .board-arrows :is(polygon, circle) { animation: course-fade 200ms both !important; }
 }

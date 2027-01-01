@@ -93,8 +93,8 @@
 .ch-was b { font: 500 17px/1.5 var(--font-mono, 'JetBrains Mono', ui-monospace, monospace); }
 .ch-was b.is-played { color: var(--blunder); }
 .ch-was b.is-held { color: var(--held); }
-.ch-stage .cg-shapes g:has(> line[stroke='#d6344f']) { transition: opacity 240ms var(--ls-out); }
-.ch-stage.is-rest .cg-shapes g:has(> line[stroke='#d6344f']) { opacity: 0.45; }
+.ch-stage .board-arrows g[data-brush='mistake'] { transition: opacity 240ms var(--ls-out); }
+.ch-stage.is-rest .board-arrows g[data-brush='mistake'] { opacity: 0.45; }
 .ch-was + .ch-then { margin-top: 26px; }
 .ch-then dd { font-size: 24px; line-height: 1.32; }
 
@@ -131,12 +131,12 @@
   .is-next { animation: course-fade 260ms var(--ls-out) 500ms both; }
   @keyframes ch-empty { from { opacity: 1; } }
   .ch-end li { animation: ls-in 280ms var(--ls-out) calc(var(--i) * 50ms) both; }
-  .ch-end .cg-shapes g > line { animation-delay: 700ms; }
-  .ch-end .cg-shapes g:nth-child(2) > line { animation-delay: 1500ms; }
+  .ch-end .board-arrows g { --arrow-wait: 700ms; }
+  .ch-end .board-arrows g:nth-child(2) { --arrow-wait: 1500ms; }
   .ch-more li { animation: ch-deal 320ms var(--ls-out) calc(120ms + var(--i) * 70ms) both; }
-  :is(.ch-more, .ch-then-board) .cg-shapes g > line { animation: none; }
+  :is(.ch-more, .ch-then-board) .board-arrows { --arrow-grow: 0; }
   @keyframes ch-deal { from { opacity: 0; transform: translateX(-14px); } }
-  .ch-stage .cg-shapes g:nth-child(n) > line { animation-delay: 0ms; }
+  .ch-stage .board-arrows g:nth-child(n) { --arrow-wait: 0ms; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -178,7 +178,6 @@
   .ch-kept > * { max-width: max(240px, 100svh - 372px); }
   .ch-more { margin-top: 14px; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: var(--g, 6px); }
   .ch-more button::before { inset: -7px 0 auto; width: auto; height: 3px; }
-  .ch-more .cg-shapes line { stroke-width: 0.3; }
 }
 @media (max-width: 639px) and (min-height: 501px) {
   .ls-station:has(.ch-was) { --w: calc(100vw - 32px); --g: 6px; --of: 4; --under: 0px; height: calc(100svh - 86px); grid-template-rows: max-content minmax(calc(180px + var(--under)), calc(var(--w) + var(--under))) 1fr auto; }

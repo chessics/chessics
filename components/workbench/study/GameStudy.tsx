@@ -296,11 +296,11 @@ export default function GameStudy({
   const slipMove = useMemo(() => (mode === 'better' || stage.drew) && focus > 0 ? moveOn(moves[focus - 1].fen_before, moves[focus - 1].san) : null, [mode, stage.drew, focus, moves])
   const shapes = useMemo(
     () => lit.shapesWith([
-      ...(stage.drew && slipMove ? [{ orig: slipMove.from, dest: slipMove.to, brush: 'mistake', width: 8 }] : []),
+      ...(stage.drew && slipMove ? [{ orig: slipMove.from, dest: slipMove.to, brush: 'mistake' }] : []),
       ...(mineHere ? [{ orig: mineHere.from, dest: mineHere.to, brush: 'unchecked' }] : []),
       ...(mode === 'better' && better ? [
-        ...(slipMove ? [{ orig: slipMove.from, dest: slipMove.to, brush: 'mistake', width: 5 }] : []),
-        { orig: better.from, dest: better.to, brush: 'better', hilite: true },
+        ...(slipMove ? [{ orig: slipMove.from, dest: slipMove.to, brush: 'mistake', weight: 0.7 }] : []),
+        { orig: better.from, dest: better.to, brush: 'better' },
       ] : []),
       ...(ghost ? [{ orig: ghost.from, dest: ghost.to, brush: 'thread' }] : []),
     ]),

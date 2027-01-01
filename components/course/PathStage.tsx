@@ -4,7 +4,6 @@ import { useLayoutEffect, useMemo, useRef, useEffect } from 'react'
 import { cropOf, played, type Crop } from '@/lib/course/crop'
 import type { PathBoard } from '@/lib/course/path-boards'
 import { prefersReducedMotion } from '@/lib/motion'
-import { ARROW } from './GameBoards'
 import { Whole } from './Crop'
 import { Board } from './shared'
 import { usePlayed, type PlayFrame } from './usePlayed'
@@ -22,8 +21,8 @@ const FLY = 'cubic-bezier(0.23, 1, 0.32, 1)'
 const useDrawnEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 export function pathFrames(b: PathBoard, theirs: boolean, flown: boolean): PlayFrame[] {
-  const red = { orig: b.from, dest: b.to, brush: 'mistake', width: ARROW }
-  const pale = b.threat && { orig: b.threat.from, dest: b.threat.to, brush: 'unchecked', width: ARROW }
+  const red = { orig: b.from, dest: b.to, brush: 'mistake' }
+  const pale = b.threat && { orig: b.threat.from, dest: b.threat.to, brush: 'unchecked' }
   const move = { from: b.from, to: b.to }
   const both = [red, ...(pale ? [pale] : [])]
   const first = flown ? FLIGHT_MS + 120 : 600
@@ -64,7 +63,7 @@ export default function PathStage({ board: b, press, theirs = false, example = f
           shapes={frame.shapes}
           quick={frame.cut}
           onReady={onReady}
-          label={`${example ? 'An example' : 'Your game'} after ${b.moveNumber}${b.san}, from ${b.color}'s side. Red is your move${b.threat ? ', and the pale arrow is what they can play' : ''}.`}
+          label={`${example ? 'An example' : 'Your game'} after ${b.moveNumber}${b.san}, from ${b.color}'s side. Red is your move${b.threat ? ', and the dark arrow is what they can play' : ''}.`}
         />
       </div>
       <div className="cp-fliers" ref={fliers} aria-hidden="true" />

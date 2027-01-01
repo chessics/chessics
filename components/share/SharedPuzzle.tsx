@@ -236,7 +236,7 @@ function ShareReveal({
   size: number
   verdictRef: React.RefObject<HTMLParagraphElement | null>
 }) {
-  const arrowShapes: BoardShape[] = answer.arrows.map(a => ({ orig: a.from, dest: a.to, brush: BRUSH[a.role], hilite: true }))
+  const arrowShapes: BoardShape[] = answer.arrows.map(a => ({ orig: a.from, dest: a.to, brush: BRUSH[a.role] }))
   const shapes = withLitSquares(arrowShapes, squaresNamed(answer.sentence))
   const chosenSan = sanOfUci(share.fen, answer.chosen_move)
   const sanFor = (role: keyof typeof BRUSH) =>

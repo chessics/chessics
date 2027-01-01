@@ -118,7 +118,7 @@ export default function SessionEnd({ openLoop, summary, onAgain, size = 560, rep
                     size={heldBoardSize(locked.length, size)}
                     coordinates={false}
                     viewOnly
-                    shapes={[{ orig: l.move.slice(0, 2), dest: l.move.slice(2, 4), brush: 'held', hilite: true }]}
+                    shapes={[{ orig: l.move.slice(0, 2), dest: l.move.slice(2, 4), brush: 'held' }]}
                   />
                   <figcaption>
                     <span className="locked-move">{sanOf(l.fen, l.move)}</span>

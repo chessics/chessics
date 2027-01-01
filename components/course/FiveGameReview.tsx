@@ -20,8 +20,7 @@ function Uncounted({ hit, game }: { hit: UncountedMove; game: number }) {
       <div className="rv-pair">
         <figure>
           <StaticBoard fen={hit.fen_before} orientation={side} coords label={`Before ${played}, from ${side}’s side, with the move drawn`}
-            className="[&_[data-arrow]_path]:stroke-current [&_[data-arrow]_polygon]:fill-current"
-            arrows={[{ from: move.from, to: move.to, kind: 'played' }]} />
+            arrows={[{ from: move.from, to: move.to, kind: 'other' }]} />
           <figcaption>Before <b>{played}</b></figcaption>
         </figure>
         <figure>

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
-import { arrowPath } from '@/components/landing/scroll/StaticBoard'
+import { arrowPoints } from '@/lib/board/arrows'
 import { cell, cropOf, lostOn, piecesOf, played, within, type Placed } from '@/lib/course/crop'
 import type { PathBoard } from '@/lib/course/path-boards'
 
@@ -33,19 +33,13 @@ export default function Crop({ board: b }: { board: PathBoard }) {
     .join('')
   const [lx, ly] = at(lostOn(b))
   const [cx, cy] = over ? at(over.to) : [0, 0]
-  const arrow = t && arrowPath(t.from, t.to, b.color === 'black')
   return (
     <span className="cp-crop" aria-hidden="true">
       <span className="cp-crop-board cg-wrap" style={{ width: `${800 / n}%`, height: `${800 / n}%`, left: `${(-x / n) * 100}%`, top: `${(-y / n) * 100}%`, ['--n' as string]: n } as CSSProperties}>
         <span className="cp-crop-lit" style={{ left: `${lx * 12.5}%`, top: `${ly * 12.5}%` }} />
         {over && <span className="cp-crop-lit is-theirs" style={{ left: `${cx * 12.5}%`, top: `${cy * 12.5}%` }} />}
         <span className="cp-crop-pieces" dangerouslySetInnerHTML={{ __html: pieces }} />
-        {arrow && (
-          <svg viewBox="0 0 8 8">
-            <path d={arrow.shaft} pathLength={1} />
-            <polygon points={arrow.head} />
-          </svg>
-        )}
+        {t && <svg viewBox="0 0 8 8"><polygon points={arrowPoints({ orig: t.from, dest: t.to, brush: 'unchecked' }, b.color)} /></svg>}
       </span>
     </span>
   )

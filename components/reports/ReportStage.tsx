@@ -198,7 +198,7 @@ export default function ReportStage({ reportId, count, counted, first, children 
   const arrow = shot ? shot.arrow : m?.squares ?? null
   const drawn = !!shot
   const shapes = useMemo<BoardShape[]>(
-    () => (arrow ? [{ orig: arrow[0], dest: arrow[1], brush: 'mistake', hilite: true, width: 10, enter: drawn ? 'draw' : undefined }] : NO_SHAPES),
+    () => (arrow ? [{ orig: arrow[0], dest: arrow[1], brush: 'mistake', enter: drawn ? 'draw' : undefined }] : NO_SHAPES),
     [arrow, drawn],
   )
   const board = shot?.board ?? m?.board ?? game?.end?.board ?? null

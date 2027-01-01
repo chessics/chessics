@@ -87,29 +87,12 @@ main:has(.training-session) {
   color: var(--coord-on-light, #6b4220);
 }
 
-.training-session .cg-shapes {
-  opacity: 0.88;
-}
-
-.training-session [data-stage='answer'] .cg-shapes g[filter] line,
-.training-session .cg-shapes g[cgHash*='unchecked'] g[filter] line {
-  stroke: #1b1a17;
-}
-
-.training-session [data-stage='answer'] .cg-shapes marker[cgKey^='hilite'] path {
-  fill: #1b1a17;
-}
-
-.training-session [data-stage='answer'] .cg-shapes g[cgHash*=',pencil,'] {
-  opacity: 0.6;
-}
-
-.training-session .cg-shapes circle {
+.training-session .board-arrows circle {
   stroke: #f3ede2;
   stroke-width: 0.045;
 }
 
-.training-session [data-stage='reveal'] .cg-shapes circle {
+.training-session [data-stage='reveal'] .board-arrows circle {
   animation: train-fade 260ms 520ms var(--train-swift) both;
 }
 
@@ -498,38 +481,33 @@ main:has(.training-session) {
 }
 
 .training-session .training-swatch {
-  width: 34px;
-  height: 14px;
+  position: relative;
+  width: 40px;
+  height: 20px;
   outline: 0;
   opacity: 1;
-  clip-path: polygon(0 32%, 62% 32%, 62% 0, 100% 50%, 62% 100%, 62% 68%, 0 68%);
+  background: var(--board-light);
 }
 
-.training-session .training-swatch-unchecked,
-.training-session .training-swatch-yours {
-  position: relative;
-  background: #1b1a17;
-}
-
-.training-session .training-swatch-unchecked::before,
-.training-session .training-swatch-yours::before {
+.training-session .training-swatch::before {
   content: '';
   position: absolute;
-  inset: 0;
-  background: #f3ede2;
-  clip-path: polygon(1.5px 42%, 66% 42%, 66% 19%, calc(100% - 3px) 50%, 66% 81%, 66% 58%, 1.5px 58%);
+  inset: 4px 5px;
+  background: #12110f;
+  clip-path: polygon(0 29%, 64% 29%, 64% 0, 100% 50%, 64% 100%, 64% 71%, 0 71%);
 }
 
-:root:not([data-theme='light']) .training-session .training-swatch-unchecked,
-:root:not([data-theme='light']) .training-session .training-swatch-yours {
-  background: #f3ede2;
+.training-session .training-swatch-held::before,
+.training-session .training-swatch-also_held::before {
+  background: var(--arrow-held);
 }
 
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) .training-session .training-swatch-unchecked,
-  :root:not([data-theme='dark']) .training-session .training-swatch-yours {
-    background: #1b1a17;
-  }
+.training-session .training-swatch-also_held::before {
+  inset: 6px 8px;
+}
+
+.training-session .training-swatch-mistake::before {
+  background: var(--arrow-mistake);
 }
 
 .training-session .training-key-move {

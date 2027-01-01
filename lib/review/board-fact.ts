@@ -80,6 +80,11 @@ function pieces(list: readonly Taken[], queen: string): string | null {
 
 export function materialFact(moves: readonly FactMove[], ply: number, color: Color, way: 'lost' | 'won',
   end = followEnd(moves, ply)): { clause: string; ply: number } | null {
+  const fact = materialOver(moves, ply, color, way, end)
+  return fact && { clause: `by move ${Math.ceil(fact.ply / 2)} you had ${way} ${fact.what}`, ply: fact.ply }
+}
+
+export function materialOver(moves: readonly FactMove[], ply: number, color: Color, way: 'lost' | 'won', end: number): { what: string; ply: number } | null {
   const byPly = new Map(moves.map(m => [m.ply_number, m]))
   if (end < followEnd(moves, ply) && play(byPly.get(end + 1))?.captured) return null
   const side = color === 'white' ? 'w' : 'b'
@@ -107,7 +112,14 @@ export function materialFact(moves: readonly FactMove[], ply: number, color: Col
   const [main, back] = way === 'lost' ? [pieces(lost, 'your queen'), pieces(won, 'a queen')] : [pieces(won, 'their queen'), pieces(lost, 'your queen')]
   if (!main || (!back && (way === 'lost' ? won : lost).length > 0)) return null
   const last = open[open.length - 1].ply
-  return { clause: `by move ${Math.ceil(last / 2)} you had ${way} ${main}${back ? ` for ${back}` : ''}`, ply: last }
+  return { what: `${main}${back ? ` for ${back}` : ''}`, ply: last }
+}
+
+export function materialGain(moves: readonly FactMove[], color: Color): number | null {
+  const side = color === 'white' ? 'w' : 'b'
+  const before = material(moves[0]?.fen_before, side)
+  const after = material(moves[moves.length - 1]?.fen_after, side)
+  return before === null || after === null ? null : after - before
 }
 
 export interface Fact { clause: string; when: 'at once' | 'later' | 'also'; ply?: number }

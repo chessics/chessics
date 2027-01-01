@@ -4,17 +4,28 @@ export const POLL_INTERVAL_MS = 2000
 
 export const HIDDEN_POLL_INTERVAL_MS = 15_000
 
+export function pollEveryMs(waitedMs: number): number {
+  if (waitedMs < 60_000) return POLL_INTERVAL_MS
+  return waitedMs < 5 * 60_000 ? 4_000 : 8_000
+}
+
 export function pacedTick(
   tick: () => unknown,
   hidden: () => boolean = () => typeof document !== 'undefined' && document.hidden,
   now: () => number = Date.now
 ): () => void {
   let last = -Infinity
+  let first: number | null = null
+  let failing = false
   return () => {
     const t = now()
-    if (hidden() && t - last < HIDDEN_POLL_INTERVAL_MS - POLL_INTERVAL_MS / 2) return
+    first ??= t
+    const every = hidden() ? HIDDEN_POLL_INTERVAL_MS : failing ? POLL_INTERVAL_MS : pollEveryMs(t - first)
+    if (every > POLL_INTERVAL_MS && t - last < every - POLL_INTERVAL_MS / 2) return
     last = t
-    void tick()
+    void Promise.resolve(tick()).then((answered) => {
+      failing = answered === false
+    })
   }
 }
 
@@ -43,50 +54,52 @@ export interface StatusPoller<T> {
   onGiveUp: (reason: GiveUpReason) => void
 }
 
-export function createStatusPoller<T>(p: StatusPoller<T>): () => Promise<void> {
+export function createStatusPoller<T>(p: StatusPoller<T>): () => Promise<boolean> {
   let failures = 0
   let notFound = 0
   let stopped = false
   let started = 0
   let handled = 0
 
-  const fail = (status: number | null) => {
+  const fail = (status: number | null): false => {
     failures++
     notFound = status === 404 ? notFound + 1 : 0
     const verdict = pollVerdict(status, failures, notFound)
-    if (verdict === 'continue') return
+    if (verdict === 'continue') return false
     stopped = true
     p.onGiveUp(verdict === 'lost' ? 'analysis_lost' : 'status_unreachable')
+    return false
   }
 
   return async () => {
-    if (stopped) return
+    if (stopped) return true
     const tick = ++started
     const stale = () => stopped || tick < handled
     let res: Response
     try {
       res = await p.fetchStatus()
     } catch {
-      return stale() ? undefined : fail(null)
+      return stale() || fail(null)
     }
-    if (stale()) return
+    if (stale()) return true
     if (!res.ok) return fail(res.status)
     let body: T
     try {
       body = (await res.json()) as T
     } catch {
-      return stale() ? undefined : fail(null)
+      return stale() || fail(null)
     }
-    if (stale()) return
+    if (stale()) return true
     handled = tick
     failures = 0
     notFound = 0
     if (statusSaysLost(body)) {
       stopped = true
       p.onGiveUp('analysis_lost')
-      return
+      return true
     }
     if (p.onStatus(body) === 'stop') stopped = true
+    return true
   }
 }
 

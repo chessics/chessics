@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Redis } from '@upstash/redis'
 import { jobIsLost } from '@/lib/sync/job-status'
+import { packJson, unpackJson } from '@/lib/sync/packed'
 
 type Store = Pick<Redis, 'get' | 'set' | 'exists' | 'eval'>
 
@@ -78,16 +79,15 @@ export async function readGuestResult<T extends { sessionToken: string }>(
   redis: Pick<Redis, 'get' | 'set'>,
   token: string
 ): Promise<T | null> {
-  const parse = (raw: unknown) => (typeof raw === 'string' ? JSON.parse(raw) : raw) as T | null
   const own = await redis.get(resultKey(token))
-  if (own) return parse(own)
+  if (own) return unpackJson(own) as T | null
   const leader = await redis.get(pointerKey(token))
   if (typeof leader !== 'string') return null
-  const theirs = parse(await redis.get(resultKey(leader)))
+  const theirs = unpackJson(await redis.get(resultKey(leader))) as T | null
   if (!theirs) return null
   const mine = { ...theirs, sessionToken: token }
   try {
-    await redis.set(resultKey(token), JSON.stringify(mine), { ex: GUEST_TTL_S })
+    await redis.set(resultKey(token), packJson(mine), { ex: GUEST_TTL_S })
   } catch (err) {
     console.error('[guest] shared report not copied; it is still readable:', err)
   }

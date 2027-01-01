@@ -17,7 +17,7 @@ export const AGAIN_BUDGET_MS = 12_000
 
 export interface Step { ply: number; san: string; from: string; to: string; fen_before: string; fen_after: string }
 type Search = (fen: string, how: { depth: number; movetimeMs: number }) => Promise<Found | null>
-interface Scored { cp: number; best: string | null; depth: number }
+interface Scored { cp: number; best: string | null; line: string[]; depth: number }
 
 export function stepsOf(pgn: string): Step[] {
   const game = new Chess()
@@ -27,14 +27,14 @@ export function stepsOf(pgn: string): Step[] {
 
 function overAt(fen: string): Scored | null {
   const board = new Chess(fen)
-  if (board.isCheckmate()) return { cp: board.turn() === 'w' ? -MATE_CP : MATE_CP, best: null, depth: 99 }
-  return board.isStalemate() || board.isInsufficientMaterial() ? { cp: 0, best: null, depth: 99 } : null
+  if (board.isCheckmate()) return { cp: board.turn() === 'w' ? -MATE_CP : MATE_CP, best: null, line: [], depth: 99 }
+  return board.isStalemate() || board.isInsufficientMaterial() ? { cp: 0, best: null, line: [], depth: 99 } : null
 }
 
 function scoreOf(found: Found | null): Scored | null {
   if (!found) return null
   const cp = found.mate !== null ? (found.mate > 0 ? MATE_CP : -MATE_CP) : found.centipawns
-  return cp === null ? null : { cp, best: found.continuationArr[0] ?? null, depth: found.depth }
+  return cp === null ? null : { cp, best: found.continuationArr[0] ?? null, line: found.continuationArr, depth: found.depth }
 }
 
 export interface SoloReview {
@@ -130,10 +130,10 @@ export async function reviewGame(solo: SoloGame, search: Search, { lanes = 1, on
     },
     better: async ply => {
       const step = steps[ply - 1]
-      const best = step && scored.get(step.fen_before)!.best
+      const { best = null, line = [] } = step ? scored.get(step.fen_before)! : {}
       if (!step || !best) return { failed: true }
       const uci = legalUci(step.fen_before, best)
-      return played(step) || !uci ? { none: true } : { uci }
+      return played(step) || !uci ? { none: true } : { uci, line: [uci, ...line.slice(1)] }
     },
   }
 }

@@ -5,6 +5,7 @@ import { toUserEval } from '@/lib/chains/stands-alone'
 import { atLeastAboutEqual, isMateStanding, standing, standingClause, THEY_HAVE_MATE, YOU_HAVE_MATE } from '@/lib/training/reveal'
 import { costFact, followEnd, materialFact, pieceWon, takes, type Fact, type FactMove } from './board-fact'
 import { hadMateInOne } from './board-grade'
+import { betterLine, type BetterLine } from './better-line'
 import { DECIDED_CP, isFault, isSerious, STUDY_INACCURACY } from './grades'
 import type { Slide } from './slide'
 import type { KeyMoment } from './key-moment'
@@ -225,14 +226,21 @@ function readPlain(moves: readonly StudyMove[], ply: number, color: Color | null
   return { ...base, sentence: reviewStanding(changeSentence(r, own, fact, worse)) }
 }
 
-export function betterSentence(moves: readonly StudyMove[], ply: number, color: Color | null, san: string, same = false): string | null {
+export function betterSentence(moves: readonly StudyMove[], ply: number, color: Color | null, san: string, same = false, why: string | null = null): string | null {
   const r = read(moves.find(m => m.ply_number === ply), color)
   if (!r) return null
+  if (why) return `Better was ${san}, ${why}.`
   if (san.endsWith('#')) return `Better was ${san}, which is mate.`
   const what = takes(r.move.fen_before, san)
   const kept = standing(r.before)
   const still = same && kept !== standing(r.after) ? `: ${reviewStanding(standingClause(kept, 'would')).replace("you'd", 'you’d still')}` : ''
   return `Better was ${san}${what ? `, ${what}` : ''}${still}.`
+}
+
+export function betterLineOf(moves: readonly StudyMove[], ply: number, color: Color | null, line: readonly string[] | undefined): BetterLine | null {
+  const r = read(moves.find(m => m.ply_number === ply), color)
+  if (!r || !color || !line) return null
+  return betterLine(moves, ply, color, line, { end: answerable(moves, r, color), mated: standing(r.before) !== THEY_HAVE_MATE && standing(r.after) === THEY_HAVE_MATE })
 }
 
 export interface Verdict { text: string; name: string | null; ply: number | null }

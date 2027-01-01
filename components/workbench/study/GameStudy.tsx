@@ -13,7 +13,7 @@ import { reviewSlides } from '@/lib/review/slide'
 import { evalWords } from '@/lib/review/eval-words'
 import { withGrades } from '@/lib/review/grades'
 import { keyMoment } from '@/lib/review/key-moment'
-import { betterSentence, gradeGroups, howItEnded, isOwn, keyPlies, moveLabel, moveMarks, readMove, verdict, type GradeGroup } from '@/lib/review/moments'
+import { betterLineOf, betterSentence, gradeGroups, howItEnded, isOwn, keyPlies, moveLabel, moveMarks, readMove, verdict, type GradeGroup } from '@/lib/review/moments'
 import { REVIEW_KEY_HINT, reviewKeyAction } from '@/lib/review/review-keys'
 import type { BetterMove } from '@/lib/review/better-move'
 import { askBetterMoveAt } from '@/lib/review/ask-better-move'
@@ -48,10 +48,11 @@ const REST_MS = 170
 interface Stage {
   ply: number
   focus: number
-  mode: 'after' | 'moving' | 'before' | 'better' | 'following' | 'thread'
+  mode: 'after' | 'moving' | 'before' | 'better' | 'line' | 'following' | 'thread'
   stamped: boolean
   played?: boolean
   via?: number
+  step?: number
   drew?: boolean
 }
 const still = (ply: number): Stage => ({ ply, focus: ply, mode: 'after', stamped: false })
@@ -228,7 +229,7 @@ export default function GameStudy({
   }, [go, ply, total, view, exercise])
 
   const at = ply > 0 ? moves[ply - 1] : null
-  const fen = at?.fen_after ?? moves[0]?.fen_before ?? START
+  const fenHere = at?.fen_after ?? moves[0]?.fen_before ?? START
   const cp = at ? at.eval_after : moves[0]?.eval_before ?? null
   const rawWords = evaluated ? evalWords(cp, color) : null
   const words = rawWords && reviewStanding(rawWords)
@@ -244,11 +245,19 @@ export default function GameStudy({
   const slip = !!askBetterMove && focus > 0 && isOwn(focus, color) && !!marks.get(focus)?.stop && kind !== 'chance' && kind !== 'lead'
   const answer = slip ? found[focus] : undefined
   const better = useMemo(() => answer && answer !== 'asking' && 'uci' in answer ? moveOn(moves[focus - 1].fen_before, answer.uci) : null, [answer, moves, focus])
+  const then = useMemo(() => answer && answer !== 'asking' && 'uci' in answer ? betterLineOf(moves, focus, color, answer.line) : null, [answer, moves, focus, color])
+  const playLine = () => {
+    hush()
+    const at = focus
+    const step = (k: number) => setStage({ ply: at - 1, focus: at, mode: 'line', stamped: false, step: k })
+    step(1)
+    for (let k = 2; k <= then!.moves.length; k++) timers.current.push(window.setTimeout(() => step(k), STEP_MS * (k - 1)))
+  }
   const showBetter = (at: number) => { hush(); setStage({ ply: at - 1, focus: at, mode: 'better', stamped: false }) }
   const latest = useRef(stage)
   latest.current = stage
   const pressBetter = async (arriving = false) => {
-    if (mode === 'better') { go(focus); return }
+    if (mode === 'better' || mode === 'line') { go(focus); return }
     if (better) { showBetter(focus); return }
     if (!stage.drew) go(focus)
     const asked = focus
@@ -266,12 +275,18 @@ export default function GameStudy({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
   }, [])
   const betterHere: Better | null = slip ? {
-    state: mode === 'better' && better ? 'shown' : answer === 'asking' ? 'asking' : answer && 'none' in answer ? 'none' : answer && 'failed' in answer ? 'failed' : 'ready',
+    state: (mode === 'better' || mode === 'line') && better ? 'shown' : answer === 'asking' ? 'asking' : answer && 'none' in answer ? 'none' : answer && 'failed' in answer ? 'failed' : 'ready',
     sentence: better && (mine?.san === better.san && focus === door ? `Your ${better.san} was the better move.`
-      : mine && focus === door ? `The engine’s move was ${better.san}. You chose ${mine.san}.` : betterSentence(moves, focus, color, better.san, guest)), press: () => void pressBetter(),
+      : mine && focus === door ? `The engine’s move was ${better.san}. You chose ${mine.san}.` : betterSentence(moves, focus, color, better.san, guest, then?.why)), press: () => void pressBetter(),
     lead: !!stage.drew,
   } : null
   const lit = useLitSquares()
+  const lineAt = mode === 'line' && then ? then.moves[(stage.step ?? 1) - 1] : null
+  const fen = lineAt?.fen_after ?? fenHere
+  const lineMove = useMemo((): [string, string] | null => {
+    const made = lineAt && moveOn(lineAt.fen_before, lineAt.san)
+    return made ? [made.from, made.to] : null
+  }, [lineAt])
   const threadRoot = mode === 'thread' ? focus : stage.via ?? null
   const ghost = useMemo(() => {
     const root = threadRoot !== null ? moves[threadRoot - 1] : null
@@ -305,7 +320,7 @@ export default function GameStudy({
     ? moves.find(m => m.fen_after === replyExercise.prompt.fen && m.san === replyExercise.prompt.turningSan)?.ply_number ?? null : null
 
   const result = howItEnded(game.result, game.pgn, moves[total - 1]?.san ?? null)
-  const played = mode !== 'following' && mode !== 'thread' ? [] : moves.slice(focus, ply)
+  const played = (mode === 'line' ? then?.moves.slice(0, stage.step) ?? [] : mode !== 'following' && mode !== 'thread' ? [] : moves.slice(focus, ply))
     .map((m, i) => i === 0 || m.ply_number % 2 ? moveLabel(m.ply_number, m.san) : m.san)
   const facts: Array<[string, string]> = []
   if (game.played_at) facts.push(['Played', new Date(game.played_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone })])
@@ -340,7 +355,7 @@ export default function GameStudy({
         </nav>
 
         <div className="study-stage" ref={squares}>
-          <StudyBoard fen={fen} orientation={orientation} lastMove={lastMove} shapes={shapes} badge={badge} thread={!!marks.get(focus)?.thread} theirs={!!marks.get(focus)?.theirs} stamped={stamped} played={!!stage.played} cp={cp} words={words} />
+          <StudyBoard fen={fen} orientation={orientation} lastMove={lineMove ?? lastMove} shapes={shapes} badge={badge} thread={!!marks.get(focus)?.thread} theirs={!!marks.get(focus)?.theirs} stamped={stamped} played={!!stage.played} cp={cp} words={words} />
         </div>
 
         <GameLine moves={moves} color={color} ply={ply} focus={focus} marks={lineMarks} segment={segment} tracing={mode === 'thread'} words={words} onScrub={scrub} onSettle={settle} onMark={openMove} />
@@ -365,6 +380,7 @@ export default function GameStudy({
               onClear={() => { setPicked(null); if (moments.length && !moments.includes(focus)) present(moments[0]) }}
               better={betterHere}
               guest={guest} following={followed > 0 ? mode === 'following' || mode === 'thread' : null} line={played} onFollow={follow}
+              then={(mode === 'better' || mode === 'line') && then ? { on: mode === 'line', play: playLine } : null}
               thread={!!marks.get(focus)?.thread}
               slide={reading.slide ? {
                 role: reading.slide.role, via: stage.via ?? null,

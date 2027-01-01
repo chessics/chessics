@@ -5,7 +5,7 @@ import { isOwn } from './moments'
 import type { BoardMove } from './board-grade'
 import type { Color } from '@/lib/supabase/types'
 
-export type BetterMove = { uci: string } | { none: true } | { failed: true }
+export type BetterMove = { uci: string; line?: string[] } | { none: true } | { failed: true }
 export type AskBetterMove = (ply: number) => Promise<BetterMove>
 
 export const BETTER_MOVE_BUDGET_MS = 9000

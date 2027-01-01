@@ -42,7 +42,7 @@ export default function AnalysisSection({ state }: { state: AccountState }) {
           <SwitchRow
             id="import"
             label="Find new games"
-            hint={prefs.import === 'on' ? 'Looks for games you just played whenever you open Chessics.' : 'Off. “Check for new games” in your library still works.'}
+            hint={prefs.import === 'on' ? 'Looks for new games when you open Chessics, and for 30 days after.' : 'Off. “Check for new games” in your library still works.'}
             checked={prefs.import === 'on'}
             onChange={(on) => setPref('import', on ? 'on' : 'off')}
           />

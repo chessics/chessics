@@ -21,7 +21,7 @@ const SECTIONS: ReadonlyArray<{ heading: string; before?: ReactNode; lines?: rea
     lines: [
       ['Your login', 'Your email address and password. The sign-in service stores the password scrambled, so nobody at Chessics can read it. It also notes the internet address and browser of each sign-in.'],
       ['Your chess names', 'The Chess.com and Lichess usernames you analyze or link.'],
-      ['Your games', 'The moves, date, result, clock times and opening, and both players’ usernames and ratings.'],
+      ['Your games', 'The moves, date, result, clock times and opening, and both players’ usernames and ratings. New games are brought in when you visit, and for 30 days after, so they can be reviewed before you come back.'],
       ['What the engine found', 'The score of each move, your mistakes and your reports.'],
       ['Your training', 'The moves you draw and play in training, the course and play-outs, whether they were right, and how long an answer took.'],
       ['Your settings', 'So they follow you to your other devices.'],

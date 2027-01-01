@@ -14,6 +14,7 @@ import {
 } from '@/lib/import/account'
 import { IMPORT_STREAM_TYPE, type ImportEvent } from '@/lib/import/stream'
 import { IMPORT_BUDGET_MS } from '@/lib/import/run'
+import { AROUND_S, visitedKey } from '@/lib/import/background'
 
 export const maxDuration = 30
 
@@ -70,6 +71,8 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const limit = await checkLimits([{ rule: RATE_LIMITS.gameImport, key: userKey(user.id) }])
   if (!limit.allowed) return tooManyRequests(limit)
+
+  await redis.set(visitedKey(user.id), String(startedAt), { ex: AROUND_S }).catch((err) => console.error('[import] visit not noted:', err))
 
   const named = await namedAccount(req)
   if (named === 'invalid') return NextResponse.json({ error: 'invalid_username' }, { status: 400 })

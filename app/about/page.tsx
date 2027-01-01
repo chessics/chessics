@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { CONTACT_EMAIL, SITE_DESCRIPTION } from '@/lib/site'
 import ChessBoard from '@/components/workbench/ChessBoard'
 import example from '@/app/example/example-report.json'
-import type { EvidenceBoard } from '@/lib/diagnosis/finding'
+import { exampleBoard, type ExampleReport } from '@/lib/diagnosis/example'
 import SourceLink from '@/components/layout/SourceLink'
 
 export const metadata = publicPageMetadata(
@@ -51,7 +51,7 @@ const SECTIONS: ReadonlyArray<{ heading: string; paragraphs: readonly string[] }
 ]
 
 export default function AboutPage() {
-  const board = (example.findings[0]?.boards[0] ?? null) as EvidenceBoard | null
+  const board = exampleBoard(example as unknown as ExampleReport)
   return (
     <main className="min-h-screen px-6 pt-20 pb-16 sm:px-16 sm:pt-28" style={{ background: 'var(--bg)' }}>
       <div className="w-full max-w-xl flex flex-col gap-8">

@@ -1,56 +1,53 @@
-import { accountInstances, type AccountRows } from './account'
-import { buildFindings, type Finding } from './finding'
-import { mergeEvidence, type StandAloneByTag } from './instance'
-import { chainGameIds, recountGroups } from './recount'
-import { reportVerdict } from './verdict'
+import type { ReportGame } from '@/components/report/ReportView'
+import type { CourseMove } from '../course/course'
+import { lossesIn } from '../report/headline'
+import { blunderReport, type BlunderReport } from '../report/blunder-report'
+import { reasonsFrom, type LinesRow } from '../report/blunder-lines'
+import { reportBlunders } from './out-of-nowhere'
 
-export const EXAMPLE_INTRO =
-  'An example report: one player\'s 10 rapid and blitz games from October 2026, with every name removed. It is written to that player, so "you" is them.'
+export const EXAMPLE_INTRO = 'Example report: one player’s 10 games from October 2026. Names are removed.'
 
-export const EXAMPLE_SOURCES_NOTE = 'Signed in, each of these games opens its full review.'
+type Color = 'white' | 'black'
+type Result = 'win' | 'loss' | 'draw'
+interface Row extends CourseMove { classification: string | null }
+
+export interface ExampleFixture {
+  gameCount: number
+  accuracy: number
+  games: { id: string; played_at: string; opponent_username: null; result: Result; user_color: Color; opening_name: string | null; rating: number | null; accuracy: number; pgn: string }[]
+  blunders: Row[]
+  leadMoves: Row[]
+  lines: LinesRow[]
+}
 
 export interface ExampleReport {
   gameCount: number
-  verdict: string | null
-  findings: Finding[]
+  rating: number | null
+  accuracy: number
+  games: ReportGame[]
+  blunders: BlunderReport
 }
 
-export function exampleReport(rows: AccountRows, gameCount: number): ExampleReport {
-  const standAlone: StandAloneByTag = new Map()
-  const notOnBoard: StandAloneByTag = new Map()
-  const instances = accountInstances(rows, standAlone, notOnBoard)
-  const recounted = recountGroups(rows.groups, instances, mergeEvidence(standAlone, notOnBoard))
-  const findings = buildFindings(recounted, instances, gameCount)
-  const chainGames = chainGameIds(rows.groups, instances, standAlone, notOnBoard).size
-  const verdict = reportVerdict(null, recounted, gameCount, null, chainGames)?.text ?? null
-
-  const order = [...rows.games].sort((a, b) =>
-    (a.played_at ?? '') === (b.played_at ?? '') ? (a.id < b.id ? -1 : 1) : (a.played_at ?? '') < (b.played_at ?? '') ? -1 : 1
-  )
-  const gameNumbers = new Map(order.map((g, i) => [g.id, i + 1]))
-  const anon = (id: string) => `example-${gameNumbers.get(id) ?? 'unknown'}`
-  const anonKey = (key: string) => {
-    const [game, ply] = key.split(':')
-    return `${anon(game!)}:${ply}`
-  }
-
+export function exampleReport(f: ExampleFixture): ExampleReport {
+  const named = f.games.map((g, i) => ({ ...g, opponent_username: `Opponent ${i + 1}` }))
+  const counted = reportBlunders(named, f.blunders.map((m) => ({ gameId: m.game_id, ply: m.ply_number, san: m.san, fenBefore: m.fen_before, evalBefore: m.eval_before, evalAfter: m.eval_after })))
+  const blunders = blunderReport({
+    ...counted,
+    gameCount: f.gameCount,
+    losses: lossesIn(f.games),
+    moves: f.leadMoves,
+    pgns: new Map(f.games.map((g) => [g.id, g.pgn])),
+    chapterLinks: false,
+    reasons: reasonsFrom(f.lines, counted.sudden, f.leadMoves),
+  })
+  if (!blunders) throw new Error('the example has no sudden blunder')
   return {
-    gameCount,
-    verdict,
-    findings: findings.map((f) => ({
-      ...f,
-      boards: f.boards.map((b) => {
-        const game = gameNumbers.get(b.key.split(':')[0])
-        const side = b.orientation === 'white' ? 'White' : 'Black'
-        return { ...b, key: anonKey(b.key), caption: `${game ? `Game ${game} · ` : ''}${side} · ${b.label}` }
-      }),
-      sources: f.sources.map((s) => ({
-        ...s,
-        key: anonKey(s.key),
-        gameId: anon(s.gameId),
-        opponent: null,
-        playedAt: s.playedAt ? `${s.playedAt.slice(0, 10)}T12:00:00Z` : null,
-      })),
-    })),
+    gameCount: f.gameCount,
+    rating: f.games[f.games.length - 1]?.rating ?? null,
+    accuracy: f.accuracy,
+    games: named.map((g) => ({ id: g.id, result: g.result, opponent: g.opponent_username, playedAt: g.played_at, accuracy: g.accuracy, evaluated: true, opening: g.opening_name, color: g.user_color })),
+    blunders,
   }
 }
+
+export const exampleBoard = (r: ExampleReport) => r.blunders.boards[r.blunders.open.keys[0]!] ?? null

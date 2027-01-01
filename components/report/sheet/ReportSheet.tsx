@@ -37,7 +37,7 @@ const startSlice = (report: BlunderReport, key: string | null) =>
 
 const ARRIVE_MS = 1100
 
-export default function ReportSheet({ id, meta, headline, line, tail, report, games, opened, from, reviewLinks, facts, after, guest }: {
+export default function ReportSheet({ id, meta, headline, line, tail, report, games, opened, from, reviewLinks, facts, after, guest, action }: {
   id: string
   meta: ReactNode
   headline: string | null
@@ -51,6 +51,7 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
   facts: ReactNode
   after?: ReactNode
   guest?: GuestSlots
+  action?: { href: string; text: string }
 }) {
   const asked = opened ? sliceById(report, opened) : startSlice(report, from ?? null)
   const [pressed, setPressed] = useState<Slice | null>(asked && asked.id !== report.open.id ? asked : null)
@@ -200,7 +201,7 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
         <Strip games={ordered} keys={own} ended={ended} won={won} clean={clean?.slice} pressed={pressed?.id ?? null} now={key} first={lit} lit={pointed ?? lit} points={points} reviewLinks={reviewLinks} onGame={(k) => (report.boards[k] ? press(report.open, k) : toGames())} onSlice={press} onClean={pressClean} />
         {tail && <p className="sheet-tail">{tail}</p>}
         <div className="sheet-actions">
-          {guest ? guest.action(key) : <Link href={trainReportHref(id)} className="editorial-action">Train positions from this report</Link>}
+          {guest ? guest.action(key) : action ? <Link href={action.href} className="editorial-action">{action.text}</Link> : <Link href={trainReportHref(id)} className="editorial-action">Train positions from this report</Link>}
         </div>
       </div>
 
@@ -229,7 +230,8 @@ export default function ReportSheet({ id, meta, headline, line, tail, report, ga
       <Sections brief={!!guest} report={report} moves={moves} openings={openings} looks={looks} reviewLinks={reviewLinks} names={names} colors={colors} now={key} pressed={pressed} counted={over ?? pressed} lit={pointed ?? lit} first={lit} points={points} onSlice={press} onGames={toGames} />
 
       <div className="sheet-rest">
-        {!guest && <Link href={trainReportHref(id)} className="editorial-action sheet-end">Train positions from this report</Link>}
+        {!guest && !action && <Link href={trainReportHref(id)} className="editorial-action sheet-end">Train positions from this report</Link>}
+        {action && <Link href={action.href} className="editorial-action sheet-end">{action.text}</Link>}
         <Ledger
           key={pressed?.id ?? 'all'}
           games={newest}

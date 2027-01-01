@@ -1,249 +1,501 @@
 {
   "gameCount": 10,
-  "verdict": "In 5 of your 10 games, an earlier mistake led to your blunder.",
-  "findings": [
+  "rating": 1302,
+  "accuracy": 64,
+  "games": [
     {
-      "tag": "hanging_piece",
-      "label": "Hanging piece",
-      "checked": "Each board shows a blunder that led to a second one.",
-      "frequency": 2,
-      "gameCount": 10,
-      "recurring": false,
-      "status": "2 of 10 games, not yet a habit",
-      "note": null,
-      "claim": [
-        {
-          "text": "This came up in 2 of your 10 games.",
-          "door": true
-        }
-      ],
-      "rule": "Every game where this pattern started a slide.",
-      "boards": [
-        {
-          "key": "example-2:83",
-          "label": "Move 42: Rb2",
-          "fen": "rr4k1/5p2/4p2p/6p1/7q/NP6/Q1R5/K1R5 w - - 2 42",
-          "orientation": "white",
-          "from": "c2",
-          "to": "b2",
-          "caption": "Game 2 · White · Move 42: Rb2"
-        },
-        {
-          "key": "example-7:113",
-          "label": "Move 57: Kg2",
-          "fen": "8/8/4p3/6p1/5k2/8/5K2/8 w - - 8 57",
-          "orientation": "white",
-          "from": "f2",
-          "to": "g2",
-          "caption": "Game 7 · White · Move 57: Kg2"
-        }
-      ],
-      "shownNote": null,
-      "sources": [
-        {
-          "key": "example-2:83",
-          "gameId": "example-2",
-          "rootPly": 83,
-          "playedAt": "2026-10-02T12:00:00Z",
-          "opponent": null,
-          "moveNumber": 42,
-          "result": "loss",
-          "counted": false
-        },
-        {
-          "key": "example-7:113",
-          "gameId": "example-7",
-          "rootPly": 113,
-          "playedAt": "2026-10-05T12:00:00Z",
-          "opponent": null,
-          "moveNumber": 57,
-          "result": "loss",
-          "counted": false
-        }
-      ]
+      "id": "example-1",
+      "result": "win",
+      "opponent": "Opponent 1",
+      "playedAt": "2026-10-02T12:00:00Z",
+      "accuracy": 54,
+      "evaluated": true,
+      "opening": "Queen's Pawn Opening Accelerated London System",
+      "color": "white"
     },
     {
-      "tag": "poor_piece_coordination",
-      "label": "Poor piece coordination",
-      "checked": "Each board shows the first of several small slips in a row.",
-      "frequency": 1,
-      "gameCount": 10,
-      "recurring": false,
-      "status": "1 of 10 games, not yet a habit",
-      "note": null,
-      "claim": [
-        {
-          "text": "This came up in 1 of your 10 games.",
-          "door": true
-        }
-      ],
-      "rule": "Every game where this pattern started a slide.",
-      "boards": [
-        {
-          "key": "example-7:101",
-          "label": "Move 51: Ka5",
-          "fen": "8/6p1/3kp3/1P6/1K6/8/1r6/8 w - - 3 51",
-          "orientation": "white",
-          "from": "b4",
-          "to": "a5",
-          "caption": "Game 7 · White · Move 51: Ka5"
-        },
-        {
-          "key": "example-7:111",
-          "label": "Move 56: Kf2",
-          "fen": "8/8/4p3/6p1/4k3/8/4K3/8 w - - 6 56",
-          "orientation": "white",
-          "from": "e2",
-          "to": "f2",
-          "caption": "Game 7 · White · Move 56: Kf2"
-        }
-      ],
-      "shownNote": null,
-      "sources": [
-        {
-          "key": "example-7:101",
-          "gameId": "example-7",
-          "rootPly": 101,
-          "playedAt": "2026-10-05T12:00:00Z",
-          "opponent": null,
-          "moveNumber": 51,
-          "result": "loss",
-          "counted": false
-        },
-        {
-          "key": "example-7:111",
-          "gameId": "example-7",
-          "rootPly": 111,
-          "playedAt": "2026-10-05T12:00:00Z",
-          "opponent": null,
-          "moveNumber": 56,
-          "result": "loss",
-          "counted": false
-        }
-      ]
+      "id": "example-2",
+      "result": "loss",
+      "opponent": "Opponent 2",
+      "playedAt": "2026-10-02T12:00:00Z",
+      "accuracy": 51,
+      "evaluated": true,
+      "opening": "Queen's Pawn Opening Accelerated London System",
+      "color": "white"
     },
     {
-      "tag": "failed_endgame_conversion",
-      "label": "Failed endgame conversion",
-      "checked": "Each board shows a mistake late in the game that led to a blunder.",
-      "frequency": 1,
-      "gameCount": 10,
-      "recurring": false,
-      "status": "1 of 10 games, not yet a habit",
-      "note": null,
-      "claim": [
-        {
-          "text": "This came up in 1 of your 10 games.",
-          "door": true
-        }
-      ],
-      "rule": "Every game where this pattern started a slide.",
-      "boards": [
-        {
-          "key": "example-4:94",
-          "label": "Move 47: b5",
-          "fen": "2k5/2P4R/1pr5/p6P/8/P7/1K6/8 b - - 0 47",
-          "orientation": "black",
-          "from": "b6",
-          "to": "b5",
-          "caption": "Game 4 · Black · Move 47: b5"
-        }
-      ],
-      "shownNote": null,
-      "sources": [
-        {
-          "key": "example-4:94",
-          "gameId": "example-4",
-          "rootPly": 94,
-          "playedAt": "2026-10-05T12:00:00Z",
-          "opponent": null,
-          "moveNumber": 47,
-          "result": "loss",
-          "counted": false
-        }
-      ]
+      "id": "example-3",
+      "result": "win",
+      "opponent": "Opponent 3",
+      "playedAt": "2026-10-02T12:00:00Z",
+      "accuracy": 74,
+      "evaluated": true,
+      "opening": "Ruy Lopez Opening Morphy Defense Exchange Lutikov Variation",
+      "color": "black"
     },
     {
-      "tag": "passive_rook_endgame",
-      "label": "Passive rook in endgame",
-      "checked": "Each board shows a small slip late in the game.",
-      "frequency": 1,
-      "gameCount": 10,
-      "recurring": false,
-      "status": "1 of 10 games, not yet a habit",
-      "note": null,
-      "claim": [
-        {
-          "text": "This came up in 1 of your 10 games.",
-          "door": true
-        }
-      ],
-      "rule": "Every game where this pattern started a slide.",
-      "boards": [
-        {
-          "key": "example-7:75",
-          "label": "Move 38: Nc6+",
-          "fen": "8/N3k1p1/1p2p3/7p/2KP4/6r1/PP6/8 w - - 0 38",
-          "orientation": "white",
-          "from": "a7",
-          "to": "c6",
-          "caption": "Game 7 · White · Move 38: Nc6+"
-        }
-      ],
-      "shownNote": null,
-      "sources": [
-        {
-          "key": "example-7:75",
-          "gameId": "example-7",
-          "rootPly": 75,
-          "playedAt": "2026-10-05T12:00:00Z",
-          "opponent": null,
-          "moveNumber": 38,
-          "result": "loss",
-          "counted": false
-        }
-      ]
+      "id": "example-4",
+      "result": "loss",
+      "opponent": "Opponent 4",
+      "playedAt": "2026-10-05T12:00:00Z",
+      "accuracy": 76,
+      "evaluated": true,
+      "opening": "Four Knights Game Italian Variation",
+      "color": "black"
     },
     {
-      "tag": "bad_bishop_trade",
-      "label": "Bad bishop trade",
-      "checked": "Each board shows a bishop capture that led to a later blunder.",
-      "frequency": 1,
-      "gameCount": 10,
-      "recurring": false,
-      "status": "1 of 10 games, not yet a habit",
-      "note": null,
-      "claim": [
-        {
-          "text": "This came up in 1 of your 10 games.",
-          "door": true
-        }
-      ],
-      "rule": "Every game where this pattern started a slide.",
-      "boards": [
-        {
-          "key": "example-7:41",
-          "label": "Move 21: Bxe4",
-          "fen": "r1b2rk1/pp4pp/2p1p3/2NpNp2/3Pn3/2PB2PR/PP4P1/2K5 w - - 1 21",
-          "orientation": "white",
-          "from": "d3",
-          "to": "e4",
-          "caption": "Game 7 · White · Move 21: Bxe4"
-        }
-      ],
-      "shownNote": null,
-      "sources": [
-        {
-          "key": "example-7:41",
-          "gameId": "example-7",
-          "rootPly": 41,
-          "playedAt": "2026-10-05T12:00:00Z",
-          "opponent": null,
-          "moveNumber": 21,
-          "result": "loss",
-          "counted": false
-        }
-      ]
+      "id": "example-5",
+      "result": "loss",
+      "opponent": "Opponent 5",
+      "playedAt": "2026-10-05T12:00:00Z",
+      "accuracy": 77,
+      "evaluated": true,
+      "opening": "Queen's Pawn Opening Accelerated London System",
+      "color": "white"
+    },
+    {
+      "id": "example-6",
+      "result": "win",
+      "opponent": "Opponent 6",
+      "playedAt": "2026-10-05T12:00:00Z",
+      "accuracy": 55,
+      "evaluated": true,
+      "opening": "Italian Game",
+      "color": "black"
+    },
+    {
+      "id": "example-7",
+      "result": "loss",
+      "opponent": "Opponent 7",
+      "playedAt": "2026-10-05T12:00:00Z",
+      "accuracy": 58,
+      "evaluated": true,
+      "opening": "Queen's Pawn Opening Accelerated London System",
+      "color": "white"
+    },
+    {
+      "id": "example-8",
+      "result": "loss",
+      "opponent": "Opponent 8",
+      "playedAt": "2026-10-05T12:00:00Z",
+      "accuracy": 58,
+      "evaluated": true,
+      "opening": "French Defense Exchange Variation",
+      "color": "black"
+    },
+    {
+      "id": "example-9",
+      "result": "loss",
+      "opponent": "Opponent 9",
+      "playedAt": "2026-10-07T12:00:00Z",
+      "accuracy": 81,
+      "evaluated": true,
+      "opening": "Queen's Pawn Opening Accelerated London System",
+      "color": "white"
+    },
+    {
+      "id": "example-10",
+      "result": "win",
+      "opponent": "Opponent 10",
+      "playedAt": "2026-10-07T12:00:00Z",
+      "accuracy": 56,
+      "evaluated": true,
+      "opening": "French Defense Exchange Variation",
+      "color": "black"
     }
-  ]
+  ],
+  "blunders": {
+    "headline": {
+      "kind": "early",
+      "slice": "early",
+      "text": "You blundered by move 10 in 4 of your 10 games.",
+      "line": null,
+      "gameIds": [
+        "example-3",
+        "example-7",
+        "example-8",
+        "example-9"
+      ],
+      "where": "with a blunder by move 10"
+    },
+    "open": {
+      "id": "early",
+      "label": "Early blunders",
+      "n": 4,
+      "rule": "Counted when one of your first 10 moves was a blunder. Each game is counted once, and can be in more than one group.",
+      "keys": [
+        "example-3:14",
+        "example-7:19",
+        "example-8:16",
+        "example-9:17"
+      ],
+      "note": null,
+      "link": null,
+      "status": "4 of 10 games",
+      "sentence": "You blundered in your first 10 moves.",
+      "pattern": null
+    },
+    "pieces": [],
+    "how": [],
+    "othersTitle": "What happened",
+    "others": [
+      {
+        "id": "why:pawn",
+        "label": "Lost a pawn",
+        "n": 3,
+        "rule": "Counted when your sudden blunder let your opponent win a pawn. Found from the engine’s best moves. Each game is counted once, and can be in more than one group.",
+        "keys": [
+          "example-1:47",
+          "example-7:19",
+          "example-9:17"
+        ],
+        "note": null,
+        "link": null
+      },
+      {
+        "id": "why:threat",
+        "label": "Did not stop a threat",
+        "n": 2,
+        "rule": "Counted when your opponent’s best move was already strong before your sudden blunder, and still was after it. Found from the engine’s best moves. Each game is counted once, and can be in more than one group.",
+        "keys": [
+          "example-2:83",
+          "example-4:94"
+        ],
+        "note": null,
+        "link": null
+      },
+      {
+        "id": "checkmate",
+        "label": "Allowed checkmate",
+        "n": 1,
+        "rule": "Counted when your sudden blunder left them a checkmate in one move, or a check after which every reply allows checkmate in one. Found by trying their moves on the board, not by an engine search. Each game is counted once, and can be in more than one group.",
+        "keys": [
+          "example-8:58"
+        ],
+        "note": null,
+        "link": null
+      },
+      {
+        "id": "why:fork",
+        "label": "Allowed a double attack",
+        "n": 1,
+        "rule": "Counted when your sudden blunder let one move attack two of your pieces, or your king and a piece. Found from the engine’s best moves. Each game is counted once, and can be in more than one group.",
+        "keys": [
+          "example-3:14"
+        ],
+        "note": null,
+        "link": null
+      },
+      {
+        "id": "why:promotes",
+        "label": "Let a pawn promote",
+        "n": 1,
+        "rule": "Counted when your sudden blunder let your opponent’s pawn reach the last rank. Found from the engine’s best moves. Each game is counted once, and can be in more than one group.",
+        "keys": [
+          "example-2:125"
+        ],
+        "note": null,
+        "link": null
+      },
+      {
+        "id": "why:winmissed",
+        "label": "Missed a chance to win a piece",
+        "n": 1,
+        "rule": "Counted when you could have won a piece instead of the move you played. Found from the engine’s best moves. Each game is counted once, and can be in more than one group.",
+        "keys": [
+          "example-2:81"
+        ],
+        "note": null,
+        "link": null
+      },
+      {
+        "id": "why:only",
+        "label": "Missed the only good move",
+        "n": 1,
+        "rule": "Counted when every move but one left you worse. Found from the engine’s best moves. Each game is counted once, and can be in more than one group.",
+        "keys": [
+          "example-2:33"
+        ],
+        "note": null,
+        "link": null
+      }
+    ],
+    "when": [],
+    "all": {
+      "id": "sudden_blunder",
+      "label": "Sudden blunders",
+      "n": 7,
+      "rule": "Counted when you were about equal or better just before one of your blunders and worse after it. One board per game: its first such blunder.",
+      "keys": [
+        "example-1:47",
+        "example-2:33",
+        "example-3:14",
+        "example-4:94",
+        "example-7:19",
+        "example-8:16",
+        "example-9:17"
+      ],
+      "note": null,
+      "link": null
+    },
+    "boards": {
+      "example-1:47": {
+        "key": "example-1:47",
+        "label": "Move 24: Qc4",
+        "caption": "Move 24: Qc4. The knight on g4 could take your pawn on f2.",
+        "fen": "3r2k1/5pp1/1p1q3p/p1p5/6n1/1QP1PNP1/PP3PP1/2K2R2 w - - 2 24",
+        "orientation": "white",
+        "from": "b3",
+        "to": "c4",
+        "san": "Qc4",
+        "after": "3r2k1/5pp1/1p1q3p/p1p5/2Q3n1/2P1PNP1/PP3PP1/2K2R2 b - - 3 24",
+        "reply": {
+          "san": "Nf6",
+          "from": "g4",
+          "to": "f6",
+          "fen": "3r2k1/5pp1/1p1q1n1p/p1p5/2Q5/2P1PNP1/PP3PP1/2K2R2 w - - 4 25"
+        },
+        "answer": {
+          "from": "g4",
+          "to": "f2"
+        },
+        "lost": "f2"
+      },
+      "example-2:33": {
+        "key": "example-2:33",
+        "label": "Move 17: Qb3",
+        "caption": "Move 17: Qb3. Only one move was good here.",
+        "fen": "r4rk1/2p2pp1/3qpn1p/p2pN3/1n1P3P/2QBP3/PP3PP1/2K3RR w - - 2 17",
+        "orientation": "white",
+        "from": "c3",
+        "to": "b3",
+        "san": "Qb3",
+        "after": "r4rk1/2p2pp1/3qpn1p/p2pN3/1n1P3P/1Q1BP3/PP3PP1/2K3RR b - - 3 17",
+        "reply": {
+          "san": "a4",
+          "from": "a5",
+          "to": "a4",
+          "fen": "r4rk1/2p2pp1/3qpn1p/3pN3/pn1P3P/1Q1BP3/PP3PP1/2K3RR w - - 0 18"
+        }
+      },
+      "example-3:14": {
+        "key": "example-3:14",
+        "label": "Move 7: Kd8",
+        "caption": "Move 7: Kd8. After Nf7, your king and rook were both under attack.",
+        "fen": "r1b1kbnr/2ppq1pp/p1p2p2/4N2Q/3PP3/8/PPP2PPP/RNB1K2R b KQkq - 1 7",
+        "orientation": "black",
+        "from": "e8",
+        "to": "d8",
+        "san": "Kd8",
+        "after": "r1bk1bnr/2ppq1pp/p1p2p2/4N2Q/3PP3/8/PPP2PPP/RNB1K2R w KQ - 2 8",
+        "reply": {
+          "san": "O-O",
+          "from": "e1",
+          "to": "g1",
+          "fen": "r1bk1bnr/2ppq1pp/p1p2p2/4N2Q/3PP3/8/PPP2PPP/RNB2RK1 b - - 3 8"
+        },
+        "answer": {
+          "from": "e5",
+          "to": "f7"
+        },
+        "lost": "h8"
+      },
+      "example-4:94": {
+        "key": "example-4:94",
+        "label": "Move 47: b5",
+        "caption": "Move 47: b5. Your opponent was already threatening h6.",
+        "fen": "2k5/2P4R/1pr5/p6P/8/P7/1K6/8 b - - 0 47",
+        "orientation": "black",
+        "from": "b6",
+        "to": "b5",
+        "san": "b5",
+        "after": "2k5/2P4R/2r5/pp5P/8/P7/1K6/8 w - - 0 48",
+        "reply": {
+          "san": "h6",
+          "from": "h5",
+          "to": "h6",
+          "fen": "2k5/2P4R/2r4P/pp6/8/P7/1K6/8 b - - 0 48"
+        },
+        "answer": {
+          "from": "h5",
+          "to": "h6"
+        }
+      },
+      "example-7:19": {
+        "key": "example-7:19",
+        "label": "Move 10: O-O-O",
+        "caption": "Move 10: O-O-O. Your opponent could win your pawn on f2.",
+        "fen": "r1b2rk1/pppn2pp/3bpq2/3p1p2/3Pn3/2PBPNB1/PPQN1PPP/R3K2R w KQ - 5 10",
+        "orientation": "white",
+        "from": "e1",
+        "to": "c1",
+        "san": "O-O-O",
+        "after": "r1b2rk1/pppn2pp/3bpq2/3p1p2/3Pn3/2PBPNB1/PPQN1PPP/2KR3R b - - 6 10",
+        "reply": {
+          "san": "Bxg3",
+          "from": "d6",
+          "to": "g3",
+          "fen": "r1b2rk1/pppn2pp/4pq2/3p1p2/3Pn3/2PBPNb1/PPQN1PPP/2KR3R w - - 0 11"
+        },
+        "lost": "f2"
+      },
+      "example-8:16": {
+        "key": "example-8:16",
+        "label": "Move 8: Qe7",
+        "caption": "Move 8: Qe7",
+        "fen": "r2qk2r/ppp2ppp/2nbbn2/3p4/3P1P2/2PB1N2/PP4PP/RNBQ1RK1 b kq - 4 8",
+        "orientation": "black",
+        "from": "d8",
+        "to": "e7",
+        "san": "Qe7",
+        "after": "r3k2r/ppp1qppp/2nbbn2/3p4/3P1P2/2PB1N2/PP4PP/RNBQ1RK1 w kq - 5 9",
+        "reply": {
+          "san": "Ne5",
+          "from": "f3",
+          "to": "e5",
+          "fen": "r3k2r/ppp1qppp/2nbbn2/3pN3/3P1P2/2PB4/PP4PP/RNBQ1RK1 b kq - 6 9"
+        }
+      },
+      "example-9:17": {
+        "key": "example-9:17",
+        "label": "Move 9: O-O-O",
+        "caption": "Move 9: O-O-O. Your opponent could win your pawn on f2.",
+        "fen": "r1bq1rk1/pppn2pp/3bp3/3p1p2/3Pn3/2PBP1B1/PPQN1PPP/R3K1NR w KQ - 5 9",
+        "orientation": "white",
+        "from": "e1",
+        "to": "c1",
+        "san": "O-O-O",
+        "after": "r1bq1rk1/pppn2pp/3bp3/3p1p2/3Pn3/2PBP1B1/PPQN1PPP/2KR2NR b - - 6 9",
+        "reply": {
+          "san": "Bxg3",
+          "from": "d6",
+          "to": "g3",
+          "fen": "r1bq1rk1/pppn2pp/4p3/3p1p2/3Pn3/2PBP1b1/PPQN1PPP/2KR2NR w - - 0 10"
+        },
+        "lost": "f2"
+      }
+    },
+    "sources": {
+      "example-1:47": {
+        "key": "example-1:47",
+        "gameId": "example-1",
+        "rootPly": 47,
+        "playedAt": "2026-10-02T12:00:00Z",
+        "opponent": "Opponent 1",
+        "moveNumber": 24,
+        "result": "win",
+        "counted": false
+      },
+      "example-2:33": {
+        "key": "example-2:33",
+        "gameId": "example-2",
+        "rootPly": 33,
+        "playedAt": "2026-10-02T12:00:00Z",
+        "opponent": "Opponent 2",
+        "moveNumber": 17,
+        "result": "loss",
+        "counted": false
+      },
+      "example-2:81": {
+        "key": "example-2:81",
+        "gameId": "example-2",
+        "rootPly": 81,
+        "playedAt": "2026-10-02T12:00:00Z",
+        "opponent": "Opponent 2",
+        "moveNumber": 41,
+        "result": "loss",
+        "counted": false
+      },
+      "example-2:83": {
+        "key": "example-2:83",
+        "gameId": "example-2",
+        "rootPly": 83,
+        "playedAt": "2026-10-02T12:00:00Z",
+        "opponent": "Opponent 2",
+        "moveNumber": 42,
+        "result": "loss",
+        "counted": false
+      },
+      "example-2:111": {
+        "key": "example-2:111",
+        "gameId": "example-2",
+        "rootPly": 111,
+        "playedAt": "2026-10-02T12:00:00Z",
+        "opponent": "Opponent 2",
+        "moveNumber": 56,
+        "result": "loss",
+        "counted": false
+      },
+      "example-2:125": {
+        "key": "example-2:125",
+        "gameId": "example-2",
+        "rootPly": 125,
+        "playedAt": "2026-10-02T12:00:00Z",
+        "opponent": "Opponent 2",
+        "moveNumber": 63,
+        "result": "loss",
+        "counted": false
+      },
+      "example-3:14": {
+        "key": "example-3:14",
+        "gameId": "example-3",
+        "rootPly": 14,
+        "playedAt": "2026-10-02T12:00:00Z",
+        "opponent": "Opponent 3",
+        "moveNumber": 7,
+        "result": "win",
+        "counted": false
+      },
+      "example-4:94": {
+        "key": "example-4:94",
+        "gameId": "example-4",
+        "rootPly": 94,
+        "playedAt": "2026-10-05T12:00:00Z",
+        "opponent": "Opponent 4",
+        "moveNumber": 47,
+        "result": "loss",
+        "counted": false
+      },
+      "example-7:19": {
+        "key": "example-7:19",
+        "gameId": "example-7",
+        "rootPly": 19,
+        "playedAt": "2026-10-05T12:00:00Z",
+        "opponent": "Opponent 7",
+        "moveNumber": 10,
+        "result": "loss",
+        "counted": false
+      },
+      "example-8:16": {
+        "key": "example-8:16",
+        "gameId": "example-8",
+        "rootPly": 16,
+        "playedAt": "2026-10-05T12:00:00Z",
+        "opponent": "Opponent 8",
+        "moveNumber": 8,
+        "result": "loss",
+        "counted": false
+      },
+      "example-8:58": {
+        "key": "example-8:58",
+        "gameId": "example-8",
+        "rootPly": 58,
+        "playedAt": "2026-10-05T12:00:00Z",
+        "opponent": "Opponent 8",
+        "moveNumber": 29,
+        "result": "loss",
+        "counted": false
+      },
+      "example-9:17": {
+        "key": "example-9:17",
+        "gameId": "example-9",
+        "rootPly": 17,
+        "playedAt": "2026-10-07T12:00:00Z",
+        "opponent": "Opponent 9",
+        "moveNumber": 9,
+        "result": "loss",
+        "counted": false
+      }
+    }
+  }
 }

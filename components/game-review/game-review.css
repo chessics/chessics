@@ -150,27 +150,12 @@
 .gr-move { margin-top: 4px !important; font-size: 15px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 .gr-page .study-said { font-family: 'EB Garamond', 'Newsreader', Georgia, serif; font-size: clamp(22px, 3.3dvh, 31px); }
-.gr-page .sheet-now { padding-bottom: 10px; }
 
-.gr-page [data-testid=better-move]:not([data-state=none]) { justify-content: center; min-height: 44px; padding: 0 12px; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--text); border: 1px solid var(--border-strong); }
-.gr-page [data-testid=better-move]:is([data-state=ready], [data-state=asking], [data-state=failed]) { color: var(--on-accent) !important; background: var(--gold); border-color: var(--gold); }
-.gr-page .study:has([data-testid=better-move]:is([data-state=ready], [data-state=asking], [data-state=failed])) .study-primary { color: var(--text) !important; background: var(--surface-3) !important; }
-.gr-page .moment-actions { column-gap: 12px; border-top-color: transparent; }
-.gr-page .moment-actions > button:not([data-testid=better-move]) { line-height: 1.2; white-space: normal; }
 .gr-page .moment-role { display: none; }
 .gr-page .moment-report { position: relative; justify-content: flex-end; }
 .gr-page .moment-report::after { content: ''; position: absolute; inset: 0 -8px 0 -18px; }
 .gr-page .moment-report span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .gr-page .study-head p { white-space: normal; }
-@media (min-width: 828px), (min-height: 740px) {
-  .gr-page .moment-actions { grid-template-columns: 1fr auto; grid-auto-flow: row; border-top-color: var(--border); }
-  .gr-page .moment-actions > button[data-testid=better-move] { grid-column: 1 / -1; min-height: 52px; margin: 16px 0 6px; font-size: 16px; }
-}
-@media (min-width: 600px) and (max-width: 1100px) and (orientation: portrait) {
-  .gr-page .moment-actions { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 28px; align-items: center; }
-  .gr-page .moment-read { padding-block: 0; }
-  .gr-page .moment-actions > button[data-testid=better-move] { grid-column: auto; margin: 12px 0 8px; }
-}
 
 .gr-close > div { display: grid; justify-items: start; gap: 18px; }
 .gr-page :is(.gr-close, .gr-demo, .gr-about) h2 { font: 400 clamp(34px, 4.2vw, 64px)/1.04 'EB Garamond', 'Newsreader', Georgia, serif; letter-spacing: -.018em; text-wrap: balance; max-width: 14em; }
@@ -226,14 +211,13 @@
   .gr-page .gr-primary:hover { background: var(--gold-bright); }
   .gr-page :is(.gr-back, .gr-sites button):hover { color: var(--text); }
   .gr-page .gr-quiet:hover, .gr-link:hover, .gr-about a:hover, .gr-page .gr-foot a:hover { text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 5px; }
-  .gr-page .gr-bar :is(.topbar-action, .gr-ten):hover, .gr-page .gr-sides button:hover, .gr-demo .gr-primary[data-back]:hover, .gr-page [data-state=shown]:hover { border-color: var(--text); }
+  .gr-page .gr-bar :is(.topbar-action, .gr-ten):hover, .gr-page .gr-sides button:hover, .gr-demo .gr-primary[data-back]:hover { border-color: var(--text); }
   .gr-demo .gr-primary[data-back]:hover { background: rgb(var(--text-rgb) / .07); }
-  .gr-page [data-testid=better-move]:is([data-state=ready], [data-state=failed]):hover { background: var(--gold-bright); }
   .gr-page .gr-sides button:hover { background: var(--surface-2); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .gr-page :is(.gr-primary, .gr-ten, [data-testid=better-move]) { transition: transform 150ms var(--out), background-color 150ms var(--out), border-color 150ms var(--out); }
-  .gr-page :is(.gr-primary, .gr-ten, [data-testid=better-move]):active { transform: scale(.97); }
+  .gr-page :is(.gr-primary, .gr-ten) { transition: transform 150ms var(--out), background-color 150ms var(--out), border-color 150ms var(--out); }
+  .gr-page :is(.gr-primary, .gr-ten):active { transform: scale(.97); }
   .gr-page :is(.line-path, .line-area) { animation: none; }
   .gr-blank { animation: gr-wait 1.4s ease-in-out infinite alternate; }
   .gr-review[data-arriving=there] .study > * { transition: opacity 200ms var(--out); }
@@ -263,7 +247,6 @@
   .gr-story { order: 2; margin-top: 8px; }
 }
 @media (min-height: 500px), (orientation: portrait) { @container (max-width: 779px) {
-  .gr-page .sheet-now { padding-top: 10px; }
   .gr-stage.study { height: auto; min-height: 0; align-content: start; grid-template-rows: auto; grid-template-areas: 'board' 'panel'; row-gap: 16px; }
   .gr-stage .study-stage { height: min(64vw, 44svh); margin: -8px -8px 0; }
   .gr-stage[data-stage=checking] .study-stage { height: min(76vw, 50svh); }
@@ -344,6 +327,4 @@
 }
 @media (max-width: 420px) and (max-height: 739px) {
   .gr-page .moment-actions { padding-bottom: 10px; }
-  .gr-page .moment-actions > [data-testid=better-move] { padding: 0 10px; font-size: 13px; }
-  .gr-page .moment-actions > button:not(.moment-report) svg { display: none; }
 }

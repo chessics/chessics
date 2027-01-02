@@ -370,7 +370,7 @@ export default function GameStudy({
 
   const summary = view === 'Summary'
   const stepping = view === 'Moments' && moments.length > 0
-  const walk = summary && !guest && total > 0
+  const walk = summary && total > 0
   return (
     <div className="study-frame">
       <div ref={study} className="study" data-review="recorder" data-view={view} data-maia={maia || shares ? '' : undefined}>
@@ -400,7 +400,7 @@ export default function GameStudy({
           )}
           {summary && evaluated && (
             <>
-              <Summary said={said} groups={groups} accuracy={guest ? null : analysis?.overall_accuracy ?? null} playedLike={isEstimate(estimates.you) ? estimateFigure(estimates.you) : null}
+              <Summary said={said} groups={groups} accuracy={analysis?.overall_accuracy ?? null} playedLike={isEstimate(estimates.you) ? estimateFigure(estimates.you) : null}
                 slide={slides[0] ? { label: moveLabel(slides[0].root, moves[slides[0].root - 1].san), kind: badges.get(slides[0].root) ?? 'inaccuracy', ply: slides[0].root } : null}
                 onOpen={openMove} onPoint={setPointed} onChoose={openList} onStats={() => turnTo('Stats')} />
               <TrainingReturnLine when={trainingReturn} />
@@ -458,11 +458,11 @@ export default function GameStudy({
               )}
               <button ref={primary} key="primary" type="button" className="study-primary" onClick={() => {
                 if (walk) { turnTo('Moves'); present(1) }
-                else if (summary) { if (moments.length) openList(null); else { go(1); turnTo('Moves') } }
+                else if (summary) { go(1); turnTo('Moves') }
                 else if (next !== null) present(next)
                 else { turnTo('Summary'); if (!guest) go(0) }
               }}>
-                {walk ? 'Go through the game' : summary ? (moments.length > 1 ? 'Show me the key moments' : moments.length ? 'Show me the key moment' : 'Replay the game') : next !== null ? 'Next' : guest ? 'See the summary' : 'Back to the summary'}
+                {walk ? 'Go through the game' : summary ? 'Replay the game' : next !== null ? 'Next' : guest ? 'See the summary' : 'Back to the summary'}
                 {(summary || next !== null) && <ArrowRight size={18} aria-hidden />}
               </button>
             </>

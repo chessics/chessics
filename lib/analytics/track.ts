@@ -1,8 +1,10 @@
+import { headers } from 'next/headers'
 import { waitUntil } from '@vercel/functions'
 import { Redis } from '@upstash/redis'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createServiceClient } from '@/lib/supabase/service'
 import { eventRow, guestKey, type EventInput, type EventName, type EventRow } from './events'
+import { isTestRequest } from './test-browser'
 
 export const INSERT_TIMEOUT_MS = 2000
 export const ONCE_TIMEOUT_MS = 1000
@@ -108,6 +110,14 @@ async function insert(row: EventRow): Promise<InsertOutcome> {
   return 'failed'
 }
 
+async function fromTest(): Promise<boolean> {
+  try {
+    return isTestRequest(await headers())
+  } catch {
+    return false
+  }
+}
+
 export function track(name: EventName, input: EventInput = {}): void {
   if (!eventsEnabled()) return
   let row: EventRow | null
@@ -119,7 +129,8 @@ export function track(name: EventName, input: EventInput = {}): void {
   }
   if (!row) return
   const ready = row
-  defer(() => insert(ready))
+  const test = fromTest()
+  defer(async () => { if (!(await test)) await insert(ready) })
 }
 
 function trackOnce(name: EventName, input: EventInput, onceKey: string, ttlSeconds: number): void {
@@ -133,8 +144,9 @@ function trackOnce(name: EventName, input: EventInput, onceKey: string, ttlSecon
   }
   if (!row) return
   const ready = row
+  const test = fromTest()
   defer(async () => {
-    if (Date.now() < missingUntil) return
+    if (Date.now() < missingUntil || (await test)) return
     let claimed: boolean
     let viaRedis = false
     try {

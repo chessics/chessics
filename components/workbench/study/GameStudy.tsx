@@ -17,6 +17,8 @@ import { betterLineOf, betterSentence, gradeGroups, howItEnded, isOwn, keyPlies,
 import { REVIEW_KEY_HINT, reviewKeyAction } from '@/lib/review/review-keys'
 import type { BetterMove } from '@/lib/review/better-move'
 import { askBetterMoveAt } from '@/lib/review/ask-better-move'
+import { accuracyFigures } from '@/lib/review/solo/accuracy'
+import { estimateFigure, estimatesOf, isEstimate } from '@/lib/review/played-like-view'
 import { takeOverHref, takeOverPlies } from '@/lib/review/take-over'
 import { formatTimeControl } from '@/lib/review/time-control'
 import { reviewStanding } from '@/lib/review/words'
@@ -81,7 +83,7 @@ export default function GameStudy({
   const color = game.user_color
   const orientation = color ?? 'white'
   const evaluated = useMemo(() => hasEngineEvals(storedMoves), [storedMoves])
-  const analysis = evaluated ? storedAnalysis : null
+  const analysis = useMemo(() => evaluated && storedAnalysis ? { ...storedAnalysis, ...accuracyFigures(storedMoves, color) } : null, [evaluated, storedAnalysis, storedMoves, color])
   const moves = useMemo(() => evaluated ? withGrades(storedMoves, engineChoices ? new Set(engineChoices) : undefined) : storedMoves.map(m => ({
     ...m, eval_before: null, eval_after: null, eval_delta: null, classification: null,
   })), [evaluated, storedMoves, engineChoices])
@@ -98,6 +100,7 @@ export default function GameStudy({
     return guest && evaluated && text?.ply === null && !keys.length ? { ...text, text: `No mistakes or blunders. ${text.text}` } : text
   }, [moves, color, game.result, game.pgn, moment, guest, evaluated, keys])
   const marks = useMemo(() => moveMarks(moves, color, moment, slides), [moves, color, moment, slides])
+  const estimates = useMemo(() => estimatesOf(game, moves), [game, moves])
   const badges = useMemo(() => new Map(Array.from(marks, ([ply, mark]) => [ply, mark.kind] as const)), [marks])
 
   const door = useMemo(() => {
@@ -397,9 +400,9 @@ export default function GameStudy({
           )}
           {summary && evaluated && (
             <>
-              <Summary said={said} groups={groups} accuracy={guest ? null : analysis?.overall_accuracy ?? null}
+              <Summary said={said} groups={groups} accuracy={guest ? null : analysis?.overall_accuracy ?? null} playedLike={isEstimate(estimates.you) ? estimateFigure(estimates.you) : null}
                 slide={slides[0] ? { label: moveLabel(slides[0].root, moves[slides[0].root - 1].san), kind: badges.get(slides[0].root) ?? 'inaccuracy', ply: slides[0].root } : null}
-                onOpen={openMove} onPoint={setPointed} onChoose={openList} onAccuracy={() => turnTo('Stats')} />
+                onOpen={openMove} onPoint={setPointed} onChoose={openList} onStats={() => turnTo('Stats')} />
               <TrainingReturnLine when={trainingReturn} />
             </>
           )}
@@ -438,7 +441,7 @@ export default function GameStudy({
               playHref={ply > 0 ? takeOverHref(takeOver, game.id, ply, playable) : null} onPlay={leave({ ply })} />
           )}
           {view === 'Stats' && (
-            <Stats moves={moves} pgn={game.pgn} color={color} analysis={analysis} ply={ply} facts={facts} />
+            <Stats moves={moves} pgn={game.pgn} color={color} analysis={analysis} played={estimates} ply={ply} facts={facts} />
           )}
         </div>
 

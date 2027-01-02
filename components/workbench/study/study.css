@@ -116,6 +116,7 @@ main:has(> .study-frame) { overflow: visible; }
 .study-said { padding: 8px 0 4px; font: 500 clamp(20px, 3dvh, 27px)/1.2 'Newsreader', Georgia, serif; letter-spacing: -.005em; text-wrap: balance; }
 .study-said button { font: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-decoration-thickness: 1px; text-underline-offset: 5px; }
 .study-grades { flex: 1 1 0; min-height: 170px; max-height: 270px; display: grid; grid-auto-rows: minmax(0, 1fr); }
+:where(.study-summary:has(.study-slide + .study-accuracy)) .study-grades { min-height: 145px; }
 .study-grades button { display: grid; grid-template-columns: 24px calc(96px * var(--text-scale, 1)) minmax(0, 1fr) 2.5ch; align-items: center; gap: 12px; padding-inline: 8px; margin-inline: -8px; text-align: left; font-size: 15px; }
 .study-grades .badge { font-size: 14px; }
 .study-grades button:disabled { cursor: default; opacity: .5; }
@@ -129,6 +130,8 @@ main:has(> .study-frame) { overflow: visible; }
 .study-accuracy { margin-top: auto !important; display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--border) !important; font-size: 15px; color: var(--text-muted) !important; }
 .study-accuracy strong { margin-left: auto; font: 600 16px/1 'JetBrains Mono', monospace; color: var(--text); }
 .study-accuracy svg { margin-left: 6px; }
+.study-accuracy strong:not(:last-of-type) { margin: 0 auto 0 10px; }
+.study-accuracy strong ~ strong { margin-left: 10px; }
 
 .moment { flex: 1; display: flex; flex-direction: column; padding-top: 4px; }
 .moment-top { display: flex; justify-content: space-between; align-items: center; min-height: 28px; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
@@ -185,12 +188,26 @@ main:has(> .study-frame) { overflow: visible; }
 .stats { display: grid; gap: 28px; padding: 8px 8px 20px 0; }
 .stats h2 { font-size: 15px; font-weight: 600; }
 .stats-note { font-size: 13px; line-height: 1.4; color: var(--text-muted); }
-.stats-row { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-top: 12px !important; }
+.stats-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; margin-top: 12px !important; }
 .stats dt { font-size: 12px; color: var(--text-muted); }
 .stats-row dd { margin-top: 4px; font: 600 18px/1 'JetBrains Mono', monospace; }
 .stats-row [data-lead] dd { font-size: 30px; letter-spacing: -.04em; }
+.stats-row > :nth-child(2):last-child { margin-right: auto; margin-left: 28px; }
 .stats-plot { position: relative; overflow-x: clip; height: 56px; margin: 12px 0 12px 8px; }
 .stats-plot rect { fill: rgb(var(--text-rgb) / .55); }
+.played { position: relative; margin: 16px 0 0 8px; padding-bottom: 20px; }
+.played p { position: relative; width: max-content; margin-bottom: 7px; font-size: 12px; line-height: 16px; color: var(--text-muted); }
+.played > div { position: relative; height: 28px; }
+.played i { position: absolute; }
+.played-band { inset-block: 0; background: rgb(var(--text-rgb) / .26); }
+.played-rating { top: -6px; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-muted); }
+.played-mark { inset-block: 0; width: 6px; margin-left: -3px; background: var(--text); outline: 2px solid var(--bg); }
+.played svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.played path { fill: none; stroke: var(--border-strong); vector-effect: non-scaling-stroke; }
+.played span, .played strong { position: absolute; bottom: 0; translate: -50% 0; font: 500 11px/14px 'JetBrains Mono', monospace; color: var(--text-muted); }
+.played strong { font-weight: 700; color: var(--text); }
+.played span[data-edge=left] { translate: 0; }
+.played span[data-edge=right] { translate: -100% 0; }
 .stats-facts { display: grid; gap: 8px; margin-top: 10px !important; }
 .stats-facts > div { display: flex; justify-content: space-between; }
 .stats-facts dt, .stats-facts dd { font-size: 14px; }
@@ -240,6 +257,7 @@ main:has(> .study-frame) { overflow: visible; }
   .line-slide { animation: study-fade 200ms var(--ease); }
   .line-plot .line-mark, .line-plot .line-path { transition: opacity 200ms var(--ease), scale 200ms var(--ease); }
   .study-board[data-play] .badge-land { animation-duration: 280ms; animation-delay: 130ms; }
+  .played-band { animation: study-grow 560ms var(--ease) backwards; }
   .grade-track i { animation: study-grow 560ms var(--ease) calc(var(--i) * 45ms) backwards; }
   .study-step, .study-second, .study-primary { transition: transform 150ms var(--ease), background-color 150ms var(--ease); }
   .study-primary svg { transition: transform 180ms var(--ease); }

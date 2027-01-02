@@ -5,14 +5,16 @@ import { reviewClock } from '@/lib/review/clock-view'
 import { isOwn, moveLabel } from '@/lib/review/moments'
 import type { Color, GameAnalysis, Move } from '@/lib/supabase/types'
 import CapturedTrays from '../review/CapturedTrays'
+import PlayedLike from './PlayedLike'
 
 const H = 100
 
-export default function Stats({ moves, pgn, color, analysis, ply, facts }: {
+export default function Stats({ moves, pgn, color, analysis, played, ply, facts }: {
   moves: readonly Move[]
   pgn: string | null
   color: Color | null
   analysis: GameAnalysis | null
+  played: React.ComponentProps<typeof PlayedLike>
   ply: number
   facts: Array<[name: string, value: string]>
 }) {
@@ -30,6 +32,7 @@ export default function Stats({ moves, pgn, color, analysis, ply, facts }: {
   const head = <span className="line-head" style={{ transform: `translateX(${plyX(ply, n)}%)` }} />
   return (
     <div className="stats">
+      <PlayedLike {...played} />
       {analysis?.overall_accuracy != null && (
         <section>
           <h2>Accuracy</h2>

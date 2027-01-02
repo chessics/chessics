@@ -31,3 +31,8 @@ export function accuracyOf(moves: readonly Scored[], color: Color, from = 1, to 
   })
   return count ? (weighted / weights + count / inverse) / 2 : null
 }
+
+export function accuracyFigures(moves: readonly Scored[], color: Color | null) {
+  const at = (from?: number, to?: number) => color && accuracyOf(moves, color, from, to)
+  return { overall_accuracy: at(), opening_accuracy: at(1, 30), middlegame_accuracy: at(31, 60), endgame_accuracy: at(61) }
+}

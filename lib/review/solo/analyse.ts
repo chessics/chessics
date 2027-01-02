@@ -5,7 +5,7 @@ import { legalUci } from '@/lib/training/grading'
 import type { Found } from '@/lib/engine/uci'
 import { gradeMove, isFault, STUDY_INACCURACY } from '../grades'
 import { winChance } from '../win-chance'
-import { accuracyOf } from './accuracy'
+import { accuracyFigures } from './accuracy'
 import { findSlides, storedGrade } from './chains'
 import type { SoloGame } from './games'
 
@@ -107,7 +107,6 @@ export async function reviewGame(solo: SoloGame, search: Search, { lanes = 1, on
       causal_chain_id: null, is_key_moment: false,
     }
   })
-  const accuracy = (from?: number, to?: number) => accuracyOf(moves, solo.color, from, to)
   return {
     props: {
       game: {
@@ -118,8 +117,7 @@ export async function reviewGame(solo: SoloGame, search: Search, { lanes = 1, on
       },
       moves,
       analysis: {
-        id: 'solo', game_id: 'solo', user_id: '', overall_accuracy: accuracy(),
-        opening_accuracy: accuracy(1, 30), middlegame_accuracy: accuracy(31, 60), endgame_accuracy: accuracy(61),
+        id: 'solo', game_id: 'solo', user_id: '', ...accuracyFigures(moves, solo.color),
         claude_narrative: null, calibration_level_used: null, key_moment_move_ply: null, key_moment_explanation: null, created_at: '',
       },
       causalChains: findSlides(moves, solo.color).map(({ root, end }) => ({

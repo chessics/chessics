@@ -7,15 +7,16 @@ export const GRADE_WORDS: Record<StudyGrade, [one: string, many: string]> = {
   inaccuracy: ['Inaccuracy', 'Inaccuracies'], miss: ['Miss', 'Misses'], mistake: ['Mistake', 'Mistakes'], blunder: ['Blunder', 'Blunders'],
 }
 
-export default function Summary({ said, groups, accuracy, slide = null, onOpen, onPoint, onChoose, onAccuracy }: {
+export default function Summary({ said, groups, accuracy, playedLike = null, slide = null, onOpen, onPoint, onChoose, onStats }: {
   said: Verdict | null
   groups: GradeGroup[]
   accuracy: number | null
+  playedLike?: string | null
   slide?: { label: string; kind: BadgeKind; ply: number } | null
   onOpen: (ply: number) => void
   onPoint: (group: GradeGroup | null) => void
   onChoose: (group: GradeGroup) => void
-  onAccuracy: () => void
+  onStats: () => void
 }) {
   const [lead, tail] = said ? said.name ? said.text.split(said.name) : [said.text] : []
   const most = Math.max(1, ...groups.map(g => g.plies.length))
@@ -46,9 +47,11 @@ export default function Summary({ said, groups, accuracy, slide = null, onOpen, 
           <Badge kind={slide.kind} thread /><span>Started a slide</span><strong>{slide.label}</strong><ChevronRight size={16} aria-hidden />
         </button>
       )}
-      {accuracy !== null && (
-        <button type="button" className="study-accuracy" onClick={onAccuracy}>
-          <span>Accuracy</span><strong>{accuracy.toFixed(0)}%</strong><ChevronRight size={16} aria-hidden />
+      {(accuracy !== null || playedLike) && (
+        <button type="button" className="study-accuracy" onClick={onStats}>
+          {accuracy !== null && <><span>Accuracy</span><strong>{accuracy.toFixed(0)}%</strong></>}
+          {playedLike && <><span>{accuracy === null ? 'You played like' : 'Played like'}</span><strong>{playedLike}</strong></>}
+          <ChevronRight size={16} aria-hidden />
         </button>
       )}
     </div>

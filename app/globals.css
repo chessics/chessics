@@ -209,6 +209,13 @@ cg-board square.move-dest {
   );
 }
 
+@media (hover: hover) {
+  cg-board:has(piece.dragging) square.move-dest:hover {
+    outline: 4px solid rgb(255 255 255 / 0.65);
+    outline-offset: -4px;
+  }
+}
+
 cg-board square.check {
   background: radial-gradient(
     ellipse at center,

@@ -104,12 +104,6 @@ main:has(.training-session) {
   background: radial-gradient(circle, transparent 62%, rgb(27 26 23 / 0.42) 63%, rgb(27 26 23 / 0.42) 70%, transparent 71%);
 }
 
-@media (hover: hover) {
-  .training-session cg-board square.move-dest:hover {
-    background: rgb(47 111 214 / 0.34);
-  }
-}
-
 .training-session .training-panel {
   min-width: 0;
   height: var(--board);

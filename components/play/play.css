@@ -19,7 +19,6 @@
 
 .play cg-board square.move-dest { background: radial-gradient(circle, rgb(27 26 23 / .42) 17%, transparent 18%); }
 .play cg-board square.oc.move-dest { background: radial-gradient(circle, transparent 62%, rgb(27 26 23 / .42) 63%, rgb(27 26 23 / .42) 70%, transparent 71%); }
-@media (hover: hover) { .play cg-board square.move-dest:hover { background: rgb(27 26 23 / .3); } }
 
 .play .study-page { overflow: hidden; }
 .play-card { padding: 20px 0 24px; }

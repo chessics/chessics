@@ -1,6 +1,7 @@
 import { allRows } from '@/lib/supabase/row-cap'
 import { MAX_PAGES, type EventRecord } from '@/lib/analytics/usage-report'
 import { buildStats, safeZone } from './build'
+import { OUR_TESTS } from './our-tests'
 import { testAccounts } from './owner'
 import type { StatsReport } from './ranges'
 
@@ -56,7 +57,7 @@ export async function loadStats(client: StatsClient, now: number, zone?: string 
       reports: dated(reports.rows, 'generated_at'),
       answers: dated(answers.rows),
       games: dated(games.rows),
-      events: read && theirs(read.rows).map((r): EventRecord => ({ name: r.name ?? '', user_id: r.user_id, guest_key: r.guest_key, created_at: r.created_at ?? '' })),
+      events: read && theirs(read.rows).filter((r) => !OUR_TESTS.has(r.id ?? '')).map((r): EventRecord => ({ name: r.name ?? '', user_id: r.user_id, guest_key: r.guest_key, created_at: r.created_at ?? '' })),
     }, now, safeZone(zone)),
     events: typeof events === 'string' ? events : 'ok',
     cut: [accounts, reports, answers, games, read].some((r) => r?.cut),

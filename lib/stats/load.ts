@@ -1,6 +1,7 @@
 import { allRows } from '@/lib/supabase/row-cap'
 import { MAX_PAGES, type EventRecord } from '@/lib/analytics/usage-report'
 import { buildStats, safeZone } from './build'
+import { testAccounts } from './owner'
 import type { StatsReport } from './ranges'
 
 export interface StatsData extends StatsReport {
@@ -46,14 +47,16 @@ export async function loadStats(client: StatsClient, now: number, zone?: string 
     }),
   ])
   const read = typeof events === 'string' ? null : events
-  const dated = (rows: Record<string, string | null>[], at = 'created_at') => rows.map((r) => ({ user_id: r.user_id, at: r[at] ?? '' }))
+  const ours = testAccounts()
+  const theirs = (rows: Record<string, string | null>[], who = 'user_id') => rows.filter((r) => !ours.has(r[who] ?? ''))
+  const dated = (rows: Record<string, string | null>[], at = 'created_at') => theirs(rows).map((r) => ({ user_id: r.user_id, at: r[at] ?? '' }))
   return {
     ...buildStats({
-      accounts: accounts.rows.map((r) => r.created_at ?? ''),
+      accounts: theirs(accounts.rows, 'id').map((r) => r.created_at ?? ''),
       reports: dated(reports.rows, 'generated_at'),
       answers: dated(answers.rows),
       games: dated(games.rows),
-      events: read && read.rows.map((r): EventRecord => ({ name: r.name ?? '', user_id: r.user_id, guest_key: r.guest_key, created_at: r.created_at ?? '' })),
+      events: read && theirs(read.rows).map((r): EventRecord => ({ name: r.name ?? '', user_id: r.user_id, guest_key: r.guest_key, created_at: r.created_at ?? '' })),
     }, now, safeZone(zone)),
     events: typeof events === 'string' ? events : 'ok',
     cut: [accounts, reports, answers, games, read].some((r) => r?.cut),

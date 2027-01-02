@@ -11,9 +11,11 @@ const nextConfig = {
   experimental: { agentUpgrade: false },
   transpilePackages: ['chessground'],
   outputFileTracingIncludes: {
+    '/api/play/move': ['./vendor/maia/{moves.json,maia2-rapid-fp16.onnx}', './node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{mjs,wasm}'],
     '/api/**/*': ['./vendor/stockfish/*.{js,wasm}'],
     '/games/**/*': ['./vendor/stockfish/*.{js,wasm}'],
   },
+  serverExternalPackages: ['onnxruntime-web'],
   poweredByHeader: false,
   async headers() {
     return [

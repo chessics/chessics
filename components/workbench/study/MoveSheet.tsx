@@ -5,11 +5,12 @@ import type { Color, Move } from '@/lib/supabase/types'
 import type { MoveMark } from '@/lib/review/moments'
 import { LitProse, type LitSquares } from '@/components/board/lit-squares'
 import Badge from './Badge'
+import MoveName from './MoveName'
 import BetterButton, { type Better } from './BetterButton'
 
 export type { MoveMark as SheetMark } from '@/lib/review/moments'
 
-export default function MoveSheet({ moves, color, ply, marks, onPick, onStep, playHref, better = null, lit }: {
+export default function MoveSheet({ moves, color, ply, marks, onPick, onStep, playHref, onPlay, better = null, lit }: {
   moves: readonly Move[]
   color: Color | null
   ply: number
@@ -17,6 +18,7 @@ export default function MoveSheet({ moves, color, ply, marks, onPick, onStep, pl
   onPick: (ply: number) => void
   onStep: (ply: number) => void
   playHref: string | null
+  onPlay?: (e: React.MouseEvent) => void
   better?: Better | null
   lit: LitSquares
 }) {
@@ -53,10 +55,10 @@ export default function MoveSheet({ moves, color, ply, marks, onPick, onStep, pl
     <div className="sheet">
       <div className="sheet-now">
         {better?.state === 'shown' && better.sentence ? <p className="sheet-better" aria-live="polite"><LitProse text={better.sentence} lit={lit} /></p>
-        : <p aria-live="polite">{now ? moveLabel(ply, now.san) : 'Starting position'}
-          {marks.has(ply) && <span data-kind={marks.get(ply)!.theirs ? undefined : marks.get(ply)!.kind}>{marks.get(ply)!.word}</span>}</p>}
+        : <p aria-live="polite">{now ? <MoveName name={moveLabel(ply, now.san)} /> : 'Starting position'}
+          {marks.has(ply) && <span className="sheet-word" data-kind={marks.get(ply)!.theirs ? undefined : marks.get(ply)!.kind}>{marks.get(ply)!.word}</span>}</p>}
         {better && now && <BetterButton better={better} san={now.san} ask="Better move" />}
-        {playHref && better?.state !== 'shown' && <a href={playHref} data-testid="take-over">Play from here</a>}
+        {playHref && better?.state !== 'shown' && <a href={playHref} onClick={onPlay} data-testid="take-over">Play from here</a>}
       </div>
       <div className="sheet-sides" aria-hidden><span /><span>White{color === 'white' && ' (you)'}</span><span>Black{color === 'black' && ' (you)'}</span></div>
       <div ref={list} className="sheet-moves" role="group"

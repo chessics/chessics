@@ -47,6 +47,7 @@ interface RevealProps {
   onThreat?: () => void
   onWatchAlternative?: () => void
   playHref?: string | null
+  onPlay?: () => void
   share?: { mode: ShareMode; positionId: string } | null
   onCounterfactual?: () => void
 }
@@ -105,7 +106,7 @@ function checkWords(c: GoalCheck): string {
   return `${words[c.status]}${numbers}`
 }
 
-export default function Reveal({ fen, orientation, kind, commit, showGameMove = false, awaitingReply = false, chosenMove, size, watched, seen = false, from, nextLabel, onNext, onWatch, onThreat, onWatchAlternative, playHref = null, share = null, onCounterfactual, stage = false, children }: RevealProps) {
+export default function Reveal({ fen, orientation, kind, commit, showGameMove = false, awaitingReply = false, chosenMove, size, watched, seen = false, from, nextLabel, onNext, onWatch, onThreat, onWatchAlternative, playHref = null, onPlay, share = null, onCounterfactual, stage = false, children }: RevealProps) {
   const chosenSan = sanOf(fen, chosenMove)
   const consequence = immediateGameConsequence(fen, commit.root_move_uci, commit.refutation_line)
   const moveLines = (stage ? briefLines : revealLines)(kind, commit, chosenSan, awaitingReply ? `In your game you played ${commit.root_move_san}.` : consequence)
@@ -248,8 +249,8 @@ export default function Reveal({ fen, orientation, kind, commit, showGameMove = 
             </button>
           )}
           {playHref && (
-            <a className="training-btn training-btn-quiet" href={playHref} data-testid="play-it-out">
-              Play it out
+            <a className="training-btn training-btn-quiet" href={playHref} onClick={onPlay} data-testid="play-it-out">
+              Play from here
             </a>
           )}
           {onCounterfactual && (

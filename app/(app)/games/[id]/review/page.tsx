@@ -20,7 +20,7 @@ export const maxDuration = 15
 
 interface Props {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ chain?: string; drew?: string; show?: string }>
+  searchParams: Promise<{ chain?: string; at?: string; card?: string; list?: string; drew?: string; show?: string }>
 }
 
 export default async function GameReviewPage(props: Props) {
@@ -41,6 +41,7 @@ export default async function GameReviewPage(props: Props) {
   if (!review) notFound()
   const chain = searchParams.chain ? parseInt(searchParams.chain, 10) : null
   const initialChainRootPly = Number.isFinite(chain) ? chain : null
+  const plyOf = (v: unknown) => typeof v === 'string' && /^\d{1,4}$/.test(v) ? Number(v) : null
 
   const recorder = reviewRecorderEnabled()
   if (!recorder && reviewTryFirstEnabled()) {
@@ -69,7 +70,7 @@ export default async function GameReviewPage(props: Props) {
   if (reply && !recorder) return <ReplyExercise key={params.id + reply.prompt.fen} prompt={reply.prompt}
     commitAction={commitReviewReply.bind(null, params.id, reply.prompt.fen, initialChainRootPly, null)} />
   const relatedBoards = await loadRelatedBoards(supabase, review)
-  return <GameReviewClient {...review} relatedBoards={relatedBoards} initialChainRootPly={initialChainRootPly} drew={drawnMove(searchParams.drew)} showBetter={searchParams.show === 'better'}
+  return <GameReviewClient {...review} relatedBoards={relatedBoards} initialChainRootPly={initialChainRootPly} initialPly={plyOf(searchParams.at)} initialCard={plyOf(searchParams.card)} initialList={typeof searchParams.list === 'string' ? searchParams.list : null} drew={drawnMove(searchParams.drew)} showBetter={searchParams.show === 'better'}
     betterMoveUrl={recorder ? `/api/games/${params.id}/better-move` : null}
     replyExercise={recorder && reply
       ? { prompt: reply.prompt, commitAction: commitReviewReply.bind(null, params.id, reply.prompt.fen, initialChainRootPly, null) }

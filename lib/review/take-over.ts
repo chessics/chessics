@@ -20,7 +20,7 @@ export function takeOverPlies(pgn: string, userColor: string | null): boolean[] 
   return out
 }
 
-export function takeOverHref(mode: PlayMode | null, gameId: string, ply: number, plies: boolean[] | null): string | null {
+export function takeOverHref(mode: PlayMode | null, gameId: string, ply: number, plies: boolean[] | null, from?: number): string | null {
   if (!mode || plies?.[ply] !== true) return null
-  return playHref(mode, gameId, ply)
+  return playHref(mode, gameId, ply, from)
 }

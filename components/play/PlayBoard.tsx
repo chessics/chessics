@@ -6,8 +6,11 @@ import type { DrawShape } from 'chessground/draw'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.cburnett.css'
 import { Chess } from 'chess.js'
+import BoardArrows, { type BoardShape } from '@/components/board/BoardArrows'
 import BoardMarks from '@/components/board/BoardMarks'
+import StillBoard from '@/components/board/StillBoard'
 import { playBoardSound, soundBetween } from '@/lib/board/sound'
+import PromotionPicker from './PromotionPicker'
 import { boardAnimation, slideMs } from '@/lib/motion'
 import {
   arrowFromMove,
@@ -49,20 +52,30 @@ interface PlayBoardProps {
   orientation: 'white' | 'black'
   lastMove: [string, string] | null
   canMove: boolean
-  size: number
+  size: number | '100%'
   movingSide?: 'white' | 'black'
   onMove: (uci: string) => void
   onAnnounce: (text: string) => void
   scene?: number
+  promote?: boolean
+  onChoosing?: (open: boolean) => void
+  shapes?: readonly BoardShape[]
 }
 
-export default function PlayBoard({ fen, orientation, lastMove, canMove, size, movingSide = orientation, onMove, onAnnounce, scene }: PlayBoardProps) {
+const NO_SHAPES: readonly BoardShape[] = []
+
+export default function PlayBoard({ fen, orientation, lastMove, canMove, size, movingSide = orientation, onMove, onAnnounce, scene, promote = false, onChoosing, shapes = NO_SHAPES }: PlayBoardProps) {
   const elRef = useRef<HTMLDivElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cgRef = useRef<any>(null)
-  const latest = useRef({ fen, lastMove, canMove, onMove, orientation, movingSide })
-  latest.current = { fen, lastMove, canMove, onMove, orientation, movingSide }
+  const latest = useRef({ fen, lastMove, canMove, onMove, orientation, movingSide, promote })
+  latest.current = { fen, lastMove, canMove, onMove, orientation, movingSide, promote }
+  const [ready, setReady] = useState(false)
+  const [pawn, setPawn] = useState<{ fen: string; from: string; to: string } | null>(null)
+  const choosing = pawn && pawn.fen === fen && canMove ? pawn : null
+  const picking = choosing !== null
+  useEffect(() => { onChoosing?.(picking) }, [onChoosing, picking])
 
   const drawnScene = useRef(scene)
   function sync() {
@@ -101,7 +114,12 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, m
           events: {
             after: (orig: Key, dest: Key) => {
               const now = latest.current
-              now.onMove(arrowUci(arrowFromMove(now.fen, orig, dest)))
+              const made = arrowFromMove(now.fen, orig, dest)
+              if (now.promote && made.promotion) {
+                setPawn({ fen: now.fen, from: orig, to: dest })
+                return
+              }
+              now.onMove(arrowUci(made))
               setTimeout(sync, 0)
               setTimeout(sync, settleMs())
             },
@@ -116,6 +134,7 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, m
         lastMove: s.lastMove ? (s.lastMove as Key[]) : undefined,
         drawable: { enabled: false, visible: true },
       })
+      setReady(true)
     })
     return () => {
       cancelled = true
@@ -142,11 +161,19 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, m
   useEffect(() => {
     const shapes: DrawShape[] = canMove && cursor ? [{ orig: cursor as Key, customSvg: { html: CURSOR_SVG } }] : []
     cgRef.current?.setAutoShapes(shapes)
-  }, [cursor, canMove])
+  }, [cursor, canMove, ready])
 
   useEffect(() => {
     cgRef.current?.redrawAll()
   }, [size, canMove])
+
+  const choose = (piece: string | null) => {
+    const made = choosing
+    setPawn(null)
+    if (made && piece) onMove(made.from + made.to + piece)
+    setTimeout(sync, 0)
+    boxRef.current?.focus({ preventScroll: true })
+  }
 
   const ctx = () => ({ fen, orientation, movingSide, locked: !canMove })
   const keyState = (): KeyboardState => {
@@ -204,8 +231,11 @@ export default function PlayBoard({ fen, orientation, lastMove, canMove, size, m
       onKeyDown={onKeyDown}
       style={{ width: size, height: size, position: 'relative', flexShrink: 0 }}
     >
-      <div ref={elRef} style={{ width: size, height: size, position: 'relative' }} role="group" aria-label="Play-out board" />
+      {!ready && <StillBoard fen={fen} orientation={orientation} lastMove={lastMove} />}
+      <div ref={elRef} style={{ width: size, height: size, position: 'relative' }} role="group" aria-label="Board" />
+      {ready && shapes.length > 0 && <BoardArrows shapes={shapes} orientation={orientation} />}
       <BoardMarks box={boxRef} fen={fen} orientation={orientation} />
+      {choosing && <PromotionPicker to={choosing.to} side={movingSide} orientation={orientation} onChoose={choose} />}
     </div>
   )
 }

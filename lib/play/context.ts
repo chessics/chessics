@@ -1,25 +1,6 @@
 import { Chess } from 'chess.js'
-import { clockAtPly, parseClocks, parseTimeControl, pgnHeader, timeSpent, type ClockTimeControl } from '@/lib/clock'
-import { opponentSpent, type Spent } from './think-time'
+import { pgnHeader } from '@/lib/clock'
 import type { Side } from './game'
-
-export type TimeControl = ClockTimeControl
-
-export interface ClocksAt {
-  white: number
-  black: number
-  source: 'pgn' | 'time_control'
-}
-
-function startClocksAt(pgn: string, recordUsable: boolean, ply: number, tc: TimeControl | null): ClocksAt | null {
-  if (!tc) return null
-  const base: ClocksAt = { white: tc.baseMs, black: tc.baseMs, source: 'time_control' }
-  if (!recordUsable) return base
-  const at = clockAtPly(pgn, ply + 1)
-  const white = ply >= 1 ? at.white : tc.baseMs
-  const black = ply >= 2 ? at.black : tc.baseMs
-  return white === null || black === null ? base : { white, black, source: 'pgn' }
-}
 
 export interface PlayGameRow {
   id: string
@@ -27,12 +8,12 @@ export interface PlayGameRow {
   user_color: string | null
   user_rating_at_time: number | null
   opponent_rating_at_time: number | null
-  time_control: string | null
   opponent_username: string | null
+  result: 'win' | 'loss' | 'draw' | null
 }
 
 export const PLAY_GAME_SELECT =
-  'id, pgn, user_color, user_rating_at_time, opponent_rating_at_time, time_control, opponent_username'
+  'id, pgn, user_color, user_rating_at_time, opponent_rating_at_time, opponent_username, result'
 
 export const DEFAULT_ENGINE_ELO = 1500
 export const ENGINE_ELO_MIN = 400
@@ -50,14 +31,15 @@ export interface PlayContext {
   engineElo: number
   userEloForEngine: number
   opponentName: string | null
-  timeControl: TimeControl | null
-  startClocks: ClocksAt | null
-  opponentSpent: Spent[]
+  before: GameMove | null
+  after: GameMove | null
 }
+
+export interface GameMove { san: string; from: string; to: string }
 
 export type ContextError = 'bad_pgn' | 'no_color' | 'ply_out_of_range' | 'game_over' | 'setup_position'
 
-export type ContextResult = { ok: true; context: PlayContext } | { ok: false; error: ContextError }
+export type ContextResult = { ok: true; context: PlayContext;  lastSan: string | null } | { ok: false; error: ContextError }
 
 const clampElo = (x: number) => Math.min(ENGINE_ELO_MAX, Math.max(ENGINE_ELO_MIN, Math.round(x)))
 
@@ -93,15 +75,10 @@ export function buildPlayContext(row: PlayGameRow, ply: number): ContextResult {
 
   const start = new Chess()
   const initialFen = start.fen()
+  const moveAt = (i: number): GameMove | null => history[i] ? { san: history[i].san, from: history[i].from, to: history[i].to } : null
   const prefix = history.slice(0, ply).map(uciOf)
   for (const m of history.slice(0, ply)) start.move(m.san)
   if (start.isGameOver()) return { ok: false, error: 'game_over' }
-
-  const tc = parseTimeControl(pgnHeader(row.pgn, 'TimeControl')) ?? parseTimeControl(row.time_control)
-  const parsed = parseClocks(row.pgn)
-  const recordUsable = parsed.length === history.length && parsed.some(c => c !== null)
-  const clocks = recordUsable ? parsed : history.map(() => null)
-  const spent = tc ? timeSpent(clocks, tc.incrementMs) : clocks.map(() => null)
 
   const userElo = row.user_rating_at_time ?? headerElo(row.pgn, userColor)
   const oppColor: Side = userColor === 'white' ? 'black' : 'white'
@@ -110,6 +87,7 @@ export function buildPlayContext(row: PlayGameRow, ply: number): ContextResult {
 
   return {
     ok: true,
+    lastSan: history[history.length - 1]?.san ?? null,
     context: {
       gameId: row.id,
       startPly: ply,
@@ -122,9 +100,8 @@ export function buildPlayContext(row: PlayGameRow, ply: number): ContextResult {
       engineElo: elos.engine,
       userEloForEngine: elos.user,
       opponentName: row.opponent_username,
-      timeControl: tc,
-      startClocks: startClocksAt(row.pgn, recordUsable, ply, tc),
-      opponentSpent: opponentSpent(spent, userColor),
+      before: moveAt(ply - 1),
+      after: moveAt(ply),
     },
   }
 }
@@ -134,12 +111,11 @@ export function contextFromPosition(p: {
   startPly: number
   fen: string
   userColor: Side
-  timeControl: string | null
   userElo: number | null
   opponentElo: number | null
   opponentName: string | null
+  after: GameMove | null
 }): PlayContext {
-  const tc = parseTimeControl(p.timeControl)
   const elos = resolveElos(p.userElo, p.opponentElo)
   return {
     gameId: p.gameId,
@@ -153,9 +129,8 @@ export function contextFromPosition(p: {
     engineElo: elos.engine,
     userEloForEngine: elos.user,
     opponentName: p.opponentName,
-    timeControl: tc,
-    startClocks: tc ? { white: tc.baseMs, black: tc.baseMs, source: 'time_control' } : null,
-    opponentSpent: [],
+    before: null,
+    after: p.after,
   }
 }
 

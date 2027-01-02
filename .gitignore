@@ -26,3 +26,6 @@ yarn-error.log*
 next-env.d.ts
 
 /cac/video-assets/
+
+/vendor/maia/*.onnx
+/vendor/maia/*.part

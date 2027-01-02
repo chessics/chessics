@@ -21,6 +21,9 @@ import { takeOverHref, takeOverPlies } from '@/lib/review/take-over'
 import { formatTimeControl } from '@/lib/review/time-control'
 import { reviewStanding } from '@/lib/review/words'
 import { prefersReducedMotion } from '@/lib/motion'
+import { takeFocusIfLost } from '@/components/training/focus'
+import { plainPress, reviewAt } from '@/lib/play/return'
+import { byKeyboard, useKeyboardMark } from '@/lib/use-keyboard-mark'
 import NearYou, { PlayedNearYou } from '@/components/maia/NearYou'
 import { TrainingReturnLine, type GameReviewProps } from '../GameReviewClient'
 import type { Better } from './BetterButton'
@@ -72,7 +75,7 @@ function moveOn(fen: string, move: string): { from: string; to: string; san: str
 
 export default function GameStudy({
   game, moves: storedMoves, analysis: storedAnalysis, causalChains, trainingReturn = null,
-  initialChainRootPly = null, drew = null, showBetter: cameFor = false, takeOver = null, nearYou, replyExercise = null, betterMoveUrl = null, askBetterMove = betterMoveUrl ? askBetterMoveAt(betterMoveUrl) : null, engineChoices = null, guest = false,
+  initialChainRootPly = null, initialPly = null, initialCard = null, initialList = null, drew = null, showBetter: cameFor = false, takeOver = null, nearYou, replyExercise = null, betterMoveUrl = null, askBetterMove = betterMoveUrl ? askBetterMoveAt(betterMoveUrl) : null, engineChoices = null, guest = false,
 }: GameReviewProps) {
   const timeZone = useDisplayTimeZone()
   const color = game.user_color
@@ -98,13 +101,14 @@ export default function GameStudy({
   const badges = useMemo(() => new Map(Array.from(marks, ([ply, mark]) => [ply, mark.kind] as const)), [marks])
 
   const door = useMemo(() => {
+    if (initialCard !== null) return moves.some(m => m.ply_number === initialCard) ? initialCard : null
     if (initialChainRootPly === null) return null
     const verdicts = new Map(causalChains.map(c => [c.id, reviewChainVerdict(c, moves, color)]))
     const shown = causalChains.filter(c => verdicts.get(c.id) !== 'already_lost')
     const chain = chainAtRoot(shown, initialChainRootPly, new Set(shown.filter(c => verdicts.get(c.id) !== 'real').map(c => c.id)))
     const ply = chain && verdicts.get(chain.id) === 'stands_alone' ? chain.terminal_blunder_ply : initialChainRootPly
     return moves.some(m => m.ply_number === ply) ? ply : null
-  }, [initialChainRootPly, causalChains, moves, color])
+  }, [initialCard, initialChainRootPly, causalChains, moves, color])
   const moments = useMemo(() => door === null || keys.includes(door) ? keys : [...keys, door].sort((a, b) => a - b), [keys, door])
 
   const mine = useMemo(() => {
@@ -113,16 +117,19 @@ export default function GameStudy({
     return made && made.san !== slip!.san ? made : null
   }, [door, initialChainRootPly, drew, moves])
 
-  const [view, setView] = useState<View>(door !== null ? 'Moments' : evaluated ? 'Summary' : 'Moves')
+  const back = initialPly !== null && initialPly <= total ? initialPly : null
+
+  const [view, setView] = useState<View>(door !== null ? 'Moments' : evaluated && back === null ? 'Summary' : 'Moves')
   const [from, setFrom] = useState<'left' | 'right'>('right')
-  const [stage, setStage] = useState<Stage>(() => door === null ? { ...still(guest ? total : 0), focus: 0 } : { ply: door - 1, focus: door, mode: 'before', stamped: false, drew: !!mine })
-  const [picked, setPicked] = useState<GradeGroup | null>(null)
+  const [stage, setStage] = useState<Stage>(() => door === null ? back !== null ? still(back) : { ...still(guest ? total : 0), focus: 0 } : initialCard !== null ? still(door) : { ply: door - 1, focus: door, mode: 'before', stamped: false, drew: !!mine })
+  const [picked, setPicked] = useState<GradeGroup | null>(() => door === null ? null : groups.find(g => g.grade === initialList && g.plies.includes(door)) ?? null)
   const [pointed, setPointed] = useState<GradeGroup | null>(null)
   const [exercise, setExercise] = useState(false)
   const timers = useRef<number[]>([])
   const primary = useRef<HTMLButtonElement>(null)
   const squares = useRef<HTMLDivElement>(null)
   const { ply, focus, mode, stamped } = stage
+  useKeyboardMark()
 
   const hush = useCallback(() => { timers.current.forEach(t => window.clearTimeout(t)); timers.current = [] }, [])
   useEffect(() => hush, [hush])
@@ -147,7 +154,7 @@ export default function GameStudy({
     timers.current.push(window.setTimeout(() => setStage({ ply: to, focus: to, mode: 'after', stamped: true, played: true }), HOLD_MS))
   }, [hush])
 
-  useEffect(() => { if (door !== null && !mine && !cameFor) present(door) }, [door, mine, cameFor, present])
+  useEffect(() => { if (door !== null && initialCard === null && !mine && !cameFor) present(door) }, [door, initialCard, mine, cameFor, present])
 
   const followed = useMemo(() => focus > 0 ? followEnd(moves, focus) - focus : 0, [moves, focus])
   const follow = () => {
@@ -202,17 +209,20 @@ export default function GameStudy({
   useEffect(() => {
     if (view === 'Moments' && !latest.current.drew && document.activeElement === document.body) {
       const to = guest ? study.current?.querySelector<HTMLElement>('[data-testid=better-move]') : null
-      ;(to ?? primary.current)?.focus({ preventScroll: true, ...(guest && { focusVisible: document.documentElement.hasAttribute('data-keyboard') }) } as FocusOptions)
+      ;(to ?? primary.current)?.focus({ preventScroll: true, focusVisible: byKeyboard() } as FocusOptions)
     }
   }, [view, picked, guest])
   const study = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (back !== null && byKeyboard()) takeFocusIfLost(study.current?.querySelector<HTMLElement>('[data-testid=take-over]') ?? null, document.activeElement, document)
+  }, [back])
   const landed = useRef(false)
   useEffect(() => {
-    if (!landed.current) { landed.current = true; if (door === null) return }
+    if (!landed.current) { landed.current = true; if (door === null && back === null) return }
     if (!study.current || getComputedStyle(study.current).getPropertyValue('--one-column').trim() !== '1') return
     if (view === 'Summary' || view === 'Stats') window.scrollTo({ top: 0, behavior: 'auto' })
     else study.current.scrollIntoView({ block: 'start', behavior: 'auto' })
-  }, [view, door])
+  }, [view, door, back])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -258,10 +268,10 @@ export default function GameStudy({
   }
   const maia = Object.keys(nearYou ?? {}).length > 0
   const shares = answer && answer !== 'asking' && 'uci' in answer ? answer.near : undefined
-  const showBetter = (at: number) => {
+  const showBetter = (at: number, atOnce = false) => {
     hush()
     const board = (landed: boolean) => setStage({ ply: at - 1, focus: at, mode: 'better', stamped: false, landed })
-    if (prefersReducedMotion()) { board(true); return }
+    if (atOnce || prefersReducedMotion()) { board(true); return }
     board(false)
     timers.current.push(window.setTimeout(() => board(true), HOLD_MS))
   }
@@ -275,7 +285,7 @@ export default function GameStudy({
     setFound(f => ({ ...f, [asked]: 'asking' }))
     const reply = await askBetterMove!(asked).catch((): BetterMove => ({ failed: true }))
     setFound(f => ({ ...f, [asked]: reply }))
-    if ('uci' in reply && latest.current.focus === asked && (latest.current.mode === 'after' || latest.current.drew || (arriving && latest.current.mode === 'before'))) showBetter(asked)
+    if ('uci' in reply && latest.current.focus === asked && (latest.current.mode === 'after' || latest.current.drew || (arriving && latest.current.mode === 'before'))) showBetter(asked, arriving && initialCard !== null)
   }
   const answered = useRef(false)
   useEffect(() => {
@@ -328,6 +338,12 @@ export default function GameStudy({
   }, [pointed, list, badges, marks, slideHere])
 
   const playable = useMemo(() => takeOver ? takeOverPlies(game.pgn, color) : null, [takeOver, game.pgn, color])
+  const retryHref = view === 'Moments' && focus > 0 && isOwn(focus, color) && marks.get(focus)?.stop && kind !== 'chance' && kind !== 'lead'
+    ? takeOverHref(takeOver, game.id, focus - 1, playable, focus) : null
+
+  const leave = (to: Parameters<typeof reviewAt>[1]) => (e: React.MouseEvent) => {
+    if (plainPress(e)) window.history.replaceState(window.history.state, '', reviewAt(window.location.href, to))
+  }
 
   const exercisePly = replyExercise
     ? moves.find(m => m.fen_after === replyExercise.prompt.fen && m.san === replyExercise.prompt.turningSan)?.ply_number ?? null : null
@@ -372,7 +388,7 @@ export default function GameStudy({
           <StudyBoard fen={fen} orientation={orientation} lastMove={lineMove ?? insteadMove ?? lastMove} held={!!instead} shapes={shapes} badge={badge} thread={!!marks.get(focus)?.thread} theirs={!!marks.get(focus)?.theirs} stamped={stamped} played={!!stage.played} cp={cp} words={words} />
         </div>
 
-        <GameLine moves={moves} color={color} ply={ply} focus={focus} marks={lineMarks} segment={segment} tracing={mode === 'thread'} words={words} onScrub={scrub} onSettle={settle} onMark={openMove} />
+        <GameLine moves={moves} color={color} ply={ply} focus={focus} marks={lineMarks} segment={segment} tracing={mode === 'thread'} words={words} onScrub={scrub} onSettle={settle} onMark={openMove} still={initialCard !== null || back !== null} />
 
         <div className="study-page" key={view} data-from={from}>
           {!evaluated && total > 0 && (
@@ -419,7 +435,7 @@ export default function GameStudy({
           {view === 'Moves' && (
             <MoveSheet moves={moves} color={color} ply={focus} marks={marks} onStep={go} better={betterHere} lit={lit}
               onPick={p => { if (marks.get(p)?.stop) present(p); else go(p) }}
-              playHref={ply > 0 ? takeOverHref(takeOver, game.id, ply, playable) : null} />
+              playHref={ply > 0 ? takeOverHref(takeOver, game.id, ply, playable) : null} onPlay={leave({ ply })} />
           )}
           {view === 'Stats' && (
             <Stats moves={moves} pgn={game.pgn} color={color} analysis={analysis} ply={ply} facts={facts} />
@@ -433,6 +449,7 @@ export default function GameStudy({
                 <button type="button" className="study-step" aria-label="Previous moment" aria-disabled={prev === null || undefined}
                   onClick={() => { if (prev !== null) present(prev) }}><ChevronLeft size={20} aria-hidden /></button>
               )}
+              {stepping && retryHref && <a className="study-step study-retry" href={retryHref} onClick={leave({ card: focus, list: picked?.grade, better: mode === 'better' || mode === 'line' })} data-testid="try-again">Try again</a>}
               {walk && moments.length > 0 && (
                 <button type="button" className="study-second" onClick={() => openList(null)}>{moments.length > 1 ? 'Key moments' : 'Key moment'}</button>
               )}

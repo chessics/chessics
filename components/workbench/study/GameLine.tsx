@@ -23,7 +23,7 @@ export function spread(at: number[], gap: number): number[] {
   return out
 }
 
-export default function GameLine({ moves, color, ply, focus, marks, segment = null, tracing = false, words, onScrub, onSettle, onMark }: {
+export default function GameLine({ moves, color, ply, focus, marks, segment = null, tracing = false, words, onScrub, onSettle, onMark, still = false }: {
   moves: readonly TrackMove[]
   color: Color | null
   ply: number
@@ -35,12 +35,13 @@ export default function GameLine({ moves, color, ply, focus, marks, segment = nu
   onScrub: (ply: number) => void
   onSettle: () => void
   onMark: (ply: number) => void
+  still?: boolean
 }) {
   const track = useMemo(() => positionTrack(moves, color), [moves, color])
   const box = useRef<HTMLDivElement>(null)
   const press = useRef<{ x: number; mark: number | null } | null>(null)
   const [hover, setHover] = useState<number | null>(null)
-  const [drawn, setDrawn] = useState(false)
+  const [drawn, setDrawn] = useState(still)
   useEffect(() => {
     const id = window.setTimeout(() => setDrawn(true), 1400)
     return () => window.clearTimeout(id)

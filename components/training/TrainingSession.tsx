@@ -29,6 +29,7 @@ import { nextButtonLabel, planReveal, type RevealKind } from '@/lib/training/rev
 import { INTRO_KEY, takeEarlyNext } from '@/lib/training/early-next'
 import { alternativeReplay } from '@/lib/training/replay'
 import { playHref } from '@/lib/play/links'
+import { dropAnswer, keepAnswer, keptAnswer } from '@/lib/training/keep-answer'
 import type { Goal } from '@/lib/training/reason'
 import { announcement } from '@/lib/training/announce'
 import { arrowUci } from '@/lib/training/keyboard-board'
@@ -46,6 +47,7 @@ import './training.css'
 import './train-stage.css'
 import { failureMessage } from '@/lib/ratelimit-message'
 import { uuid } from '@/lib/uuid'
+import { useKeyboardMark } from '@/lib/use-keyboard-mark'
 
 type Phase =
   | { name: 'loading' }
@@ -58,6 +60,8 @@ type Phase =
   | { name: 'done'; openLoop: string; summary?: SessionSummary }
   | { name: 'signin' }
   | { name: 'error'; message: string }
+
+type Shown = Omit<Extract<Phase, { name: 'reveal' }>, 'name' | 'seen'>
 
 const COMMIT_NOT_RECORDED = 'The commit was not recorded, so the answer stays hidden.'
 
@@ -131,15 +135,22 @@ export default function TrainingSession({ mode, signedIn = true, report = null }
   const [unsaved, setUnsaved] = useState<PublicPosition | null>(null)
   const startedAt = useRef(0)
   const wrapRef = useRef<HTMLDivElement>(null)
+  useKeyboardMark()
   const size = useBoardSize(wrapRef, 'above-bar')
 
   useEffect(() => {
-    if (phase.name === 'reveal') showTrainingAnswer(wrapRef.current)
+    if (phase.name === 'reveal' && scrollBack.current !== null) {
+      window.scrollTo({ top: scrollBack.current, behavior: 'auto' })
+      scrollBack.current = null
+    } else if (phase.name === 'reveal') showTrainingAnswer(wrapRef.current)
     else if (phase.name !== 'committing' && phase.name !== 'intro' && phase.name !== 'loading') showTrainingBoard(wrapRef.current)
   }, [phase.name])
 
+  const restored = useRef<{ shown: Shown; y: number } | null>(null)
+  const scrollBack = useRef<number | null>(null)
   const begin = (s: StoredSession) => {
     answered.current = s.answered
+    restored.current = keptAnswer<Shown>(s.id, document.referrer)
     setSession(s)
   }
 
@@ -181,9 +192,23 @@ export default function TrainingSession({ mode, signedIn = true, report = null }
     show(r.body)
   }, [mode, show, report])
 
+  const askAhead = useCallback((s: StoredSession) => {
+    const after = fetchNext(mode, s, report)
+    asking.current = after
+    after.then(r => {
+      if (asking.current === after && r.kind === 'ok') setUpcoming(r.body)
+    })
+  }, [mode, report])
+
   useEffect(() => {
-    if (session) loadNext(session)
-  }, [session, loadNext])
+    if (!session) return
+    const back = restored.current
+    restored.current = null
+    if (!back) { loadNext(session); return }
+    askAhead(session)
+    scrollBack.current = back.y
+    setPhase({ name: 'reveal', ...back.shown, seen: true })
+  }, [session, loadNext, askAhead])
 
   const commit = useCallback(
     async (chosen: string | null) => {
@@ -213,11 +238,7 @@ export default function TrainingSession({ mode, signedIn = true, report = null }
         setUnsaved(null)
         answered.current = true
         markAnswered(sessionStore(), session, report)
-        const after = fetchNext(mode, session, report)
-        asking.current = after
-        after.then(r => {
-          if (asking.current === after && r.kind === 'ok') setUpcoming(r.body)
-        })
+        askAhead(session)
         const kind = planReveal(chosen, result)
         const canPlay = kind === 'punish' && result.refutation_line.length > 0 && result.eval_cp !== null
         const shown = { position, commit: result, chosen, kind, watched: false }
@@ -226,7 +247,7 @@ export default function TrainingSession({ mode, signedIn = true, report = null }
         setPhase({ name: 'error', message: COMMIT_NOT_RECORDED })
       }
     },
-    [phase, session, mode, arrows, goal, unsaved, report]
+    [phase, session, mode, arrows, goal, unsaved, report, askAhead]
   )
 
   const needsReason = (phase.name === 'board' || phase.name === 'committing') && phase.position.ask_reason === true && goal === null
@@ -272,6 +293,7 @@ export default function TrainingSession({ mode, signedIn = true, report = null }
   }
 
   const next = useCallback(() => {
+    dropAnswer()
     if (upcoming) {
       setUpcoming(null)
       asking.current = null
@@ -280,6 +302,7 @@ export default function TrainingSession({ mode, signedIn = true, report = null }
   }, [upcoming, session, show, loadNext])
 
   const restart = () => {
+    dropAnswer()
     setUpcoming(null)
     asking.current = null
     begin(newSession(report))
@@ -477,6 +500,10 @@ export default function TrainingSession({ mode, signedIn = true, report = null }
           onWatchAlternative={alternative ? () => setPhase({ ...phase, name: 'alternative', seen: true }) : undefined}
           onThreat={() => setPhase({ ...phase, name: 'threat', seen: true })}
           playHref={revealPlayHref(mode, phase.commit)}
+          onPlay={() => {
+            const { position, commit, chosen, kind, watched, from } = phase
+            if (session) keepAnswer(session.id, { position, commit, chosen, kind, watched, from } satisfies Shown, window.scrollY)
+          }}
           share={phase.commit.shareable ? { mode, positionId: phase.position.position_id } : null}
           onCounterfactual={phase.commit.counterfactual ? () => setPhase({ ...phase, name: 'counterfactual', seen: true }) : undefined}
         />

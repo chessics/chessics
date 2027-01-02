@@ -43,5 +43,6 @@ export default function SectionLinks({ course = false }: { course?: boolean }) {
 export function isCurrent(href: string, pathname: string): boolean {
   if (href === '/workbench') return pathname === '/workbench'
   if (href === '/reports') return pathname === '/reports' || pathname.startsWith('/reports/') || pathname.startsWith('/workbench/batch/')
+  if (href === '/games' && pathname === '/play') return true
   return pathname === href || pathname.startsWith(href + '/')
 }

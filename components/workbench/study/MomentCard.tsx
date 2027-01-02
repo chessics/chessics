@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { ArrowRight, Flag, RotateCcw, Undo2, X } from 'lucide-react'
 import FeedbackButton from '@/components/feedback/FeedbackButton'
 import type { FeedbackAbout } from '@/lib/feedback/message'
+import MoveName from './MoveName'
 import { moveLabel, type Reading } from '@/lib/review/moments'
 import { LitProse, type LitSquares } from '@/components/board/lit-squares'
 import Badge, { type BadgeKind } from './Badge'
@@ -39,7 +40,7 @@ export default function MomentCard({ reading, badge, thread = false, slide = nul
           : count && <span className="moment-count">{count}</span>}
       </div>
       <div key={reading.ply} className="moment-read" aria-live="polite">
-        <h2>{badge && <Badge kind={badge} thread={thread} />}<span>{name}</span></h2>
+        <h2>{badge && <Badge kind={badge} thread={thread} />}<span><MoveName name={name} /></span></h2>
         {(following || then?.on) && line.length > 0
           ? <p className="moment-line">{line.map((move, i) => <span key={i} data-on={i === line.length - 1 || undefined}>{move} </span>)}</p>
           : sentence && <p key={sentence} className="moment-sentence"><LitProse text={sentence} lit={lit} /></p>}

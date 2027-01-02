@@ -2,7 +2,7 @@ import { buildPlayContext, PLAY_GAME_SELECT, type ContextError, type PlayContext
 import { PLAY_UUID } from './move'
 
 export type LoadResult =
-  | { ok: true; context: PlayContext; row: PlayGameRow }
+  | { ok: true; context: PlayContext; row: PlayGameRow; lastSan: string | null }
   | { ok: false; status: 404 | 400 | 500; error: 'not_found' | 'lookup_failed' | ContextError }
 
 interface GamesReader {
@@ -24,5 +24,5 @@ export async function loadOwnGame(client: unknown, userId: string, gameId: strin
   const row = data as PlayGameRow
   const built = buildPlayContext(row, ply)
   if (!built.ok) return { ok: false, status: 400, error: built.error }
-  return { ok: true, context: built.context, row }
+  return { ok: true, context: built.context, row, lastSan: built.lastSan }
 }

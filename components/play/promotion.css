@@ -1,0 +1,18 @@
+.promotion { position: absolute; inset: 0; z-index: 6; background: rgb(20 18 14 / .45); animation: promotion-fade 120ms ease-out; }
+.promotion-pieces {
+  --cell: max(12.5%, 46px);
+  position: absolute; left: min(var(--column) * 12.5%, 100% - var(--cell)); width: var(--cell);
+  display: grid; background: #efe6d4; box-shadow: var(--shadow-lift); border: 1px solid transparent; box-sizing: border-box;
+  animation: promotion-in 160ms cubic-bezier(.23, 1, .32, 1);
+}
+.promotion-pieces[data-from=top] { top: 0; transform-origin: top; }
+.promotion-pieces[data-from=bottom] { bottom: 0; transform-origin: bottom; }
+.promotion-pieces button { display: block; width: 100%; aspect-ratio: 1; padding: 6%; border: 0; background: none; cursor: pointer; }
+.promotion-pieces button:focus-visible { outline: 3px solid #1a1512; outline-offset: -3px; background: #dcc79a; }
+.promotion-pieces .piece-mark.cg-wrap { position: relative; display: block; width: 100%; height: 100%; background: none; }
+.promotion-pieces .piece-mark.cg-wrap piece { position: absolute; inset: 0; width: 100%; height: 100%; transition: transform 140ms cubic-bezier(.23, 1, .32, 1); }
+@media (hover: hover) { .promotion-pieces button:hover { background: #dcc79a; } }
+@media (prefers-reduced-motion: no-preference) { .promotion-pieces button:active piece { transform: scale(.94); } }
+@keyframes promotion-fade { from { opacity: 0; } }
+@keyframes promotion-in { from { opacity: 0; transform: scaleY(.9); } }
+@media (prefers-reduced-motion: reduce) { .promotion-pieces { animation-name: promotion-fade; } }

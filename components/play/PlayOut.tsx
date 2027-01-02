@@ -1,363 +1,272 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import PlayBoard from './PlayBoard'
-import PlayClock from './PlayClock'
-import { uuid } from '@/lib/uuid'
-import { takeFocusIfLost, useFocusWhenLost } from '@/components/training/focus'
-import { outcomeSentence } from '@/lib/play/game'
-import type { MoveAnswerBody } from '@/lib/play/move'
-import type { PlaySetup } from '@/lib/play/setup'
-import { TOO_MANY_REQUESTS_MESSAGE } from '@/lib/ratelimit-message'
-import {
-  checkFlag,
-  clocksNow,
-  engineClockMs,
-  engineFailed,
-  engineMove,
-  initialState,
-  resign,
-  retryEngine,
-  start,
-  userMove,
-  type PlayState,
-} from '@/lib/play/session'
-import '@/components/training/training.css'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, RotateCcw, Undo2 } from 'lucide-react'
+import PieceMark from '@/components/training/PieceMark'
+import MoveName from '@/components/workbench/study/MoveName'
+import '@/components/workbench/study/study.css'
 import './play.css'
+import type { BoardShape } from '@/components/board/BoardArrows'
+import { takeFocusIfLost } from '@/components/training/focus'
+import { askMove, type AskFailure } from '@/lib/play/ask'
+import { OUTCOME_WORDS, other, sideToMove } from '@/lib/play/game'
+import { keepGame, keptGame } from '@/lib/play/keep'
+import { backIsThere, noteArrival, plainPress } from '@/lib/play/return'
+import type { PlaySetup } from '@/lib/play/setup'
+import { canTakeBack, engineFailed, engineMove, initialState, retry, stateAfter, takeBack, userMove, type PlayState } from '@/lib/play/session'
+import { TOO_MANY_REQUESTS_MESSAGE } from '@/lib/ratelimit-message'
+import { moveLabel } from '@/lib/review/moments'
+import { byKeyboard, useKeyboardMark } from '@/lib/use-keyboard-mark'
+import { uuid } from '@/lib/uuid'
+import PlayBoard from './PlayBoard'
 
-function useBoardSize(ref: React.RefObject<HTMLDivElement | null>): number {
-  const [size, setSize] = useState(480)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const measure = () => {
-      const w = el.clientWidth
-      const side = w >= 700
-      setSize(Math.min(w, Math.max(240, Math.min(560, Math.floor(side ? w - 320 : w)))))
-    }
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [ref])
-  return size
+interface Card { label: string | null; move: string | null; result?: boolean; sentence: string }
+
+const FAILED: Record<AskFailure, string> = {
+  unavailable: 'Maia didn’t answer.',
+  busy: TOO_MANY_REQUESTS_MESSAGE,
+  signed_out: 'You’ve been signed out.',
+  gone: 'This game is no longer in your library.',
 }
 
-const colourWord = (c: 'white' | 'black') => (c === 'white' ? 'White' : 'Black')
+const SLOW_MS = 8_000
 
-function moveList(startPly: number, sans: string[]): { n: number; white: string | null; black: string | null }[] {
-  const rows: { n: number; white: string | null; black: string | null }[] = []
-  sans.forEach((san, i) => {
-    const ply = startPly + i
-    const n = Math.floor(ply / 2) + 1
-    const isWhite = ply % 2 === 0
-    let row = rows[rows.length - 1]
-    if (!row || row.n !== n) {
-      row = { n, white: null, black: null }
-      rows.push(row)
+const ended = (result: string) => result.replace(/^Drawn/, 'drew').replace(/^(Won|Lost)/, w => w.toLowerCase())
+
+function cardFor(setup: PlaySetup, s: PlayState, why: AskFailure, slow: boolean, choosing: boolean): Card {
+  const at = (i: number) => moveLabel(setup.startPly + i + 1, s.sans[i])
+  const last = s.sans.length - 1
+  const thinking = slow ? 'Maia is taking longer than usual.' : 'Maia is thinking.'
+  const theirs = last >= 0 && sideToMove(s.fen) === setup.userColor
+  if (s.status === 'over') {
+    const { result, how } = OUTCOME_WORDS[s.outcome!]
+    return { label: how, move: result, result: true, sentence: setup.result ? `In your game you ${ended(setup.result)}.` : '' }
+  }
+  if (s.status === 'failed') return { label: last >= 0 ? 'You played' : null, move: last >= 0 ? at(last) : null, sentence: FAILED[why] }
+  if (last < 0) {
+    const mine = s.status === 'user'
+    return {
+      label: setup.after ? (mine ? 'In the game you played' : 'In the game they played') : null,
+      move: setup.after && moveLabel(setup.startPly + 1, setup.after.san),
+      sentence: !mine ? thinking : choosing ? 'Choose a piece.' : 'Make your move on the board.',
     }
-    if (isWhite) row.white = san
-    else row.black = san
+  }
+  return theirs
+    ? { label: 'Maia played', move: at(last), sentence: choosing ? 'Choose a piece.' : s.sans[last].endsWith('+') ? 'You’re in check.' : 'Your move.' }
+    : { label: 'You played', move: at(last), sentence: thinking }
+}
+
+function sheetRows(startPly: number, sans: readonly string[]): Array<[number, string, string]> {
+  const rows: Array<[number, string, string]> = []
+  sans.forEach((san, i) => {
+    const ply = startPly + i + 1
+    if (ply % 2 || !rows.length) rows.push([Math.ceil(ply / 2), ply % 2 ? san : '…', ply % 2 ? '' : san])
+    else rows[rows.length - 1][2] = san
   })
   return rows
 }
 
 export default function PlayOut({ setup }: { setup: PlaySetup }) {
-  const [s, setS] = useState<PlayState>(() => initialState(setup))
-  const [now, setNow] = useState(0)
-  const [message, setMessage] = useState<string | null>(null)
+  const [s, setS] = useState<PlayState>(() => initialState(setup, 0))
+  const [why, setWhy] = useState<AskFailure>('unavailable')
   const [announce, setAnnounce] = useState('')
-  const [confirmResign, setConfirmResign] = useState(false)
-  const [logged, setLogged] = useState<boolean | null>(null)
-  const playId = useRef(uuid())
-  const endSent = useRef(false)
-  const started = useRef(false)
-  const latest = useRef(s)
-  latest.current = s
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const size = useBoardSize(wrapRef)
-  const outcomeRef = useFocusWhenLost<HTMLParagraphElement>(s.status === 'over' ? `${playId.current}:over` : null)
+  const [slow, setSlow] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const [left, setLeft] = useState<{ id: string; told: string; moves: PlayState['moves'] } | null>(null)
+  const [opened, setOpened] = useState(false)
+  const live = useRef(s)
+  const game = useRef({ id: '',  told: '' })
+  const sheet = useRef<HTMLDivElement>(null)
+  const page = useRef<HTMLDivElement>(null)
 
+  const here = `${setup.gameId}:${setup.startPly}`
   const q = setup.devQuery ? `?${setup.devQuery}` : ''
   const moveUrl = setup.mode === 'live' ? '/api/play/move' : `/api/dev/play/move${q}`
   const endUrl = setup.mode === 'live' ? '/api/play/end' : `/api/dev/play/end${q}`
 
-  const endPayload = useCallback(
-    (st: PlayState, outcome: string) =>
-      JSON.stringify({ play_id: playId.current, game_id: setup.gameId, start_ply: setup.startPly, moves: st.moves, outcome }),
-    [setup.gameId, setup.startPly]
-  )
+  const put = useCallback((next: PlayState) => {
+    if (next === live.current) return
+    live.current = next
+    setS(next)
+    if (game.current.id) keepGame(game.current.id, next.moves)
+  }, [])
+  const body = useCallback((st: PlayState, more = {}) => ({
+    play_id: game.current.id, game_id: setup.gameId, start_ply: setup.startPly, moves: st.moves, ...more,
+  }), [setup.gameId, setup.startPly])
 
-  const running = s.status === 'user' || s.status === 'engine'
-  useEffect(() => {
-    if (!running || !s.clock) return
-    let frame = 0
-    const tick = () => {
-      const t = performance.now()
-      setNow(t)
-      setS(prev => checkFlag(setup, prev, t))
-      frame = requestAnimationFrame(tick)
+  const tell = useCallback(() => {
+    const st = live.current
+    if (!game.current.id || !canTakeBack(setup, st)) return
+    const text = JSON.stringify(body(st, { outcome: st.outcome ?? 'abandoned' }))
+    if (text === game.current.told) return
+    game.current.told = text
+    if (!navigator.sendBeacon?.(endUrl, new Blob([text], { type: 'application/json' }))) {
+      fetch(endUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text, keepalive: true }).catch(() => undefined)
     }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-  }, [running, s.clock, setup])
+  }, [body, endUrl, setup])
 
-  const asked = useRef<string | null>(null)
+  useKeyboardMark()
   useEffect(() => {
-    if (s.status !== 'engine') return
-    const key = `${playId.current}:${s.moves.length}:${s.turnSince}`
-    if (asked.current === key) return
-    asked.current = key
-    const plies = s.moves.length
-    const since = s.turnSince
-    let timer: ReturnType<typeof setTimeout> | null = null
-    let cancelled = false
-    ;(async () => {
-      try {
-        const res = await fetch(moveUrl, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            play_id: playId.current,
-            game_id: setup.gameId,
-            start_ply: setup.startPly,
-            moves: s.moves,
-            engine_clock_ms: engineClockMs(setup, s, performance.now()),
-          }),
-        })
-        if (cancelled) return
-        if (!res.ok) {
-          setMessage(res.status === 429 ? TOO_MANY_REQUESTS_MESSAGE : "The engine didn't answer. Both clocks are stopped.")
-          setS(prev => (prev.status === 'engine' && prev.moves.length === plies ? engineFailed(prev, performance.now()) : prev))
-          return
-        }
-        const answer = (await res.json()) as MoveAnswerBody
-        const wait = Math.max(0, since + answer.think_ms - performance.now())
-        timer = setTimeout(() => {
-          setS(prev => {
-            if (prev.status !== 'engine' || prev.moves.length !== plies) return prev
-            const next = engineMove(setup, prev, answer.move.uci, performance.now())
-            if (next !== prev && next.status === 'user') setAnnounce(`They played ${answer.move.san}. Your move.`)
-            return next
-          })
-        }, wait)
-      } catch {
-        if (cancelled) return
-        setMessage("The engine didn't answer. Both clocks are stopped.")
-        setS(prev => (prev.status === 'engine' && prev.moves.length === plies ? engineFailed(prev, performance.now()) : prev))
-      }
-    })()
+    noteArrival(setup.back.href)
+    const now = performance.now()
+    const kept = keptGame(here)
+    const back = kept && stateAfter(setup, kept.moves, now)
+    game.current = { id: back ? kept.id : uuid(), told: '' }
+    if (back?.outcome) game.current.told = JSON.stringify(body(back, { outcome: back.outcome }))
+    live.current = back || initialState(setup, now)
+    setS(live.current)
+    setOpened(true)
+    if (back) keepGame(kept.id, back.moves)
+    fetch(moveUrl).catch(() => undefined)
+  }, [setup, moveUrl, body, here])
+
+  useEffect(() => {
+    const hidden = () => { if (document.visibilityState === 'hidden') tell() }
+    window.addEventListener('pagehide', tell)
+    document.addEventListener('visibilitychange', hidden)
     return () => {
-      cancelled = true
-      if (timer) clearTimeout(timer)
-      asked.current = null
+      window.removeEventListener('pagehide', tell)
+      document.removeEventListener('visibilitychange', hidden)
+      tell()
     }
-  }, [s.status, s.moves, s.turnSince, moveUrl, setup]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tell])
+  useEffect(() => { if (opened && s.status === 'over') tell() }, [opened, s.status, tell])
 
   useEffect(() => {
-    if (s.status !== 'over' || !s.outcome || endSent.current) return
-    endSent.current = true
-    setAnnounce(outcomeSentence(s.outcome, setup.startStanding))
-    fetch(endUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: endPayload(s, s.outcome), keepalive: true })
-      .then(r => (r.ok ? r.json() : null))
-      .then(b => setLogged(b ? b.logged === true : false))
-      .catch(() => setLogged(false))
-  }, [s, endUrl, endPayload, setup.startStanding])
-
-  useEffect(() => {
-    const leave = () => {
-      if (!started.current || endSent.current) return
-      endSent.current = true
-      const body = endPayload(latest.current, 'abandoned')
-      if (!navigator.sendBeacon?.(endUrl, new Blob([body], { type: 'application/json' }))) {
-        fetch(endUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {})
-      }
-    }
-    window.addEventListener('pagehide', leave)
-    return () => {
-      window.removeEventListener('pagehide', leave)
-      leave()
-    }
-  }, [endUrl, endPayload])
-
-  const onStart = () => {
-    started.current = true
-    const t = performance.now()
-    setNow(t)
-    setS(prev => {
-      const next = start(setup, prev, t)
-      setAnnounce(next.status === 'user' ? 'Your move.' : 'Their move.')
-      return next
+    if (!opened || s.status !== 'engine') return
+    const gone = new AbortController()
+    let timer: number | undefined
+    void askMove(moveUrl, body(s), gone.signal).then(got => {
+      if (!got || gone.signal.aborted) return
+      const fail = (reason: AskFailure) => { setWhy(reason); put(engineFailed(live.current)); setAnnounce(FAILED[reason]) }
+      if (!got.ok) { fail(got.why); return }
+      timer = window.setTimeout(() => {
+        const before = live.current
+        const next = engineMove(setup, before, got.answer.move.uci, performance.now())
+        if (next === before) fail('unavailable')
+        else put(next)
+      }, Math.max(0, s.since + got.answer.think_ms - performance.now()))
     })
-    requestAnimationFrame(() => takeFocusIfLost(document.querySelector<HTMLElement>('[data-play-board]'), document.activeElement, document))
-  }
+    return () => { gone.abort(); window.clearTimeout(timer) }
+  }, [opened, s, moveUrl, body, put, setup])
 
-  const onMove = (uci: string) => {
-    setS(prev => {
-      const next = userMove(setup, prev, uci, performance.now())
-      if (next !== prev && next.status === 'engine') setAnnounce('Their move.')
-      return next
-    })
-  }
-
-  const onResign = () => {
-    if (!confirmResign) {
-      setConfirmResign(true)
-      return
-    }
-    setConfirmResign(false)
-    setS(prev => resign(prev, performance.now()))
-  }
   useEffect(() => {
-    if (!confirmResign) return
-    const t = setTimeout(() => setConfirmResign(false), 4000)
-    return () => clearTimeout(t)
-  }, [confirmResign])
+    setSlow(false)
+    if (!opened || s.status !== 'engine') return
+    const timer = window.setTimeout(() => { setSlow(true); setAnnounce('Maia is taking longer than usual.') }, SLOW_MS)
+    return () => window.clearTimeout(timer)
+  }, [opened, s])
 
-  const onRetry = () => {
-    setMessage(null)
-    setS(prev => retryEngine(setup, prev, performance.now()))
+  const card = cardFor(setup, s, why, slow, choosing)
+  const said = opened && (s.status === 'over' || (s.status === 'user' && s.sans.length > 0)) ? [card.label, card.move].join(s.status === 'over' ? '. ' : ' ') + `. ${card.sentence}` : ''
+  useEffect(() => { if (said) setAnnounce(said) }, [said])
+
+  useEffect(() => {
+    if (page.current && getComputedStyle(page.current).getPropertyValue('--one-column').trim() === '1') page.current.scrollIntoView({ block: 'start', behavior: 'auto' })
+    if (byKeyboard()) takeFocusIfLost(page.current?.querySelector<HTMLElement>('[data-play-board]') ?? null, document.activeElement, document)
+  }, [])
+
+  useEffect(() => { sheet.current?.scrollTo(sheet.current.scrollWidth, sheet.current.scrollHeight) }, [s.sans.length])
+  const toBoard = () => requestAnimationFrame(() => takeFocusIfLost(page.current?.querySelector<HTMLElement>('[data-play-board]') ?? null, document.activeElement, document))
+
+  const onTakeBack = () => {
+    const before = live.current
+    if (!canTakeBack(setup, before)) return
+    if (before.status === 'over') game.current = { id: uuid(), told: '' }
+    put(takeBack(setup, before, performance.now()))
+    setAnnounce('Taken back. Your move.')
+  }
+  const onStartOver = () => {
+    if (!live.current.moves.length) return
+    tell()
+    setLeft({ ...game.current, moves: live.current.moves })
+    game.current = { id: uuid(), told: '' }
+    const next = initialState(setup, performance.now())
+    put(next)
+    setAnnounce(next.status === 'user' ? 'Back at the start. Your move.' : 'Back at the start. Maia is thinking.')
   }
 
-  const onAgain = () => {
-    playId.current = uuid()
-    endSent.current = false
-    started.current = false
-    asked.current = null
-    setLogged(null)
-    setMessage(null)
-    setConfirmResign(false)
-    setS(initialState(setup))
+  const onUndo = () => {
+    const back = left && stateAfter(setup, left.moves, performance.now())
+    setLeft(null)
+    if (!back) return
+    game.current = { id: left.id, told: left.told }
+    put(back)
+    setAnnounce('Back in the game you left.')
   }
+  const onAskAgain = () => { put(retry(live.current, performance.now())); toBoard() }
 
-  const clocks = clocksNow(setup, s, now)
-  const opponent = setup.userColor === 'white' ? 'black' : 'white'
-  const moveNo = Math.floor(setup.startPly / 2) + 1
-  const against = setup.opponentName ? ` against ${setup.opponentName}` : ''
-  const rows = moveList(setup.startPly, s.sans)
-  const statusLine =
-    s.status === 'ready'
-      ? 'The clocks start when you press Start.'
-      : s.status === 'user'
-        ? 'Your move.'
-        : s.status === 'engine'
-          ? 'Their move.'
-          : s.status === 'engine_error'
-            ? message
-            : null
+  const maia = other(setup.userColor)
+  const turn = s.status === 'over' ? null : sideToMove(s.fen)
+  const over = s.status === 'over'
+  const first = s.status === 'user' && !s.sans.length
+  const shapes = useMemo((): BoardShape[] => first && setup.after ? [{ orig: setup.after.from, dest: setup.after.to, brush: 'mistake' }] : [], [first, setup.after])
+  const undo = canTakeBack(setup, s)
+  const undoes = left !== null && !undo
+  const rows = sheetRows(setup.startPly, s.sans)
 
   return (
-    <div className="play-root" ref={wrapRef}>
-      <header className="training-header">
-        <h1 className="training-title">Play it out</h1>
-        <p className="training-stakes">
-          From move {moveNo} of your game{against}, as {colourWord(setup.userColor)}.
-        </p>
-      </header>
+    <div className="study-frame">
+      <div ref={page} className="study play" data-status={s.status}>
+        <header className="study-head">
+          <a className="play-back" href={setup.back.href} onClick={e => {
+            if (!plainPress(e) || !backIsThere()) return
+            e.preventDefault()
+            window.history.back()
+          }}><ArrowLeft size={16} aria-hidden /><span>{setup.back.label}</span></a>
+          <h1>Playing from move {Math.floor(setup.startPly / 2) + 1}</h1>
+          <p>{setup.engine === 'maia2'
+            ? setup.opponentRated ? `Maia is a computer at your opponent’s level, ${setup.level}.` : `Maia is a computer that plays like a person rated ${setup.level}.`
+            : 'A stand-in is playing, not Maia.'}</p>
+        </header>
 
-      <div className="training-grid">
-        <div className="play-board-col" style={{ width: size }}>
-          <div className="play-player">
-            <span className="play-name">
-              {setup.opponentName ?? 'Opponent'}
-              {setup.opponentElo !== null && <span className="play-elo"> {setup.opponentElo}</span>}
-            </span>
-            {clocks && <PlayClock ms={clocks.opponent} running={s.clock?.running === opponent} label="Their clock" />}
-          </div>
-          <PlayBoard
-            fen={s.fen}
-            orientation={setup.userColor}
-            lastMove={s.lastMove}
-            canMove={s.status === 'user'}
-            size={size}
-            onMove={onMove}
-            onAnnounce={setAnnounce}
-          />
-          <div className="play-player">
-            <span className="play-name">
-              You
-              {setup.userElo !== null && <span className="play-elo"> {setup.userElo}</span>}
-            </span>
-            {clocks && <PlayClock ms={clocks.user} running={s.clock?.running === setup.userColor} label="Your clock" />}
+        <div className="study-stage">
+          <div className="study-board">
+            <div className="play-turn" aria-hidden>
+              <span data-at={turn === maia ? 'top' : 'bottom'}>{turn && <PieceMark piece="k" color={turn} />}</span>
+            </div>
+            <div className="study-squares board-placeholder">
+              <PlayBoard fen={s.fen} orientation={setup.userColor} lastMove={s.lastMove} canMove={opened && s.status === 'user'} size="100%"
+                promote onChoosing={setChoosing} shapes={shapes} onAnnounce={setAnnounce}
+                onMove={uci => { setAnnounce(''); setLeft(null); put(userMove(setup, live.current, uci, performance.now())) }} />
+            </div>
           </div>
         </div>
 
-        <div className="training-panel">
-          {s.status === 'over' && s.outcome ? (
-            <>
-              <p ref={outcomeRef} tabIndex={-1} className="training-verdict play-outcome focus-landing" data-testid="play-outcome">
-                {outcomeSentence(s.outcome, setup.startStanding)}
-              </p>
-              <div className="training-actions">
-                <a className="training-btn training-btn-primary" href={setup.gameHref}>
-                  See the full game
-                </a>
-                <button className="training-btn training-btn-quiet" onClick={onAgain}>
-                  Play it again
-                </button>
-                {setup.backHref && (
-                  <a className="training-btn training-btn-quiet" href={setup.backHref}>
-                    Back to training
-                  </a>
-                )}
-              </div>
-              {setup.mode === 'fixture' && logged !== null && (
-                <p className="play-dev">dev harness: the end route checked the game; nothing was saved</p>
-              )}
-            </>
-          ) : (
-            <>
-              {statusLine && (
-                <p className="training-hint play-status" data-testid="play-status">
-                  {statusLine}
-                </p>
-              )}
-              <div className="training-actions">
-                {s.status === 'ready' && (
-                  <button className="training-btn training-btn-primary" onClick={onStart}>
-                    Start
-                  </button>
-                )}
-                {s.status === 'engine_error' && (
-                  <button className="training-btn training-btn-primary" onClick={onRetry}>
-                    Try again
-                  </button>
-                )}
-                {(s.status === 'user' || s.status === 'engine' || s.status === 'engine_error') && (
-                  <button className="training-btn training-btn-quiet" onClick={onResign}>
-                    {confirmResign ? 'Tap again to resign' : 'Resign'}
-                  </button>
-                )}
-              </div>
-            </>
-          )}
-
-          <p className="play-engine" data-testid="play-engine">
-            {setup.engineLabel}
-          </p>
-          {setup.notes.map(n => (
-            <p key={n} className="play-note">
-              {n}
-            </p>
-          ))}
-
+        <div className="study-page">
+          <section className="play-card" data-testid="play-card">
+            <p className="play-label">{card.label}</p>
+            {card.move && <h2 key={card.move + s.sans.length} data-result={card.result || undefined}><MoveName name={card.move} /></h2>}
+            {card.sentence && <p className="play-sentence">{card.sentence}</p>}
+          </section>
           {rows.length > 0 && (
-            <ol className="play-moves" aria-label="Moves played">
-              {rows.map(r => (
-                <li key={r.n}>
-                  <span className="play-move-n">{r.n}.</span>
-                  <span className="play-move-san">{r.white ?? '…'}</span>
-                  <span className="play-move-san">{r.black ?? ''}</span>
-                </li>
-              ))}
-            </ol>
+            <div className="play-sheet">
+              <div className="sheet-sides" aria-hidden><span /><span>White{setup.userColor === 'white' && ' (you)'}</span><span>Black{setup.userColor === 'black' && ' (you)'}</span></div>
+              <div ref={sheet} className="sheet-moves" role="list" aria-label="Moves played" tabIndex={0}>
+                {rows.map(([n, white, black], i) => {
+                  const lastRow = i === rows.length - 1
+                  return (
+                    <div key={n} role="listitem" className="sheet-row"><span>{n}</span>
+                      <span data-last={(lastRow && !black) || undefined}>{white}</span><span data-last={(lastRow && !!black) || undefined}>{black}</span></div>
+                  )
+                })}
+              </div>
+            </div>
           )}
+        </div>
+
+        <div className="study-foot">
+          <button type="button" className="study-step" aria-disabled={!(undo || undoes) || undefined} onClick={undoes ? onUndo : onTakeBack}><Undo2 size={18} aria-hidden />{undoes ? 'Undo' : 'Take back'}</button>
+          {s.status === 'failed' && why === 'signed_out'
+            ? <a key="in" className="study-primary" href={`/login?${new URLSearchParams({ next: window.location.pathname + window.location.search })}`}
+                onClick={() => keepGame(game.current.id, live.current.moves, here)}>Sign in</a>
+            : s.status === 'failed' && why === 'gone' ? <a key="games" className="study-primary" href="/games">Your games</a>
+            : s.status === 'failed'
+              ? <button key="ask" type="button" className="study-primary" onClick={onAskAgain}>Ask again</button>
+              : <button key="over" type="button" className={over ? 'study-primary' : 'study-step'} aria-disabled={!s.moves.length || undefined} onClick={onStartOver}><RotateCcw size={18} aria-hidden />{over ? 'Play again' : 'Start over'}</button>}
         </div>
       </div>
-
-      <p className="sr-only" aria-live="polite" data-testid="play-announcement">
-        {announce}
-      </p>
+      <p className="sr-only" aria-live="polite" data-testid="play-announcement">{announce}</p>
     </div>
   )
 }

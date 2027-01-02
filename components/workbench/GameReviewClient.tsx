@@ -314,6 +314,9 @@ export interface GameReviewProps {
   showEvalGraph?: boolean
   trainingReturn?: TrainingReturn
   initialChainRootPly?: number | null
+  initialPly?: number | null
+  initialCard?: number | null
+  initialList?: string | null
   drew?: string | null
   showBetter?: boolean
   takeOver?: PlayMode | null

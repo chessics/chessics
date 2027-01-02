@@ -4,6 +4,8 @@ export const DEFAULT_NEXT = '/workbench'
 
 export function loginReviewPath(next: string | null): string {
   if (!next) return DEFAULT_NEXT
+  const play = /^\/play\?game=([^&]+)&ply=\d{1,4}(?:&from=(?:train|\d{1,4}))?$/.exec(next)
+  if (play && isUuid(play[1])) return next
   const review = /^\/games\/([^/]+)\/review(?:\?chain=(\d+))?$/.exec(next)
   if (!review || !isUuid(review[1])) return DEFAULT_NEXT
   return `/games/${review[1]}/review${review[2] ? `?chain=${review[2]}` : ''}`

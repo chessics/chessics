@@ -13,6 +13,7 @@ import { saveGuestSession, STORAGE_MESSAGE } from '@/lib/guest-session'
 import { formatTimeControl } from '@/lib/review/time-control'
 import { plyX, positionValue, trackArea, trackPath, valueY } from '@/lib/review/recorder/tracks'
 import type { TrackPoint } from '@/lib/review/recorder/types'
+import { useKeyboardMark } from '@/lib/use-keyboard-mark'
 import { prefersReducedMotion } from '@/lib/motion'
 import { reviewGame, stepsOf, type Progress, type SoloReview } from '@/lib/review/solo/analyse'
 import { EXAMPLE } from '@/lib/review/solo/example'
@@ -208,12 +209,7 @@ export default function GameReviewTool() {
     setStage({ is: route.at })
   }, [look, check])
   const screenNow = useRef<string>('start')
-  useEffect(() => {
-    const by = (e: Event) => { document.documentElement.toggleAttribute('data-keyboard', e.type === 'keydown') }
-    const on = ['keydown', 'pointerdown'] as const
-    on.forEach(type => window.addEventListener(type, by, true))
-    return () => on.forEach(type => window.removeEventListener(type, by, true))
-  }, [])
+  useKeyboardMark()
   const go = useCallback((route: SoloRoute) => {
     window.history.pushState(null, '', routeHref(route))
     const change = () => { window.scrollTo({ top: 0 }); show(route) }

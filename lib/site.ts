@@ -4,7 +4,7 @@ export const HOME_TITLE = 'Find the chess mistakes you repeat, free · Chessics'
 export const SITE_TAGLINE = 'Find the move behind the blunder.'
 
 export const SITE_DESCRIPTION =
-  'Review 10 to 100 chess games at once from Chess.com or Lichess. Find repeated mistakes and practice positions from your own games. Try your first review without an account.'
+  'Review 10 to 100 chess games at once from Chess.com or Lichess, or just one. Find the mistakes you repeat and practice positions from your own games. Free, and you can start without an account.'
 
 export const NOT_IN_SEARCH = { robots: { index: false, follow: true } } as const
 

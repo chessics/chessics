@@ -1,6 +1,6 @@
 import { publicPageMetadata } from '@/lib/public-page-metadata'
 import Link from 'next/link'
-import { CONTACT_EMAIL, SITE_DESCRIPTION } from '@/lib/site'
+import { CONTACT_EMAIL } from '@/lib/site'
 import ChessBoard from '@/components/workbench/ChessBoard'
 import example from '@/app/example/example-report.json'
 import { exampleBoard, type ExampleReport } from '@/lib/diagnosis/example'
@@ -9,35 +9,51 @@ import SourceLink from '@/components/layout/SourceLink'
 export const metadata = publicPageMetadata(
   '/about',
   'How chess game review and training work',
-  'Learn how Chessics reviews your chess games with Stockfish, groups recurring mistakes, and gives you positions from your own games to practice.',
+  'How Chessics reviews one chess game or up to 100 with Stockfish, shows the mistakes you repeat, and lets you practice on positions from your own games.',
 )
 
-const SECTIONS: ReadonlyArray<{ heading: string; paragraphs: readonly string[] }> = [
+const INTRO =
+  'Chessics is a free chess site that reviews your Chess.com and Lichess games. It can review one game, or check 10 to 100 games together and show the mistakes you repeat. Then you practice on positions from your own games.'
+
+type Section = { heading: string; paragraphs: readonly string[]; link?: { href: string; text: string } }
+
+const SECTIONS: readonly Section[] = [
   {
-    heading: 'The idea',
+    heading: 'Review one game',
     paragraphs: [
-      'Most game review tells you where you went wrong in one game. Chessics reads many games and finds the one mistake that keeps costing you.',
+      'Pick a game from Chess.com or Lichess, or paste a PGN. Stockfish checks every move, and the review shows where the game turned, grades each move, and shows a better move when you ask for it.',
+      'You don’t need an account. Without one, your browser does the checking and the game is never sent to Chessics.',
     ],
+    link: { href: '/game-review', text: 'Review one game' },
   },
   {
-    heading: 'How a review works',
+    heading: 'Review many games',
     paragraphs: [
-      'You give it a Chess.com or Lichess username. It imports your recent games, rapid and blitz by default, and Stockfish checks every move.',
-      'Each blunder is traced back to the earlier move where the slide began. The same kind of slip across several games is grouped into one finding, and the boards are the proof: up to six of them, from your side, with your move drawn.',
-      'A guest can analyse 10 games without an account. With an account you can analyse 25, 50 or 100 at a time.',
+      'Enter a username and Chessics checks your newest rapid and blitz games together. The report shows the mistakes that keep coming back, such as leaving a piece hanging or allowing checkmate, with the board from each game.',
+      'Most blunders happen on their own. When a smaller slip came first and led to the blunder, the report shows that earlier move too.',
+      'You can check 10 games without an account. With a free account you can check 25, and with a confirmed email 50 or 100.',
     ],
+    link: { href: '/analyze-chess-games', text: 'Review many games' },
   },
   {
     heading: 'How training works',
     paragraphs: [
+      'With a free account, you practice on positions from your own games.',
       'Training positions are taken from just before your mistake, and they are not labelled. You draw the move you would play, commit to it, and only then see what the engine preferred and what happened in your game.',
-      'A position you miss comes back after 3 days, then 1 week, then 2 weeks. Three correct returns in a row retire it.',
+      'A position you miss comes back after 3 days, then 1 week, then 2 weeks. Get it right three times in a row and it’s learned, so it won’t come back.',
     ],
   },
   {
-    heading: 'What it will not do',
+    heading: 'Play from here',
     paragraphs: [
-      'It does not invent a rating or a score for you. Every chess fact comes from Stockfish, and the numbers sit behind a press, not on the surface.',
+      'With a free account, you can take a position from your own game and play it on against Maia, a chess engine trained on human games to play like a person.',
+    ],
+  },
+  {
+    heading: 'What the numbers mean',
+    paragraphs: [
+      'Every evaluation comes from Stockfish. Accuracy is worked out with Lichess’s formula.',
+      '“Played like” estimates the rating you played at in one game. It starts from your own rating and comes with a range. When there isn’t enough to go on, such as in a very short game, it isn’t shown.',
     ],
   },
   {
@@ -62,7 +78,7 @@ export default function AboutPage() {
           How Chessics works
         </h1>
         <p className="text-base" style={{ color: 'var(--text)', lineHeight: 1.6 }}>
-          {SITE_DESCRIPTION}
+          {INTRO}
         </p>
         {SECTIONS.map((section) => (
           <section key={section.heading} className="flex flex-col gap-3">
@@ -75,16 +91,21 @@ export default function AboutPage() {
                 {p}
               </p>
             ))}
-            {section.heading === 'How a review works' && board && (
+            {section.heading === 'Review many games' && board && (
               <figure>
                 <div className="aspect-square w-full max-w-64" role="img" aria-label={board.label}>
                   <ChessBoard fen={board.fen} orientation={board.orientation} size="100%" coordinates={false}
                     viewOnly shapes={[{ orig: board.from, dest: board.to, brush: 'mistake' }]} />
                 </div>
                 <figcaption className="mt-2 text-sm text-text-muted">
-                  {board.caption}. The arrow shows the move played in the example report.
+                  {board.caption?.replace(/\.$/, '')}. The arrow shows the move played in the example report.
                 </figcaption>
               </figure>
+            )}
+            {section.link && (
+              <Link href={section.link.href} className="self-start text-base" style={{ color: 'var(--gold)', textDecoration: 'underline' }}>
+                {section.link.text}
+              </Link>
             )}
           </section>
         ))}

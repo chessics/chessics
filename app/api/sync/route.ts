@@ -18,7 +18,7 @@ import { track, trackSignup } from '@/lib/analytics/track'
 import { linkedAccountsEnabled } from '@/lib/flags'
 import { linkAccount, listAccounts } from '@/lib/accounts/store'
 import { checkName } from '@/lib/accounts/exists'
-import { onAccount, syncTarget } from '@/lib/accounts/rules'
+import { onAccount, syncTarget, type AccountPlatform } from '@/lib/accounts/rules'
 import { activeCookie } from '@/lib/accounts/cookie'
 import { QUEUED_STATUS_TTL_S } from '@/lib/sync/job-status'
 import { batchKey, findRunning, reuseKey, guestShareKey, RUNNING_TTL_S, SHARE_TTL_S, shareGuestResult, takeRunning, type Found } from '@/lib/sync/running'
@@ -38,7 +38,7 @@ function estimatedMinutes(gameCount: number): number {
   return 15
 }
 
-function fetchErrorResponse(apiErr: Error & { status?: number; code?: string }): NextResponse {
+function fetchErrorResponse(platform: AccountPlatform, apiErr: Error & { status?: number; code?: string }): NextResponse {
   if (apiErr.code === 'no_recent_rapid_blitz_games') {
     return NextResponse.json({ error: apiErr.code }, { status: 422 })
   }
@@ -46,13 +46,10 @@ function fetchErrorResponse(apiErr: Error & { status?: number; code?: string }):
     return NextResponse.json({ error: 'Username not found' }, { status: 404 })
   }
   if (apiErr.status === 429) {
-    return NextResponse.json(
-      { error: 'Rate limited, try again shortly' },
-      { status: 429 }
-    )
+    return NextResponse.json({ error: `${platform}_busy` }, { status: 429 })
   }
   console.error('[sync] fetch error:', apiErr)
-  return NextResponse.json({ error: 'Failed to fetch games' }, { status: 500 })
+  return NextResponse.json({ error: `${platform}_silent` }, { status: 503 })
 }
 
 async function libraryHasGames(supabase: SupabaseClient, userId: string, accountId?: string): Promise<boolean> {
@@ -147,7 +144,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       else if (target.kind === 'link_first') {
         const check = await checkName(platform, username)
         if (check.kind === 'not_found') return NextResponse.json({ error: 'Username not found' }, { status: 404 })
-        if (check.kind === 'unknown') return NextResponse.json({ error: 'Failed to fetch games' }, { status: 500 })
+        if (check.kind === 'unknown') return NextResponse.json({ error: `${platform}_silent` }, { status: 503 })
         accountId = (await linkAccount(supabase, userId, platform, check.username)).account.id
       }
       else {
@@ -220,7 +217,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Failed to save games' }, { status: 500 })
     }
     if (batch.games.length === 0) {
-      if (batch.fetchError) return fetchErrorResponse(batch.fetchError)
+      if (batch.fetchError) return fetchErrorResponse(platform, batch.fetchError)
       if (batch.cut) return NextResponse.json({ error: 'no_recent_rapid_blitz_games' }, { status: 422 })
       if (older && await libraryHasGames(supabase, accountUserId, accountId)) {
         return NextResponse.json({ error: ALL_GAMES_ANALYSED }, { status: 422 })
@@ -244,7 +241,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ error: 'Invalid platform' }, { status: 400 })
       }
     } catch (err: unknown) {
-      return fetchErrorResponse(err as Error & { status?: number; code?: string })
+      return fetchErrorResponse(platform, err as Error & { status?: number; code?: string })
     }
 
     if (games.length === 0) {

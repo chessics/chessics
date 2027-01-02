@@ -168,6 +168,7 @@ export function problemText(problem: Problem, site: Site, name: string): [string
   switch (problem) {
     case 'bad_name': return ['That is not a username.', 'Use only letters, numbers, “_” and “-”.']
     case 'not_found': return [`${where} has no player called ${name}.`, `Check the spelling, or try ${other}.`]
+    case 'withheld': return [`${where} is not sending games right now.`, 'Try again in a few minutes.']
     case 'closed': return [`${name} is a closed account on ${where}.`, `${where} does not give out its games. Try another username.`]
     case 'none': return [`${name} has no rated games on ${where}.`, `Play a few, or try ${other}.`]
     case 'variants': return [`${name} has no rated live games of standard chess.`, 'Unrated, daily and variant games are not counted here.']

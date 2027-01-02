@@ -91,10 +91,11 @@
 .note span[data-empty] { color: var(--ivory); font-weight: 500; }
 .note a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -11px; color: var(--ivory); font-weight: 500; text-decoration: underline; text-decoration-color: rgba(239, 230, 212, .55); text-decoration-thickness: 1px; text-underline-offset: 4px; transition: text-decoration-color .15s ease; }
 
-.alert { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border: 2px solid var(--ivory); background: #1d1914; color: var(--ivory); }
+.alert { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border: 1px solid var(--ivory); background: #1d1914; color: var(--ivory); }
 .alert svg { flex-shrink: 0; }
-.alert p { font: 400 16px/1.4 var(--sans); text-wrap: pretty; }
-.alert strong { display: block; font-weight: 600; font-size: 18px; line-height: 24px; }
+.alert > svg { width: 18px; height: 18px; margin-top: 1px; }
+.alert p { font: 400 14px/20px var(--sans); text-wrap: pretty; }
+.alert strong { display: block; font-weight: 600; font-size: 15px; line-height: 20px; }
 .alertClose { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; margin: -10px -14px -10px auto; color: var(--ivory); opacity: .75; transition: opacity 150ms ease-out; }
 .alertClose:focus-visible { opacity: 1; outline-offset: -6px; }
 @media (hover: hover) { .alertClose:hover { opacity: 1; } }

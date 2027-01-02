@@ -7,7 +7,7 @@ export const SITE_NAMES: Record<Site, string> = { 'chess.com': 'Chess.com', lich
 export const MOST: Record<Site, number> = { 'chess.com': 2000, lichess: 500 }
 export const MONTHS = 36
 
-export type Problem = 'bad_name' | 'not_found' | 'closed' | 'none' | 'variants' | 'busy' | 'unreachable'
+export type Problem = 'bad_name' | 'not_found' | 'withheld' | 'closed' | 'none' | 'variants' | 'busy' | 'unreachable'
 export class ReadError extends Error {
   constructor(readonly problem: Problem) { super(problem) }
 }
@@ -69,13 +69,7 @@ export function fromChessCom(g: ChessComGame, name: string): Game | null {
 
 async function chessCom(name: string, o: Options): Promise<Done> {
   const base = `https://api.chess.com/pub/player/${encodeURIComponent(name.toLowerCase())}`
-  let archives: string[]
-  try {
-    archives = ((await (await ask(`${base}/games/archives`, o)).json()) as { archives?: string[] }).archives ?? []
-  } catch (e) {
-    if (e instanceof ReadError && e.problem === 'not_found') throw new ReadError(await closed(base, o))
-    throw e
-  }
+  const archives = ((await (await askGames(`${base}/games/archives`, base, o)).json()) as { archives?: string[] }).archives ?? []
   const months = archives.filter((u) => /^https:\/\/api\.chess\.com\/pub\/player\/[^/]+\/games\/\d{4}\/\d{2}$/.test(u)).reverse()
   const helping = o.helping ?? 1, most = MOST['chess.com'] * helping, last = Math.min(months.length, MONTHS * helping)
   let have = o.have ?? 0, others = 0
@@ -91,13 +85,24 @@ async function chessCom(name: string, o: Options): Promise<Done> {
   return { more: months.length > last }
 }
 
-export async function closed(base: string, o: Asking, or: Problem = 'not_found'): Promise<Problem> {
+export async function closed(base: string, o: Asking, or?: Problem): Promise<Problem> {
   try {
     const p = (await (await ask(base, o)).json()) as { status?: string; disabled?: boolean }
     return p.disabled || p.status?.startsWith('closed') ? 'closed' : 'none'
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e
-    return or
+    return or ?? (e instanceof ReadError ? e.problem : 'unreachable')
+  }
+}
+
+export async function askGames(url: string, profile: string, o: Asking, accept?: string): Promise<Response> {
+  try { return await ask(url, o, accept) } catch (e) {
+    if (!(e instanceof ReadError) || e.problem !== 'not_found') throw e
+    const problem = await closed(profile, o)
+    if (problem !== 'none') throw new ReadError(problem)
+    await new Promise((on) => setTimeout(on, o.pause ?? 1000))
+    o.signal?.throwIfAborted()
+    return ask(url, o, accept).catch((again) => { throw again instanceof ReadError && again.problem === 'not_found' ? new ReadError('withheld') : again })
   }
 }
 
@@ -161,18 +166,13 @@ async function lichess(name: string, o: Options): Promise<Done> {
   const query = `max=${room}&rated=true&moves=false&opening=true&perfType=ultraBullet,bullet,blitz,rapid,classical${o.from ? `&until=${o.from}` : ''}`
   let sent = 0, kept = 0
   const user = `https://lichess.org/api/user/${who}`
-  try {
-    for await (const some of lines(await ask(`https://lichess.org/api/games/user/${who}?${query}`, o, 'application/x-ndjson'))) {
-      const raw = some.filter((l) => l.trim()).map((l) => JSON.parse(l) as LichessGame)
-      if (!raw.length) continue
-      const games = raw.flatMap((g) => { const k = fromLichess(g, name); return k ? [k] : [] })
-      sent += raw.length
-      kept += games.length
-      o.onGames(games, raw[raw.length - 1]!.createdAt - 1)
-    }
-  } catch (e) {
-    if (e instanceof ReadError && e.problem === 'not_found') throw new ReadError(await closed(user, o))
-    throw e
+  for await (const some of lines(await askGames(`https://lichess.org/api/games/user/${who}?${query}`, user, o, 'application/x-ndjson'))) {
+    const raw = some.filter((l) => l.trim()).map((l) => JSON.parse(l) as LichessGame)
+    if (!raw.length) continue
+    const games = raw.flatMap((g) => { const k = fromLichess(g, name); return k ? [k] : [] })
+    sent += raw.length
+    kept += games.length
+    o.onGames(games, raw[raw.length - 1]!.createdAt - 1)
   }
   if (!have && !kept) throw new ReadError(await closed(user, o, 'none'))
   return { more: sent >= room }

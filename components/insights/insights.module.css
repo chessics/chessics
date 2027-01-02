@@ -42,7 +42,7 @@
 .words .small button { min-height: 44px; margin-block: -11px; white-space: nowrap; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .alert.alert { margin-top: 18px; }
-.alert.alert p { margin-top: 0; font-size: 16px; color: var(--ivory); }
+.alert.alert p { margin-top: 0; font-size: 14px; color: var(--ivory); }
 
 .words .count { margin: 0; font: 400 clamp(84px, 10vw, 190px)/.86 var(--serif); letter-spacing: -.03em; color: var(--ivory); font-variant-numeric: lining-nums tabular-nums; }
 .words [role='status'] { min-height: 2.9em; }

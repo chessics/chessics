@@ -35,7 +35,7 @@ export function importLine(state: ImportState, firstImport: boolean, now: number
     }
     case 'failed':
       if (state.missing) return `${from ?? 'The chess site'} has no account by your name now`
-      return from ? `${from} didn’t answer` : 'The check for new games failed'
+      return from ? `${from} ${state.sites.length > 1 ? 'aren’t' : 'isn’t'} sending games right now` : 'The check for new games failed'
   }
 }
 

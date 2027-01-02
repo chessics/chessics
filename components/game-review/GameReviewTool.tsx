@@ -68,6 +68,13 @@ function lastBoard(pgn: string): { fen: string; last: [string, string] | null } 
   }
 }
 
+const wentWrong = (e: unknown, at: { site: Site; name: string }) => gamesMessage(e instanceof GamesError ? e.problem : 'unreachable', at.site, at.name)
+
+function fade(change: () => void) {
+  if (document.startViewTransition && !prefersReducedMotion()) document.startViewTransition(() => flushSync(change))
+  else change()
+}
+
 export default function GameReviewTool() {
   const router = useRouter()
   const [stage, setStage] = useState<Stage>({ is: 'start' })
@@ -76,6 +83,7 @@ export default function GameReviewTool() {
   const [text, setText] = useState('')
   const [pasted, setPasted] = useState<{ pgn: string; from: { site: Site; id: string } | null } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [finding, setFinding] = useState(false)
   const [pointed, setPointed] = useState<SoloGame | null>(null)
   const [progress, setProgress] = useState<Progress>({ scores: [], again: false })
   const engine = useRef<Promise<BrowserEngine> | null>(null)
@@ -132,6 +140,14 @@ export default function GameReviewTool() {
     }
   }, [warm, cool, table])
 
+  const read = useCallback(async (at: { site: Site; name: string }, mine: number, id?: string): Promise<GameList | null> => {
+    let asOf: number | null = null
+    const games = await recentGames(at.site, at.name, { game: id, onAge: t => { asOf = t } })
+    if (mine !== turn.current) return null
+    void warm().catch(() => {})
+    return list.current = { site: at.site, name: at.name, games, asOf, readAt: Date.now() }
+  }, [warm])
+
   const freshen = useCallback(async (closely: boolean) => {
     const kept = list.current
     if (!kept) return
@@ -164,21 +180,16 @@ export default function GameReviewTool() {
     }
     setStage({ is: 'looking', ...at })
     try {
-      let asOf: number | null = null
-      const games = await recentGames(at.site, at.name, { game: id, onAge: t => { asOf = t } })
-      if (mine !== turn.current) return
-      const found = { site: at.site, name: at.name, games, asOf, readAt: Date.now() }
-      list.current = found
-      const game = id ? games.find(g => isGame(g, id)) : null
+      const found = await read(at, mine, id)
+      if (!found) return
+      const game = id ? found.games.find(g => isGame(g, id)) : null
       if (game) { void check(game); return }
       setStage({ is: 'games', ...found })
-      void warm().catch(() => {})
     } catch (e) {
       if (mine !== turn.current) return
-      setStage({ is: 'start' })
-      setError(gamesMessage(e instanceof GamesError ? e.problem : 'unreachable', at.site, at.name))
+      fade(() => { setStage({ is: 'start' }); setError(wentWrong(e, at)) })
     }
-  }, [check, warm, freshen])
+  }, [check, read, freshen])
 
   const choosing = stage.is === 'games'
   useEffect(() => {
@@ -197,6 +208,7 @@ export default function GameReviewTool() {
   }, [choosing, freshen])
 
   const show = useCallback((route: SoloRoute) => {
+    setFinding(false)
     if (route.at === 'game' || route.at === 'games') {
       setSite(route.site)
       setName(route.name)
@@ -213,7 +225,7 @@ export default function GameReviewTool() {
   const go = useCallback((route: SoloRoute) => {
     window.history.pushState(null, '', routeHref(route))
     const change = () => { window.scrollTo({ top: 0 }); show(route) }
-    if (document.startViewTransition && !prefersReducedMotion() && (screenNow.current === 'start' || route.at === 'start')) document.startViewTransition(() => flushSync(change))
+    if (screenNow.current === 'start' || route.at === 'start') fade(change)
     else change()
   }, [show])
 
@@ -249,8 +261,24 @@ export default function GameReviewTool() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) { setError(`Enter your ${SITE_NAMES[site]} username.`); field.current?.focus(); return }
-    go({ at: 'games', site, name: name.trim() })
+    const at = { site, name: name.trim() }, kept = list.current
+    if (kept?.site === site && kept.name.toLowerCase() === at.name.toLowerCase()) go({ at: 'games', ...at })
+    else if (!finding) void find(at)
   }
+  const find = async (at: { site: Site; name: string }) => {
+    const mine = ++turn.current
+    setFinding(true)
+    void import('./table').catch(() => {})
+    try {
+      if (await read(at, mine)) go({ at: 'games', ...at })
+    } catch (e) {
+      if (mine !== turn.current) return
+      setFinding(false)
+      setError(wentWrong(e, at))
+      field.current?.focus({ preventScroll: true })
+    }
+  }
+  const retype = () => { turn.current++; setFinding(false); setError(null) }
 
   const readPaste = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -394,14 +422,14 @@ export default function GameReviewTool() {
                 <fieldset className="gr-sites">
                   <legend className="sr-only">Where you play</legend>
                   {(['chess_com', 'lichess'] as const).map(s => (
-                    <button key={s} type="button" aria-pressed={site === s} onClick={() => { setSite(s); setError(null) }}>{SITE_NAMES[s]}</button>
+                    <button key={s} type="button" aria-pressed={site === s} onClick={() => { setSite(s); retype() }}>{SITE_NAMES[s]}</button>
                   ))}
                 </fieldset>
-                <input ref={field} {...CHESS_USERNAME_FIELD} value={name} onChange={e => { setName(e.target.value); setError(null) }} onFocus={() => { void import('./table').catch(() => {}) }}
+                <input ref={field} {...CHESS_USERNAME_FIELD} value={name} onChange={e => { setName(e.target.value); retype() }} onFocus={() => { void import('./table').catch(() => {}) }}
                   placeholder={chessUsernameText(`Your ${SITE_NAMES[site]} username`)} aria-label={chessUsernameText(`Your ${SITE_NAMES[site]} username`)}
                   aria-invalid={!!error || undefined} aria-describedby={error ? 'gr-error' : undefined} />
                 {error && <ErrorNote text={error} />}
-                <button type="submit" className="gr-primary">Choose a game</button>
+                <button type="submit" className="gr-primary" aria-disabled={finding || undefined}>{finding ? 'Finding games…' : 'Choose a game'}</button>
               </form>
               <p className="gr-under"><span>No account, no daily limit.</span> <button type="button" className="gr-quiet" onClick={() => go({ at: 'paste' })}>Paste a game instead</button></p>
             </div>
@@ -536,7 +564,7 @@ export default function GameReviewTool() {
 function ErrorNote({ text }: { text: string }) {
   return (
     <p id="gr-error" role="alert" className="gr-error">
-      <CircleAlert size={24} strokeWidth={2} aria-hidden /><span>{text}</span>
+      <CircleAlert size={18} strokeWidth={2} aria-hidden /><span>{text}</span>
     </p>
   )
 }

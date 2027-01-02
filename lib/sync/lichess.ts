@@ -1,3 +1,4 @@
+import { notFound } from './not-found'
 import type { FetchWindow, OnBatch, SyncedGame, TimeControlFilter, WindowFilter, WindowResult } from './chess-com'
 export type { SyncedGame }
 
@@ -125,13 +126,9 @@ export async function fetchLichessGames(
     'User-Agent': 'Chessics/1.0',
   }
 
-  const res = await fetchWithRetry(url, headers)
+  let res = await fetchWithRetry(url, headers)
 
-  if (res.status === 404) {
-    const err = new Error('Username not found') as Error & { status: number }
-    err.status = 404
-    throw err
-  }
+  if (res.status === 404) res = await notFound('lichess', username, () => fetchWithRetry(url, headers))
   if (res.status === 429) {
     const err = new Error('Rate limited, try again shortly') as Error & { status: number }
     err.status = 429
@@ -182,16 +179,17 @@ export async function fetchLichessWindow(
   const games: LichessSyncedGame[] = []
   let lines = 0
   try {
+    const ask = () => fetch(url, {
+      headers: { Accept: 'application/x-ndjson', 'User-Agent': 'Chessics/1.0' },
+      signal: controller.signal,
+    })
     let res: Response
     try {
-      res = await fetch(url, {
-        headers: { Accept: 'application/x-ndjson', 'User-Agent': 'Chessics/1.0' },
-        signal: controller.signal,
-      })
+      res = await ask()
     } catch {
       return { games, complete: false, unanswered: true }
     }
-    if (res.status === 404) throw Object.assign(new Error('Username not found'), { status: 404 })
+    if (res.status === 404) res = await notFound('lichess', username, ask)
     if (res.status === 429) throw Object.assign(new Error('Rate limited, try again shortly'), { status: 429 })
     if (!res.ok || !res.body) return { games, complete: false, unanswered: true }
 

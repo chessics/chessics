@@ -26,7 +26,7 @@ export interface SoloGame {
 export const MOST_GAMES = 30
 const NAME = /^[A-Za-z0-9_-]{1,50}$/
 
-export type GamesProblem = 'bad_name' | 'not_found' | 'busy' | 'unreachable' | 'none'
+export type GamesProblem = 'bad_name' | 'not_found' | 'withheld' | 'busy' | 'unreachable' | 'none'
 export class GamesError extends Error {
   constructor(readonly problem: GamesProblem) { super(problem) }
 }
@@ -36,6 +36,7 @@ export function gamesMessage(problem: GamesProblem, site: Site, name: string): s
   switch (problem) {
     case 'bad_name': return 'That isn’t a username. Use only letters, numbers, “_” and “-”.'
     case 'not_found': return `${where} has no player called ${name}. Check the spelling, or switch sites.`
+    case 'withheld': return `${where} isn’t sending games right now. Try again in a few minutes, or paste the game instead.`
     case 'busy': return `${where} is busy. Try again in a minute.`
     case 'none': return `${name} has no standard chess games on ${where} yet.`
     default: return `${where} didn’t answer. Try again, or paste the game instead.`
@@ -66,6 +67,18 @@ async function ask(url: string, fetcher: typeof fetch, signal?: AbortSignal, hea
   return res
 }
 
+async function askGames(url: string, profile: string, pause: number, ...rest: [typeof fetch, AbortSignal?, Record<string, string>?]): Promise<Response> {
+  const missing = (e: unknown) => e instanceof GamesError && e.problem === 'not_found'
+  try {
+    return await ask(url, ...rest)
+  } catch (e) {
+    if (!missing(e)) throw e
+    await ask(profile, rest[0], rest[1])
+    await new Promise(on => setTimeout(on, pause))
+    return ask(url, ...rest).catch(again => { throw missing(again) ? new GamesError('withheld') : again })
+  }
+}
+
 const played = (pgn: string) => /\b1\.\s*\S+[\s\S]*?\b1?\.{0,3}\s*[a-hKQRBNO]/.test(pgn.replace(/^\[.*\]$/gm, ''))
 
 export const isGame = (g: Pick<SoloGame, 'id' | 'pgn'>, id: string) => g.id === id || linkId(g.pgn) === id
@@ -79,26 +92,28 @@ export function ageLine(asOf: number | null, now: number): string | null {
   return minutes >= 3 && minutes < 30 ? `Chess.com last updated this list ${minutes} min ago. Newer games will appear here.` : null
 }
 
-export async function recentGames(site: Site, name: string, { fetcher = fetch, signal, game, closely = true, onAge }: {
+export async function recentGames(site: Site, name: string, { fetcher = fetch, signal, game, closely = true, onAge, pause = 1000 }: {
   fetcher?: typeof fetch; signal?: AbortSignal; game?: string
   closely?: boolean
   onAge?: (asOf: number | null) => void
+  pause?: number
 } = {}): Promise<SoloGame[]> {
   const who = name.trim()
   if (!NAME.test(who)) throw new GamesError('bad_name')
   const out: SoloGame[] = []
   if (site === 'lichess') {
-    const res = await ask(`https://lichess.org/api/games/user/${encodeURIComponent(who)}?max=${MOST_GAMES}&pgnInJson=true&clocks=true&opening=true`, fetcher, signal, { Accept: 'application/x-ndjson' })
+    const res = await askGames(`https://lichess.org/api/games/user/${encodeURIComponent(who)}?max=${MOST_GAMES}&pgnInJson=true&clocks=true&opening=true`, `https://lichess.org/api/user/${encodeURIComponent(who)}`, pause, fetcher, signal, { Accept: 'application/x-ndjson' })
     for (const line of (await res.text()).split('\n')) {
       const kept = line.trim() ? keptGame(line, who, 'all') : null
       if (kept && played(kept.pgn)) out.push(fromSynced(kept, who))
     }
   } else {
-    const res = await ask(`https://api.chess.com/pub/player/${encodeURIComponent(who.toLowerCase())}/games/archives`, fetcher, signal)
+    const player = `https://api.chess.com/pub/player/${encodeURIComponent(who.toLowerCase())}`
+    const res = await askGames(`${player}/games/archives`, player, pause, fetcher, signal)
     const months = ((await res.json()) as { archives?: string[] }).archives ?? []
     for (let i = months.length - 1, asked = 0; i >= 0 && asked < 12; i--, asked++) {
       if (game ? out.some(g => isGame(g, game)) : out.length >= MOST_GAMES) break
-      const month = await ask(months[i], fetcher, signal)
+      const month = await askGames(months[i], player, pause, fetcher, signal)
       let games = ((await month.json()) as { games?: ChessComGame[] }).games ?? []
       if (isThisMonth(months[i], Date.now())) {
         let asOf = madeAt(month)

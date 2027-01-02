@@ -1,5 +1,6 @@
 import { pgnAnalysable } from './standard'
 import { madeAt, withLatest } from './chess-com-latest'
+import { notFound } from './not-found'
 export { pgnAnalysable, setUpFromPosition } from './standard'
 
 export interface ChessComGame {
@@ -147,15 +148,9 @@ export async function fetchChessComGames(
   { budgetMs = CHESS_COM_WALK_BUDGET_MS, now = Date.now }: { budgetMs?: number; now?: () => number } = {}
 ): Promise<SyncedGame[]> {
   const startedAt = now()
-  const archivesRes = await fetchWithRetry(
-    `${CHESS_COM_BASE}/${encodeURIComponent(username)}/games/archives`
-  )
-
-  if (archivesRes.status === 404) {
-    const err = new Error('Username not found') as Error & { status: number }
-    err.status = 404
-    throw err
-  }
+  const list = () => fetchWithRetry(`${CHESS_COM_BASE}/${encodeURIComponent(username)}/games/archives`)
+  let archivesRes = await list()
+  if (archivesRes.status === 404) archivesRes = await notFound('chess_com', username, list)
   if (archivesRes.status === 429) {
     const err = new Error('Rate limited, try again shortly') as Error & { status: number }
     err.status = 429
@@ -257,10 +252,9 @@ export async function fetchChessComWindow(
   if (named) {
     archives = monthUrls(username, (w.after as number) - DAY_MS, now())
   } else {
-    const archivesRes = await fetchWithRetry(`${CHESS_COM_BASE}/${encodeURIComponent(username)}/games/archives`)
-    if (archivesRes.status === 404) {
-      throw Object.assign(new Error('Username not found'), { status: 404 })
-    }
+    const list = () => fetchWithRetry(`${CHESS_COM_BASE}/${encodeURIComponent(username)}/games/archives`)
+    let archivesRes = await list()
+    if (archivesRes.status === 404) archivesRes = await notFound('chess_com', username, list)
     if (archivesRes.status === 429) {
       throw Object.assign(new Error('Rate limited, try again shortly'), { status: 429 })
     }
@@ -305,6 +299,9 @@ export async function fetchChessComWindow(
     if (fits.length > 0) await onBatch?.(fits)
     if (fits.length < inWindow.length) return { games, complete: false, asOf }
   }
-  if (named && months.length > 0 && files === 0) throw Object.assign(new Error('Username not found'), { status: 404 })
+  if (named && months.length > 0 && files === 0) {
+    await notFound('chess_com', username, () => fetchWithRetry(months[months.length - 1].url))
+    return { games, complete: false, unanswered: true }
+  }
   return { games, complete: true, asOf }
 }

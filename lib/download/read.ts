@@ -1,4 +1,4 @@
-import { ask, closed, json, lines, listed, NAME, ReadError, twice, type Asking, type Site } from '@/lib/insights/read'
+import { ask, askGames, closed, json, lines, listed, NAME, ReadError, twice, type Asking, type Site } from '@/lib/insights/read'
 import { squares } from './wall'
 
 export const KINDS = ['bullet', 'blitz', 'rapid', 'classical', 'daily', 'variant'] as const
@@ -29,12 +29,7 @@ export function fromChessCom(g: ChessComGame, name: string): Saved {
 
 async function chessCom(name: string, o: Options): Promise<void> {
   const base = `https://api.chess.com/pub/player/${encodeURIComponent(name.toLowerCase())}`
-  let archives: string[]
-  try {
-    archives = ((await json(await ask(`${base}/games/archives`, o))) as { archives?: string[] }).archives ?? []
-  } catch (e) {
-    throw e instanceof ReadError && e.problem === 'not_found' ? new ReadError(await closed(base, o)) : e
-  }
+  const archives = ((await json(await askGames(`${base}/games/archives`, base, o))) as { archives?: string[] }).archives ?? []
   const months = archives.filter((u) => /^https:\/\/api\.chess\.com\/pub\/player\/[^/]+\/games\/\d{4}\/\d{2}$/.test(u)).reverse()
   let have = o.have ?? 0
   for (let m = o.from ?? 0; m < months.length; m++) {
@@ -68,7 +63,7 @@ async function lichess(name: string, o: Options): Promise<void> {
   } catch (e) {
     if (!(e instanceof ReadError) || e.problem === 'not_found') throw e
   }
-  for await (const some of lines(await ask(`https://lichess.org/api/games/user/${who}?pgnInJson=true&clocks=true&lastFen=true&opening=true${o.from ? `&until=${o.from}` : ''}`, o, 'application/x-ndjson'))) {
+  for await (const some of lines(await askGames(`https://lichess.org/api/games/user/${who}?pgnInJson=true&clocks=true&lastFen=true&opening=true${o.from ? `&until=${o.from}` : ''}`, user, o, 'application/x-ndjson'))) {
     const raw = some.filter((l) => l.trim()).map((l) => JSON.parse(l) as LichessGame)
     if (!raw.length) continue
     const games = raw.filter((g) => g.pgn?.trim())

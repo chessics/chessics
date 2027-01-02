@@ -74,6 +74,8 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   await redis.set(visitedKey(user.id), String(startedAt), { ex: AROUND_S }).catch((err) => console.error('[import] visit not noted:', err))
 
+  const closely = !new URL(req.url).searchParams.has('steady')
+
   const named = await namedAccount(req)
   if (named === 'invalid') return NextResponse.json({ error: 'invalid_username' }, { status: 400 })
 
@@ -135,6 +137,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     let imported = 0
     let failed = false
     let more = false
+    let asOf: number | undefined
     const unreachable = new Set<Platform>()
     const missing = new Set<Platform>()
     await Promise.all(targets.map(async (target) => {
@@ -147,11 +150,13 @@ export async function POST(req: NextRequest): Promise<Response> {
         accountId: target.accountId,
         deadline: startedAt + IMPORT_BUDGET_MS,
         newOnly: !whole && !first,
+        closely,
         onStored: target.accountId === shown ? onStored : undefined,
       }
       try {
         const result = await importAccountPlatform(args)
         imported += result.inserted
+        if (target.accountId === shown && result.asOf) asOf = result.asOf
         if (result.unanswered) unreachable.add(target.platform)
         else if (result.cut && result.inserted > 0) more = true
         if (first && result.inserted === 0 && !result.cut) {
@@ -172,7 +177,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       } catch {
       }
     }
-    return { imported, failed, unreachable: Array.from(unreachable), missing: Array.from(missing), more }
+    return { imported, failed, unreachable: Array.from(unreachable), missing: Array.from(missing), more, ...(asOf ? { asOf } : {}) }
   }
 
   if (!req.headers.get('accept')?.includes(IMPORT_STREAM_TYPE)) {

@@ -125,6 +125,7 @@
 .gr-sides i[data-side=black] { background: var(--eval-black); }
 .gr-sides strong { font-weight: 500; text-align: right; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.gr-page .gr-age { margin: 6px 0 0; font-size: 14px; color: var(--text-muted); text-wrap: pretty; }
 .gr-games { list-style: none; flex: 1; width: calc(100% + 12px); min-height: 0; margin: 16px -12px 0 0 !important; padding: 0 12px 40px 0 !important; mask: linear-gradient(0deg, transparent, #000 48px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .gr-games li:first-child { border-top: 1px solid var(--border); }
 .gr-games li { border-bottom: 1px solid var(--border); }

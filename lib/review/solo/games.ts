@@ -1,5 +1,6 @@
 import { pgnHeader } from '@/lib/clock'
-import { mapChessComGame, analysableChessComGame, openingFromEcoUrl, type ChessComGame, type SyncedGame } from '@/lib/sync/chess-com'
+import { linkId, madeAt, withLatest } from '@/lib/sync/chess-com-latest'
+import { mapChessComGame, analysableChessComGame, isThisMonth, openingFromEcoUrl, type ChessComGame, type SyncedGame } from '@/lib/sync/chess-com'
 import { keptGame, type LichessSyncedGame } from '@/lib/sync/lichess'
 import { pgnAnalysable, pgnParses } from '@/lib/sync/standard'
 import type { Color, Result } from '@/lib/supabase/types'
@@ -67,7 +68,22 @@ async function ask(url: string, fetcher: typeof fetch, signal?: AbortSignal, hea
 
 const played = (pgn: string) => /\b1\.\s*\S+[\s\S]*?\b1?\.{0,3}\s*[a-hKQRBNO]/.test(pgn.replace(/^\[.*\]$/gm, ''))
 
-export async function recentGames(site: Site, name: string, { fetcher = fetch, signal, game }: { fetcher?: typeof fetch; signal?: AbortSignal; game?: string } = {}): Promise<SoloGame[]> {
+export const isGame = (g: Pick<SoloGame, 'id' | 'pgn'>, id: string) => g.id === id || linkId(g.pgn) === id
+
+export function keepSame(before: readonly SoloGame[], now: readonly SoloGame[]): SoloGame[] {
+  return now.map(g => before.find(b => (g.id !== null && isGame(b, g.id)) || (linkId(g.pgn) !== null && linkId(b.pgn) === linkId(g.pgn))) ?? g)
+}
+
+export function ageLine(asOf: number | null, now: number): string | null {
+  const minutes = asOf === null ? 0 : Math.floor((now - asOf) / 60_000)
+  return minutes >= 3 && minutes < 30 ? `Chess.com last updated this list ${minutes} min ago. Newer games will appear here.` : null
+}
+
+export async function recentGames(site: Site, name: string, { fetcher = fetch, signal, game, closely = true, onAge }: {
+  fetcher?: typeof fetch; signal?: AbortSignal; game?: string
+  closely?: boolean
+  onAge?: (asOf: number | null) => void
+} = {}): Promise<SoloGame[]> {
   const who = name.trim()
   if (!NAME.test(who)) throw new GamesError('bad_name')
   const out: SoloGame[] = []
@@ -81,14 +97,19 @@ export async function recentGames(site: Site, name: string, { fetcher = fetch, s
     const res = await ask(`https://api.chess.com/pub/player/${encodeURIComponent(who.toLowerCase())}/games/archives`, fetcher, signal)
     const months = ((await res.json()) as { archives?: string[] }).archives ?? []
     for (let i = months.length - 1, asked = 0; i >= 0 && asked < 12; i--, asked++) {
-      if (game ? out.some(g => g.id === game) : out.length >= MOST_GAMES) break
+      if (game ? out.some(g => isGame(g, game)) : out.length >= MOST_GAMES) break
       const month = await ask(months[i], fetcher, signal)
-      const games = ((await month.json()) as { games?: ChessComGame[] }).games ?? []
+      let games = ((await month.json()) as { games?: ChessComGame[] }).games ?? []
+      if (isThisMonth(months[i], Date.now())) {
+        let asOf = madeAt(month)
+        if (closely) ({ games, asOf } = await withLatest({ month: { url: months[i], games, made: asOf }, fetcher: (url, init) => fetcher(url, init), signal }))
+        if (i === months.length - 1) onAge?.(asOf)
+      }
       for (const g of games.reverse()) if (g.pgn && analysableChessComGame(g) && played(g.pgn)) out.push(fromSynced(mapChessComGame(g, who), who))
     }
   }
   if (!out.length) throw new GamesError('none')
-  const at = game ? out.findIndex(g => g.id === game) : -1
+  const at = game ? out.findIndex(g => isGame(g, game)) : -1
   return at >= MOST_GAMES ? [...out.slice(0, MOST_GAMES - 1), out[at]] : out.slice(0, MOST_GAMES)
 }
 

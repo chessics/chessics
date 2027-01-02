@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchChessComWindow, type FetchWindow, type OnBatch, type TimeControlFilter, type WindowResult } from '@/lib/sync/chess-com'
+import { isLinkId, linkId } from '@/lib/sync/chess-com-latest'
 import { fetchLichessWindow } from '@/lib/sync/lichess'
 import { OWNER_SAMPLE, ownerName } from '@/lib/sync/owner'
 import { onAccount } from '@/lib/accounts/rules'
@@ -25,6 +26,9 @@ export const recentKey = (userId: string) => `import:recent:${userId}`
 
 export const NEW_GAMES_EVERY_S = 30
 export const newGamesKey = (userId: string) => `import:new:${userId}`
+
+export const LAST_LOOK_EVERY_S = 600
+export const lastLookKey = (username: string) => `import:last-look:${username.toLowerCase()}`
 
 export const INSERT_CHUNK = 100
 
@@ -96,6 +100,54 @@ export function gameRow(userId: string, g: ImportGame, accountId?: string) {
 
 export type OnStored = (rows: LibraryGame[]) => void
 
+type SettledGame = Pick<ImportGame, 'platform' | 'platform_game_id' | 'played_at' | 'opponent_username' | 'pgn'>
+
+interface StoredGame {
+  id: string
+  platform_game_id: string | null
+  played_at: string
+  opponent_username: string | null
+}
+
+export async function settleIds<G extends SettledGame>(
+  admin: SupabaseClient,
+  userId: string,
+  games: G[],
+  onStoredAs?: (id: string, storedId: string) => void
+): Promise<G[]> {
+  const ours = games.filter((g) => g.platform === 'chess_com')
+  if (ours.length === 0) return games
+  const { data, error } = await admin
+    .from('games')
+    .select('id, platform_game_id, played_at, opponent_username')
+    .eq('user_id', userId)
+    .eq('platform', 'chess_com')
+    .in('played_at', ours.map((g) => g.played_at))
+  if (error) throw new ImportWriteError(`read stored games: ${error.message}`)
+  const key = (g: { played_at: string; opponent_username: string | null }) => `${Date.parse(g.played_at)} ${g.opponent_username?.toLowerCase()}`
+  const stored = new Map(((Array.isArray(data) ? data : []) as StoredGame[]).map((s) => [key(s), s]))
+  const left: G[] = []
+  for (const g of games) {
+    const s = g.platform === 'chess_com' ? stored.get(key(g)) : undefined
+    if (s && isLinkId(g.platform_game_id) && s.platform_game_id && s.platform_game_id !== g.platform_game_id) {
+      onStoredAs?.(g.platform_game_id, s.platform_game_id)
+      continue
+    }
+    if (s && isLinkId(s.platform_game_id) && !isLinkId(g.platform_game_id) && linkId(g.pgn) === s.platform_game_id) {
+      const { error: renamed } = await admin.from('games').update({ platform_game_id: g.platform_game_id }).eq('id', s.id).eq('user_id', userId)
+      if (renamed) throw new ImportWriteError(`name a stored game: ${renamed.message}`)
+    }
+    left.push(g)
+  }
+  return left
+}
+
+export async function storedIdsFor(admin: SupabaseClient, userId: string, games: readonly SettledGame[]): Promise<Map<string, string>> {
+  const ids = new Map<string, string>()
+  for (let i = 0; i < games.length; i += INSERT_CHUNK) await settleIds(admin, userId, games.slice(i, i + INSERT_CHUNK), (from, to) => ids.set(from, to))
+  return ids
+}
+
 export async function insertNewGames(
   userId: string,
   games: ImportGame[],
@@ -104,9 +156,11 @@ export async function insertNewGames(
 ): Promise<number> {
   let inserted = 0
   for (let i = 0; i < games.length; i += INSERT_CHUNK) {
+    const run = await settleIds(createServiceClient(), userId, games.slice(i, i + INSERT_CHUNK))
+    if (run.length === 0) continue
     const { data, error } = await createServiceClient()
       .from('games')
-      .upsert(games.slice(i, i + INSERT_CHUNK).map((g) => gameRow(userId, g, accountId)), {
+      .upsert(run.map((g) => gameRow(userId, g, accountId)), {
         onConflict: 'platform,platform_game_id,user_id',
         ignoreDuplicates: true,
       })
@@ -131,6 +185,15 @@ export interface AccountImportArgs {
   fetchWindow?: (w: FetchWindow, onBatch?: OnBatch<ImportGame>) => Promise<WindowResult<ImportGame>>
   onStored?: OnStored
   newOnly?: boolean
+  closely?: boolean
+}
+
+async function mayLookLast(redis: ImportRedis, username: string): Promise<boolean> {
+  try {
+    return (await redis.set(lastLookKey(username), '1', { nx: true, ex: LAST_LOOK_EVERY_S })) !== null
+  } catch {
+    return false
+  }
 }
 
 export async function importAccountPlatform(a: AccountImportArgs): Promise<ImportResult> {
@@ -140,6 +203,7 @@ export async function importAccountPlatform(a: AccountImportArgs): Promise<Impor
     bounds: () => platformBounds(a.supabase, a.userId, a.platform, a.accountId),
     insert: (games) => insertNewGames(a.userId, games, a.accountId, a.onStored),
     newOnly: a.newOnly,
+    closely: a.closely ? { lastLook: () => mayLookLast(a.redis, a.username) } : undefined,
     floorReached: async () => {
       try {
         return (await a.redis.get(key)) !== null

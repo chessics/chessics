@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { Redis } from '@upstash/redis'
 import type { GuestSessionResult } from '@/types/guest'
+import { storedIdsFor } from '@/lib/import/account'
 import { isShared, readGuestResult } from '@/lib/sync/running'
 import { checkLimits, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { trackSignup } from '@/lib/analytics/track'
@@ -168,6 +169,11 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
   try {
     const gameIdMap = new Map<string, string>()
 
+    const storedIds = await storedIdsFor(admin, userId, guestResult.games.flatMap((g) =>
+      g.platform === 'chess_com' && g.platform_game_id && g.played_at
+        ? [{ platform: 'chess_com' as const, platform_game_id: g.platform_game_id, played_at: g.played_at, opponent_username: g.opponent_username ?? '', pgn: g.pgn }]
+        : []))
+
     for (const guestGame of guestResult.games) {
       const data = guestGame.analysis_data
       const tempId = data.gameId
@@ -181,7 +187,7 @@ async function transfer(sessionToken: string, userId: string, supabase: UserClie
             ...(accountFor.has(guestGame.platform) ? { account_id: accountFor.get(guestGame.platform) } : {}),
             pgn: guestGame.pgn,
             platform: guestGame.platform,
-            platform_game_id: guestGame.platform_game_id,
+            platform_game_id: (guestGame.platform_game_id && storedIds.get(guestGame.platform_game_id)) ?? guestGame.platform_game_id,
             played_at: guestGame.played_at,
             time_control: guestGame.time_control,
             opening_name: guestGame.opening_name,

@@ -1,4 +1,5 @@
 import { pgnAnalysable } from './standard'
+import { madeAt, withLatest } from './chess-com-latest'
 export { pgnAnalysable, setUpFromPosition } from './standard'
 
 export interface ChessComGame {
@@ -65,6 +66,8 @@ export interface SyncedGame {
 
 const CHESS_COM_BASE = 'https://api.chess.com/pub/player'
 const REQUEST_HEADERS = { 'User-Agent': 'Chessics/1.0' }
+
+const politeFetch = (url: string, init: { signal?: AbortSignal } = {}) => fetch(url, { ...init, headers: REQUEST_HEADERS })
 
 async function fetchWithRetry(url: string, retries = 3): Promise<Response> {
   const delays = [1000, 2000, 4000]
@@ -180,7 +183,10 @@ export async function fetchChessComGames(
     if (!monthRes.ok) continue
 
     const monthData = (await monthRes.json()) as { games: ChessComGame[] }
-    const monthGames = (monthData.games ?? []).reverse()
+    const monthGames = (isThisMonth(monthUrl, now())
+      ? (await withLatest({ month: { url: monthUrl, games: monthData.games ?? [], made: madeAt(monthRes) }, fetcher: politeFetch, now })).games
+      : monthData.games ?? []
+    ).reverse()
 
     for (const game of monthGames) {
       if (collectedGames.length >= batchSize) break
@@ -200,12 +206,14 @@ export interface FetchWindow {
   max: number
   deadline: number
   filter: WindowFilter
+  closely?: { lastLook: () => Promise<boolean> }
 }
 
 export interface WindowResult<G> {
   games: G[]
   complete: boolean
   unanswered?: boolean
+  asOf?: number | null
 }
 
 export type OnBatch<G> = (games: G[]) => Promise<void>
@@ -218,6 +226,11 @@ export function archiveMonth(url: string): [number, number] | null {
   const y = Number(m[1])
   const mo = Number(m[2]) - 1
   return [Date.UTC(y, mo, 1), Date.UTC(y, mo + 1, 1)]
+}
+
+export function isThisMonth(url: string, now: number): boolean {
+  const span = archiveMonth(url)
+  return span !== null && now >= span[0] && now < span[1] + DAY_MS / 2
 }
 
 export const RECENT_WINDOW_MS = 40 * DAY_MS
@@ -262,6 +275,7 @@ export async function fetchChessComWindow(
 
   const games: SyncedGame[] = []
   let files = 0
+  let asOf: number | null = null
   for (const { url } of months) {
     if (now() > w.deadline) return { games, complete: false }
     let res: Response
@@ -273,7 +287,14 @@ export async function fetchChessComWindow(
     if (res.status === 404) continue
     if (!res.ok) return { games, complete: false, unanswered: true }
     files++
-    const monthGames = ((await res.json()) as { games?: ChessComGame[] }).games ?? []
+    let monthGames = ((await res.json()) as { games?: ChessComGame[] }).games ?? []
+    if (isThisMonth(url, now())) {
+      let made = madeAt(res)
+      if (w.closely && w.before === null && now() < w.deadline) {
+        ;({ games: monthGames, asOf: made } = await withLatest({ month: { url, games: monthGames, made }, fetcher: politeFetch, now, lastLook: w.closely.lastLook }))
+      }
+      if (made !== null) asOf = Math.max(asOf ?? 0, made)
+    }
     const inWindow = monthGames
       .filter((g) => (w.after === null || g.end_time * 1000 > w.after) && (w.before === null || g.end_time * 1000 < w.before))
       .filter((g) => keepsTimeClass(w.filter, g.time_class))
@@ -282,8 +303,8 @@ export async function fetchChessComWindow(
     const fits = inWindow.slice(0, w.max - games.length).map((g) => mapChessComGame(g, username))
     games.push(...fits)
     if (fits.length > 0) await onBatch?.(fits)
-    if (fits.length < inWindow.length) return { games, complete: false }
+    if (fits.length < inWindow.length) return { games, complete: false, asOf }
   }
   if (named && months.length > 0 && files === 0) throw Object.assign(new Error('Username not found'), { status: 404 })
-  return { games, complete: true }
+  return { games, complete: true, asOf }
 }

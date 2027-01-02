@@ -40,6 +40,7 @@ export interface ImportDeps {
   max?: number
   filter?: TimeControlFilter
   newOnly?: boolean
+  closely?: FetchWindow['closely']
 }
 
 export interface ImportResult {
@@ -47,6 +48,7 @@ export interface ImportResult {
   fetched: number
   cut: boolean
   unanswered?: boolean
+  asOf?: number
 }
 
 export async function importPlatform(d: ImportDeps): Promise<ImportResult> {
@@ -68,7 +70,11 @@ export async function importPlatform(d: ImportDeps): Promise<ImportResult> {
       stored += run.length
       result.inserted += await d.insert(run)
     }
-    const { games, complete, unanswered } = await d.fetchWindow({ ...pass.window, max: left, deadline: d.deadline, filter }, store)
+    const { games, complete, unanswered, asOf } = await d.fetchWindow(
+      { ...pass.window, max: left, deadline: d.deadline, filter, ...(d.closely && pass.kind !== 'down' ? { closely: d.closely } : {}) },
+      store
+    )
+    if (asOf && pass.kind !== 'down') result.asOf = asOf
     result.fetched += games.length
     if (stored < games.length) await store(games.slice(stored))
     if (!complete) result.cut = true

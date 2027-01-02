@@ -18,7 +18,7 @@ export async function batchFromLibrary(
   }
 
   try {
-    cut = (await importAccountPlatform(a)).cut
+    cut = (await importAccountPlatform({ ...a, closely: true })).cut
   } catch (err) {
     fetchFailed(err)
   }

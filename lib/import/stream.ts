@@ -13,6 +13,7 @@ export type ImportEvent =
       unreachable: AccountPlatform[]
       missing: AccountPlatform[]
       more: boolean
+      asOf?: number
     }
 
 export interface ImportSkipped {

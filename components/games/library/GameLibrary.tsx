@@ -28,6 +28,8 @@ export function importLine(state: ImportState, firstImport: boolean, now: number
     case 'done': {
       if (state.stopped?.length) return `${siteNames(state.stopped)} stopped partway`
       if (state.more) return 'More games are on their way'
+      const list = state.asOf ? Math.floor((now - state.asOf) / 60_000) : 0
+      if (list >= 3 && list < 30) return `Chess.com last updated ${list} min ago`
       const minutes = Math.floor((now - state.at) / 60_000)
       return minutes < 1 ? 'Checked just now' : minutes < 60 ? `Checked ${minutes} min ago` : 'Checked over an hour ago'
     }

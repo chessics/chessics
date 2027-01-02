@@ -9,7 +9,7 @@ import { pref } from '@/lib/settings/store'
 export type ImportState =
   | { phase: 'idle' }
   | { phase: 'checking'; sites: AccountPlatform[]; found: number }
-  | { phase: 'done'; found: number; at: number; more: boolean; stopped?: AccountPlatform[] }
+  | { phase: 'done'; found: number; at: number; more: boolean; stopped?: AccountPlatform[]; asOf?: number }
   | { phase: 'failed'; sites: AccountPlatform[]; missing: boolean }
 
 export const RECHECK_AFTER_MS = 35_000
@@ -52,7 +52,7 @@ export function useLiveImport({ enabled, onGames, onStored }: {
     }
     if (!quiet.current) setState({ phase: 'checking', sites, found })
     try {
-      const res = await fetch('/api/import', {
+      const res = await fetch(followed.current > FOLLOW_UPS_MS.length ? '/api/import?steady' : '/api/import', {
         method: 'POST',
         headers: { Accept: IMPORT_STREAM_TYPE, ...(named ? { 'Content-Type': 'application/json' } : {}) },
         ...(named ? { body: JSON.stringify(named) } : {}),
@@ -90,7 +90,7 @@ export function useLiveImport({ enabled, onGames, onStored }: {
       const silent = end?.unreachable ?? []
       if (found === 0 && missing.length > 0) failed(missing, true)
       else if (found === 0 && (!end || end.failed || silent.length > 0)) failed(silent.length > 0 ? silent : sites)
-      else setState({ phase: 'done', found, at: Date.now(), more: end?.more === true, stopped: silent })
+      else setState({ phase: 'done', found, at: Date.now(), more: end?.more === true, stopped: silent, ...(end?.asOf ? { asOf: end.asOf } : {}) })
       if (found > 0) latest.current.onStored(found)
       if (end?.more && continued.current++ < MAX_CONTINUED) return { refusal: null, again: 300 }
       return { refusal: null, again: followUp() }

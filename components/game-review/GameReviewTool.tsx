@@ -16,7 +16,7 @@ import type { TrackPoint } from '@/lib/review/recorder/types'
 import { prefersReducedMotion } from '@/lib/motion'
 import { reviewGame, stepsOf, type Progress, type SoloReview } from '@/lib/review/solo/analyse'
 import { EXAMPLE } from '@/lib/review/solo/example'
-import { checkPaste, fromPgn, GamesError, gamesMessage, lichessGame, lichessLink, PASTE_MESSAGES, pastedPlayers, recentGames, SITE_NAMES, type Site, type SoloGame } from '@/lib/review/solo/games'
+import { ageLine, checkPaste, fromPgn, GamesError, gamesMessage, lichessGame, lichessLink, PASTE_MESSAGES, pastedPlayers, isGame, keepSame, recentGames, SITE_NAMES, type Site, type SoloGame } from '@/lib/review/solo/games'
 import { openAt } from '@/lib/review/solo/open-at'
 import { readRoute, routeHref, type SoloRoute } from '@/lib/review/solo/route'
 import { pref } from '@/lib/settings/store'
@@ -37,11 +37,15 @@ const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const ENGINE_MESSAGE = 'The engine couldn’t start in this browser. Update the browser, or try another one.'
 const GAME_MESSAGE = 'The engine stopped before it finished this game. Try again.'
 
+interface GameList { site: Site; name: string; games: SoloGame[]; asOf: number | null; readAt: number }
+const LOOK_AGAIN_MS = 30_000
+const STEADY_MS = 150_000
+
 type Stage =
   | { is: 'start' }
   | { is: 'paste' }
   | { is: 'looking'; site: Site; name: string }
-  | { is: 'games'; site: Site; name: string; games: SoloGame[] }
+  | { is: 'games' } & GameList
   | { is: 'checking'; game: SoloGame }
   | { is: 'review'; game: SoloGame; review: SoloReview; at: number | null }
 
@@ -75,7 +79,7 @@ export default function GameReviewTool() {
   const [progress, setProgress] = useState<Progress>({ scores: [], again: false })
   const engine = useRef<Promise<BrowserEngine> | null>(null)
   const turn = useRef(0)
-  const list = useRef<{ site: Site; name: string; games: SoloGame[] } | null>(null)
+  const list = useRef<GameList | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const [arriving, setArriving] = useState<false | 'rising' | 'there'>(false)
@@ -127,33 +131,69 @@ export default function GameReviewTool() {
     }
   }, [warm, cool, table])
 
+  const freshen = useCallback(async (closely: boolean) => {
+    const kept = list.current
+    if (!kept) return
+    const mine = turn.current
+    kept.readAt = Date.now()
+    try {
+      let asOf: number | null = null
+      const games = await recentGames(kept.site, kept.name, { closely, onAge: t => { asOf = t } })
+      if (mine !== turn.current) return
+      const next = { ...kept, games: keepSame(kept.games, games), asOf }
+      list.current = next
+      setStage(s => s.is === 'games' ? { is: 'games', ...next } : s)
+    } catch {  }
+  }, [])
+
   const look = useCallback(async (at: { site: Site; name: string }, id?: string) => {
     const mine = ++turn.current
     setError(null)
     setPointed(null)
     const kept = list.current
     const same = kept && kept.site === at.site && kept.name.toLowerCase() === at.name.toLowerCase() ? kept : null
-    if (same && (!id || same.games.some(g => g.id === id))) {
-      const game = id ? same.games.find(g => g.id === id) : null
+    if (same && (!id || same.games.some(g => isGame(g, id)))) {
+      const game = id ? same.games.find(g => isGame(g, id)) : null
       if (game) void check(game)
-      else setStage({ is: 'games', ...same })
+      else {
+        setStage({ is: 'games', ...same })
+        if (Date.now() - same.readAt > LOOK_AGAIN_MS) void freshen(true)
+      }
       return
     }
     setStage({ is: 'looking', ...at })
     try {
-      const games = await recentGames(at.site, at.name, { game: id })
+      let asOf: number | null = null
+      const games = await recentGames(at.site, at.name, { game: id, onAge: t => { asOf = t } })
       if (mine !== turn.current) return
-      list.current = { ...at, games }
-      const game = id ? games.find(g => g.id === id) : null
+      const found = { site: at.site, name: at.name, games, asOf, readAt: Date.now() }
+      list.current = found
+      const game = id ? games.find(g => isGame(g, id)) : null
       if (game) { void check(game); return }
-      setStage({ is: 'games', ...at, games })
+      setStage({ is: 'games', ...found })
       void warm().catch(() => {})
     } catch (e) {
       if (mine !== turn.current) return
       setStage({ is: 'start' })
       setError(gamesMessage(e instanceof GamesError ? e.problem : 'unreachable', at.site, at.name))
     }
-  }, [check, warm])
+  }, [check, warm, freshen])
+
+  const choosing = stage.is === 'games'
+  useEffect(() => {
+    if (!choosing) return
+    const back = () => {
+      if (document.visibilityState === 'visible' && list.current && Date.now() - list.current.readAt > LOOK_AGAIN_MS) void freshen(true)
+    }
+    const steady = setInterval(() => { if (document.visibilityState === 'visible') void freshen(false) }, STEADY_MS)
+    document.addEventListener('visibilitychange', back)
+    window.addEventListener('focus', back)
+    return () => {
+      clearInterval(steady)
+      document.removeEventListener('visibilitychange', back)
+      window.removeEventListener('focus', back)
+    }
+  }, [choosing, freshen])
 
   const show = useCallback((route: SoloRoute) => {
     if (route.at === 'game' || route.at === 'games') {
@@ -420,6 +460,7 @@ export default function GameReviewTool() {
               <>
                 <button type="button" className="gr-back" onClick={() => go({ at: 'start' })}><ChevronLeft size={18} aria-hidden />Another player</button>
                 <h1 data-heading tabIndex={-1}>{stage.is === 'games' ? 'Choose a game' : `Finding ${stage.name}’s games`}</h1>
+                {stage.is === 'games' && ageLine(stage.asOf, Date.now()) && <p className="gr-age">{ageLine(stage.asOf, Date.now())}</p>}
                 {stage.is === 'games' ? (
                   <ul className="gr-games">
                     {stage.games.map((g, i) => (

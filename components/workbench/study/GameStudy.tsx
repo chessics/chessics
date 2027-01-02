@@ -344,6 +344,8 @@ export default function GameStudy({
   const retryHref = view === 'Moments' && focus > 0 && isOwn(focus, color) && marks.get(focus)?.stop && kind !== 'chance' && kind !== 'lead'
     ? takeOverHref(takeOver, game.id, focus - 1, playable, focus) : null
 
+  const playHref = view === 'Moves' && ply > 0 && mode !== 'better' && mode !== 'line' ? takeOverHref(takeOver, game.id, ply, playable) : null
+
   const leave = (to: Parameters<typeof reviewAt>[1]) => (e: React.MouseEvent) => {
     if (plainPress(e)) window.history.replaceState(window.history.state, '', reviewAt(window.location.href, to))
   }
@@ -437,8 +439,7 @@ export default function GameStudy({
           ))}
           {view === 'Moves' && (
             <MoveSheet moves={moves} color={color} ply={focus} marks={marks} onStep={go} better={betterHere} lit={lit}
-              onPick={p => { if (marks.get(p)?.stop) present(p); else go(p) }}
-              playHref={ply > 0 ? takeOverHref(takeOver, game.id, ply, playable) : null} onPlay={leave({ ply })} />
+              onPick={p => { if (marks.get(p)?.stop) present(p); else go(p) }} />
           )}
           {view === 'Stats' && (
             <Stats moves={moves} pgn={game.pgn} color={color} analysis={analysis} played={estimates} ply={ply} facts={facts} />
@@ -467,7 +468,8 @@ export default function GameStudy({
               </button>
             </>
           ) : (
-            ([
+            <>
+            {([
               ['First position', REVIEW_KEY_HINT.start, ChevronFirst, 0],
               ['Previous move', REVIEW_KEY_HINT.back, ChevronLeft, ply - 1],
               ['Next move', REVIEW_KEY_HINT.forward, ChevronRight, ply + 1],
@@ -475,7 +477,11 @@ export default function GameStudy({
             ] as const).map(([name, hint, Icon, to]) => (
               <button key={name} type="button" className="study-step" aria-label={name} title={hint}
                 aria-disabled={to < 0 || to > total || to === ply || undefined} onClick={() => go(to)}><Icon size={20} aria-hidden /></button>
-            ))
+            ))}
+            {view === 'Moves' && playable && (playHref
+              ? <a className="study-primary study-play" href={playHref} onClick={leave({ ply })} data-testid="take-over">Play from here</a>
+              : <span className="study-primary study-play" aria-disabled>Play from here</span>)}
+            </>
           )}
         </div>
       </div>

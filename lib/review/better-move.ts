@@ -3,9 +3,10 @@ import { sanToUci } from '@/lib/training/position-answer'
 import { isFault, withGrades, type GradableMove } from './grades'
 import { isOwn } from './moments'
 import type { BoardMove } from './board-grade'
+import type { PlayedHere } from '@/lib/maia/near-you'
 import type { Color } from '@/lib/supabase/types'
 
-export type BetterMove = { uci: string; line?: string[] } | { none: true } | { failed: true }
+export type BetterMove = { uci: string; line?: string[]; near?: PlayedHere } | { none: true } | { failed: true }
 export type AskBetterMove = (ply: number) => Promise<BetterMove>
 
 export const BETTER_MOVE_BUDGET_MS = 9000

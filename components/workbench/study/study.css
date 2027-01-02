@@ -191,8 +191,7 @@ main:has(> .study-frame) { overflow: visible; }
 .stats-facts > div { display: flex; justify-content: space-between; }
 .stats-facts dt, .stats-facts dd { font-size: 14px; }
 
-.study .review-incident-link { min-height: 32px; font-size: 14px; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 4px; }
-@media (pointer: coarse) { .sheet-row button, .sheet-now button, .moment-list, .study .review-incident-link { min-height: 44px; } }
+@media (pointer: coarse) { .sheet-row button, .sheet-now button, .moment-list { min-height: 44px; } }
 
 .study-foot { grid-area: foot; display: flex; gap: 8px; padding-top: 12px; }
 .study-step { display: grid; place-items: center; flex: 1; height: 48px; background: var(--surface-2) !important; }
@@ -313,7 +312,8 @@ main:has(> .study-frame) { overflow: visible; }
       grid-template-columns: calc(var(--side) + var(--bar) + 8px) minmax(0, 1fr); column-gap: 16px;
       grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; margin-bottom: 0;
     }
-    .study, .study:is([data-view=Moments], [data-view=Moves]) { grid-template-areas: 'board tabs' 'board page' 'board foot'; height: max(250px, 100dvh - var(--top)); min-height: 0; }
+    .study { grid-template-areas: 'board tabs' 'board page' 'board foot'; height: max(250px, 100dvh - var(--top)); min-height: 0; }
+    .study:is([data-view=Moments], [data-view=Moves]) { height: max(250px, 100dvh - var(--top)); min-height: 0; }
     .study:is([data-view=Summary], [data-view=Stats]) .study-stage, .study[data-view=Stats] .study-foot { display: block; }
     .study[data-view=Stats] .study-foot { display: flex; }
     .study .study-head, .study .study-line, .study:is([data-view=Moments], [data-view=Moves]) .study-line { display: none; }

@@ -14,7 +14,10 @@ export type HumanScore = {
 } & (
   | { bestUci: string; pBest: number; engineLabel: string; depth: number }
   | { bestUci: null; pBest: null; engineLabel: null; depth: null }
-)
+) & {
+  pGood?: number | null
+  goodMoves?: number | null
+}
 
 export type VisibilityBand = 'rarely_found' | 'sometimes_found' | 'usually_found'
 

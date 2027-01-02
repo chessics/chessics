@@ -11,6 +11,12 @@ function engineCount(value) {
 const ENGINES = engineCount(process.env.STOCKFISH_ENGINES)
 const THREADS = Number(process.env.STOCKFISH_THREADS ?? 4)
 
+function hashMb(value) {
+  const n = Number(value ?? 256)
+  return Number.isInteger(n) ? Math.min(Math.max(n, 128), 1024) : 256
+}
+const HASH_MB = hashMb(process.env.STOCKFISH_HASH_MB)
+
 function startEngine(n) {
   const proc = spawn(ENGINE_BIN, [], { stdio: ['pipe', 'pipe', 'inherit'] })
   proc.on('exit', (code) => {
@@ -59,7 +65,7 @@ async function initEngine(engine) {
     }
   )
   send(engine, `setoption name Threads value ${THREADS}`)
-  send(engine, 'setoption name Hash value 256')
+  send(engine, `setoption name Hash value ${HASH_MB}`)
   send(engine, 'isready')
   await waitFor(engine, (l) => l === 'readyok')
   return engineId

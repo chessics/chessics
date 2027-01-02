@@ -1,4 +1,5 @@
 import type { PublicPosition } from './position-payload'
+import type { Found } from '../maia/near-you'
 import type { PositionReturn, SessionSummary } from './summary'
 import type { Grading } from './grading'
 import type { ReasonResult } from './reason'
@@ -34,6 +35,7 @@ export interface CommitResponse {
   play_from: { game_id: string; ply: number } | null
   shareable?: boolean
   reason?: ReasonResult | null
+  near_you?: Found | null
   counterfactual?: CounterfactualReveal | null
   receipt: {
     engine: string | null

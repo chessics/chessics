@@ -16,6 +16,8 @@ export type HumanScoreRow = {
   p_best: number | null
   engine_label: string | null
   depth: number | null
+  p_good?: number | null
+  good_moves?: number | null
 }
 
 export const HUMAN_SCORE_COLUMNS = [
@@ -36,6 +38,9 @@ export const HUMAN_SCORE_COLUMNS = [
 ] as const
 
 export const HUMAN_SCORE_SELECT = HUMAN_SCORE_COLUMNS.join(', ')
+
+export const GOOD_MOVE_COLUMNS = ['p_good', 'good_moves'] as const
+export const REVIEW_SCORE_SELECT = [...HUMAN_SCORE_COLUMNS, ...GOOD_MOVE_COLUMNS].join(', ')
 
 export const HUMAN_SCORE_MODELS = ['maia2-rapid', 'maia2-blitz'] as const
 export const HUMAN_SCORE_RATING_SOURCES = ['game_record'] as const
@@ -77,13 +82,20 @@ export function rowToHumanScore(row: unknown): HumanScore | null {
     topUci: r.top_uci,
     pTop: r.p_top,
   }
+  const read = 'p_good' in r || 'good_moves' in r
+  const good = read ? { pGood: r.p_good as number | null, goodMoves: r.good_moves as number | null } : {}
+  if (read && !(r.p_good === null && r.good_moves === null)) {
+    if (!prob(r.p_good) || !prob(r.p_best) || r.p_good < r.p_best) return null
+    if (typeof r.good_moves !== 'number' || !Number.isInteger(r.good_moves) || r.good_moves < 1 || r.good_moves > 5) return null
+    if (r.good_moves === 1 && r.p_good !== r.p_best) return null
+  }
   const none = r.best_uci === null && r.p_best === null && r.engine_label === null && r.depth === null
-  if (none) return { ...base, bestUci: null, pBest: null, engineLabel: null, depth: null }
+  if (none) return { ...base, bestUci: null, pBest: null, engineLabel: null, depth: null, ...good }
   if (typeof r.best_uci !== 'string' || !UCI.test(r.best_uci)) return null
   if (!prob(r.p_best) || r.p_best > r.p_top) return null
   if (typeof r.engine_label !== 'string' || !r.engine_label.trim()) return null
   if (typeof r.depth !== 'number' || !Number.isInteger(r.depth) || r.depth <= 0) return null
-  return { ...base, bestUci: r.best_uci, pBest: r.p_best, engineLabel: r.engine_label, depth: r.depth }
+  return { ...base, bestUci: r.best_uci, pBest: r.p_best, engineLabel: r.engine_label, depth: r.depth, ...good }
 }
 
 export function humanScoreToRow(s: HumanScore): HumanScoreRow {
@@ -102,5 +114,6 @@ export function humanScoreToRow(s: HumanScore): HumanScoreRow {
     p_best: s.pBest,
     engine_label: s.engineLabel,
     depth: s.depth,
+    ...(s.pGood !== undefined ? { p_good: s.pGood, good_moves: s.goodMoves ?? null } : {}),
   }
 }

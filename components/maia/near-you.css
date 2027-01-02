@@ -1,0 +1,133 @@
+.near { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.near p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--text-muted); text-wrap: pretty; }
+.near b { font-weight: 600; color: var(--text); }
+.near p button {
+  position: relative; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--border-strong); text-decoration-thickness: 1px; text-underline-offset: 4px;
+}
+.near p button::after { content: ''; position: absolute; inset: -13px -4px; }
+.near p button[aria-expanded=true] { color: var(--text); }
+.near p button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.near > * { grid-column: 1; }
+.near { position: relative; }
+.near:has([aria-expanded=true]) { z-index: 5; }
+.near .near-about {
+  position: absolute; inset: calc(100% + 8px) 0 auto; grid-row: 2; z-index: 4; padding: 14px 16px; font-size: 14px; color: var(--text);
+  background: var(--surface-3); border: 1px solid transparent; box-shadow: var(--shadow-lift);
+}
+.near[data-near=played] .near-about { top: 0; min-height: 100%; }
+.near [hidden] { display: none; }
+
+.near-pawns { --pawn: 26px; display: grid; grid-template-columns: repeat(10, minmax(0, var(--pawn))); column-gap: 6px; }
+.near-pawns svg { width: 100%; height: auto; }
+.near-pawns path { fill: rgb(var(--text-rgb) / .22); }
+.near-pawns [data-on] path { fill: var(--held); }
+
+.near ol { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 10px 12px; margin: 0; padding: 0; list-style: none; }
+.near li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; font-size: 14px; line-height: 18px; color: var(--text-muted); }
+.near li b { margin-right: 4px; font: 600 16px/1 'JetBrains Mono', monospace; letter-spacing: -.02em; }
+.near li > i { height: 10px; background: rgb(var(--text-rgb) / .08); overflow: hidden; }
+.near li > i > i { display: block; height: 100%; transform: scaleX(var(--p)); transform-origin: left; background: rgb(var(--text-rgb) / .5); }
+.near li strong { font: 600 15px/1 'JetBrains Mono', monospace; text-align: right; color: var(--text); }
+.near :is([data-row=better], [data-row=others]) > i > i { background: var(--held); }
+.near [data-row=others] > i > i { opacity: .6; }
+.near [data-row=you] > i > i { background: var(--blunder); }
+.near [data-row=rest] > i > i { opacity: .4; }
+.near [data-row=rest] strong { font-weight: 400; color: inherit; }
+
+.moment .near { padding-block: 16px; border-top: 1px solid var(--border); }
+.moment .near-pawns { --pawn: 30px; column-gap: 8px; }
+.moment .near p { font-size: 16px; }
+.moment .near .near-about { font-size: 14px; }
+.study[data-maia] .moment-actions { margin-top: auto; grid-auto-flow: column; justify-content: space-between; }
+.study[data-maia] .moment-actions button { white-space: nowrap; }
+.study[data-maia] .moment-report span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-height: 500px) { @container (min-width: 780px) { .study[data-maia] { height: max(var(--side), min(100dvh - var(--top), 680px), 440px); } } }
+@media (max-height: 899px) {
+  .study[data-maia] .moment-read { padding-bottom: 12px; }
+  .moment:has([data-near=played]) .moment-sentence { min-height: 0; }
+  .moment .near { padding-block: 10px; gap: 10px; }
+  .moment .near ol { row-gap: 6px; }
+  .moment .near .near-about { padding: 10px 12px; font-size: 13px; line-height: 1.35; }
+  .moment .near[data-near=found] .near-about { top: calc(100% + 4px); }
+}
+@media (max-height: 680px) { @container (min-width: 780px) { .study[data-maia][data-view=Moments] .study-line { display: none; } } }
+@media (max-height: 759px) { .moment .near ol:has(> :nth-child(5)) > [data-row=rest] { display: none; } }
+
+@media (min-height: 500px), (orientation: portrait) {
+  @container (max-width: 779px) {
+    .study[data-maia] .moment { position: relative; }
+    .study[data-maia] .moment-top { position: absolute; z-index: 1; inset: 6px 0 auto auto; gap: 10px; }
+    .study[data-maia] .moment-top .moment-role { display: none; }
+    .study[data-maia] .moment-read { padding-bottom: 12px; }
+    .moment:has([data-near=played]) .moment-sentence { min-height: 0; }
+    .moment .near { padding-block: 12px; gap: 10px; }
+    .moment .near ol { row-gap: 6px; }
+    .moment .near .near-about { padding: 10px 12px; font-size: 13px; line-height: 1.35; }
+    .moment .near[data-near=found] .near-about { top: calc(100% + 4px); }
+  }
+  @container (min-width: 560px) and (max-width: 779px) {
+    .study[data-maia] { --side: round(down, min(100cqw - var(--bar) - 8px, 640px, max(280px, 100dvh - var(--top) - 548px)), 8px); }
+    .study[data-maia] .moment:has(.near) { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 330px); column-gap: 28px; }
+    .study[data-maia] .moment:has(.near) > * { grid-column: 1 / -1; }
+    .study[data-maia] .moment:has(.near) .moment-top { position: static; }
+    .study[data-maia] .moment:has(.near) .moment-read { grid-area: 2 / 1; }
+    .study[data-maia] .moment-near:has(.near) { grid-area: 2 / 2; }
+    .moment .near { padding-block: 8px; border-top: 0; }
+  }
+  @container (max-width: 559px) {
+    .study[data-maia] { --side: round(down, min(100cqw - var(--bar) - 8px, max(144px, 100dvh - 412px)), 8px); }
+    .study[data-maia] .moment-top { top: 2px; }
+    .moment:has([data-near=played]) .moment-sentence { position: absolute; width: 1px; height: 1px; margin: 0 !important; overflow: hidden; clip-path: inset(50%); }
+    .moment .near { padding-block: 10px 8px; gap: 8px; }
+    .moment .near-pawns { --pawn: 22px; column-gap: 6px; order: 1; }
+    .moment .near p { font-size: 14px; }
+    .moment .near[data-near] .near-about { top: 0; min-height: 100%; }
+    .moment .near[data-near=found] .near-about { min-height: 84px; }
+    .moment .near ol { gap: 5px 10px; }
+  }
+}
+@media (min-height: 500px) and (max-height: 899px) {
+  @container (min-width: 560px) and (max-width: 779px) {
+    .study[data-maia] { --side: round(down, min(100cqw - var(--bar) - 8px, max(240px, 100dvh - var(--top) - 368px)), 8px); }
+  }
+}
+@media (max-height: 599px) and (orientation: portrait) { @container (max-width: 559px) { .moment .near { padding-block: 6px 4px; gap: 6px; } .moment .near ol { row-gap: 2px; } } }
+@media (max-height: 799px) and (orientation: portrait) {
+  @container (max-width: 559px) { .study[data-maia] .moment { padding-top: 6px; } .study[data-maia] .moment-top { top: 8px; } }
+}
+@media (max-height: 499px) and (orientation: landscape) {
+  @container (min-width: 480px) {
+    .study[data-maia] .moment { position: relative; padding-top: 4px; }
+    .study[data-maia] .moment-top { position: absolute; z-index: 1; inset: 0 0 auto auto; gap: 10px; }
+    .study[data-maia] .moment-top .moment-role { display: none; }
+    .study[data-maia] .moment-read { padding-bottom: 6px; }
+    .study[data-maia] .moment-sentence { min-height: 0; }
+    .moment:has([data-near=played]) .moment-sentence { position: absolute; width: 1px; height: 1px; margin: 0 !important; overflow: hidden; clip-path: inset(50%); }
+    .moment .near { padding-block: 6px 4px; gap: 6px; }
+    .moment .near-pawns { --pawn: 20px; column-gap: 6px; order: 1; }
+    .moment .near p { font-size: 14px; }
+    .moment .near[data-near] .near-about { top: 0; min-height: 100%; }
+    .moment .near ol { row-gap: 2px; }
+  }
+}
+
+.training-session .near { padding-top: 18px; border-top: 1px solid var(--border); }
+@media (max-width: 1100px) { .training-session .near p { font-size: 14px; } .training-session .near-line { text-wrap: balance; } }
+@container training (width < 700px) {
+  .training-session .near { padding-top: 0; border-top: 0; gap: 8px; }
+  .training-session .near-pawns { --pawn: 22px; order: 2; }
+  .training-session .near .near-about { position: static; order: 1; grid-row: auto; scroll-margin-block: 80px 136px; }
+}
+
+@media (hover: hover) { .near p button:hover { text-decoration-color: currentColor; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .near-pawns [data-on] path { animation: near-fill 200ms cubic-bezier(.23, 1, .32, 1) calc(120ms + var(--i) * 35ms) backwards; }
+  .near li > i > i { animation: near-grow 420ms cubic-bezier(.23, 1, .32, 1) backwards; }
+  .near-about { animation: near-fade 180ms cubic-bezier(.23, 1, .32, 1); }
+}
+@media (prefers-reduced-motion: reduce) { .near, .near-about { animation: near-fade 140ms ease-out !important; } }
+@keyframes near-fill { from { fill: rgb(var(--text-rgb) / .22); } }
+@keyframes near-grow { from { transform: scaleX(0); } }
+@keyframes near-fade { from { opacity: 0; } }

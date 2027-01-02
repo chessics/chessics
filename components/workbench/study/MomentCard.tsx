@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ArrowRight, Flag, RotateCcw, Undo2, X } from 'lucide-react'
 import FeedbackButton from '@/components/feedback/FeedbackButton'
 import type { FeedbackAbout } from '@/lib/feedback/message'
@@ -6,7 +7,7 @@ import { LitProse, type LitSquares } from '@/components/board/lit-squares'
 import Badge, { type BadgeKind } from './Badge'
 import BetterButton, { type Better } from './BetterButton'
 
-export default function MomentCard({ reading, badge, thread = false, slide = null, count, list, lit, better, following, line, then = null, onFollow, onClear, onExercise, about, guest = false }: {
+export default function MomentCard({ reading, badge, thread = false, slide = null, count, list, lit, better, following, line, then = null, onFollow, onClear, onExercise, about, near = null, guest = false }: {
   reading: Reading
   badge: BadgeKind | null
   thread?: boolean
@@ -22,6 +23,7 @@ export default function MomentCard({ reading, badge, thread = false, slide = nul
   onClear: () => void
   onExercise: (() => void) | null
   about: () => FeedbackAbout
+  near?: ReactNode
   guest?: boolean
 }) {
   const name = moveLabel(reading.ply, reading.san)
@@ -42,6 +44,7 @@ export default function MomentCard({ reading, badge, thread = false, slide = nul
           ? <p className="moment-line">{line.map((move, i) => <span key={i} data-on={i === line.length - 1 || undefined}>{move} </span>)}</p>
           : sentence && <p key={sentence} className="moment-sentence"><LitProse text={sentence} lit={lit} /></p>}
       </div>
+      <div className="moment-near" aria-live="polite">{near}</div>
       <div className="moment-actions">
         {better && <BetterButton better={better} san={reading.san} ask="Show the better move" />}
         {then ? (

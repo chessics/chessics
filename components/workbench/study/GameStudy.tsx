@@ -21,6 +21,7 @@ import { takeOverHref, takeOverPlies } from '@/lib/review/take-over'
 import { formatTimeControl } from '@/lib/review/time-control'
 import { reviewStanding } from '@/lib/review/words'
 import { prefersReducedMotion } from '@/lib/motion'
+import NearYou, { PlayedNearYou } from '@/components/maia/NearYou'
 import { TrainingReturnLine, type GameReviewProps } from '../GameReviewClient'
 import type { Better } from './BetterButton'
 import GameLine from './GameLine'
@@ -70,7 +71,7 @@ function moveOn(fen: string, move: string): { from: string; to: string; san: str
 
 export default function GameStudy({
   game, moves: storedMoves, analysis: storedAnalysis, causalChains, trainingReturn = null,
-  initialChainRootPly = null, drew = null, showBetter: cameFor = false, takeOver = null, visibility = [], replyExercise = null, betterMoveUrl = null, askBetterMove = betterMoveUrl ? askBetterMoveAt(betterMoveUrl) : null, engineChoices = null, guest = false,
+  initialChainRootPly = null, drew = null, showBetter: cameFor = false, takeOver = null, nearYou, replyExercise = null, betterMoveUrl = null, askBetterMove = betterMoveUrl ? askBetterMoveAt(betterMoveUrl) : null, engineChoices = null, guest = false,
 }: GameReviewProps) {
   const timeZone = useDisplayTimeZone()
   const color = game.user_color
@@ -253,6 +254,8 @@ export default function GameStudy({
     step(1)
     for (let k = 2; k <= then!.moves.length; k++) timers.current.push(window.setTimeout(() => step(k), STEP_MS * (k - 1)))
   }
+  const maia = Object.keys(nearYou ?? {}).length > 0
+  const shares = answer && answer !== 'asking' && 'uci' in answer ? answer.near : undefined
   const showBetter = (at: number) => { hush(); setStage({ ply: at - 1, focus: at, mode: 'better', stamped: false }) }
   const latest = useRef(stage)
   latest.current = stage
@@ -340,7 +343,7 @@ export default function GameStudy({
   const stepping = view === 'Moments' && moments.length > 0
   return (
     <div className="study-frame">
-      <div ref={study} className="study" data-review="recorder" data-view={view}>
+      <div ref={study} className="study" data-review="recorder" data-view={view} data-maia={maia || shares ? '' : undefined}>
         <header className="study-head">
           <h1>vs {game.opponent_username || 'Unknown'}</h1>
           {result && <span>{result}</span>}
@@ -395,6 +398,9 @@ export default function GameStudy({
                   facts: [`Game ${game.id}, ${moveLabel(focus, m.san)}`],
                 }
               }}
+              near={better && shares && betterHere?.state === 'shown'
+                ? <PlayedNearYou near={shares} better={better.san} you={reading.san} top={shares.top && (moveOn(moves[focus - 1].fen_before, shares.top.uci)?.san ?? null)} />
+                : slip && nearYou?.[focus] ? <NearYou near={nearYou[focus]} /> : null}
               onExercise={focus === exercisePly ? () => { hush(); setExercise(true) } : null} />
           ) : (
             <p className="study-empty">{moments.length ? 'Pick a moment on the line above.' : 'No mistakes or blunders in this game.'}</p>
@@ -405,7 +411,7 @@ export default function GameStudy({
               playHref={ply > 0 ? takeOverHref(takeOver, game.id, ply, playable) : null} />
           )}
           {view === 'Stats' && (
-            <Stats moves={moves} pgn={game.pgn} color={color} analysis={analysis} ply={ply} facts={facts} visibility={visibility} onShow={openMove} />
+            <Stats moves={moves} pgn={game.pgn} color={color} analysis={analysis} ply={ply} facts={facts} />
           )}
         </div>
 

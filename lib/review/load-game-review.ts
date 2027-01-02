@@ -5,7 +5,8 @@ import type { GameReviewProps, ChainWithNodes } from '@/components/workbench/Gam
 import type { Game, Move, GameAnalysis, CausalChain, CausalChainNode } from '@/lib/supabase/types'
 import { livePlayEnabled } from '@/lib/play/engine'
 import { reviewEvalGraphEnabled, reviewMoveWhyEnabled, reviewSlideBoardsEnabled, reviewTryFirstEnabled, reviewTheirReplyEnabled, reviewVisibilityEnabled, reviewRecorderEnabled } from '@/lib/flags'
-import { loadVisibilityClaims, type VisibilityDb } from '@/lib/review/visibility'
+import { readScores, type ScoreDb } from '@/lib/maia/read-scores'
+import { missesNearYou } from '@/lib/review/near-you'
 
 export const ANALYSIS_WITH_CHAINS = '*, causal_chains(*, causal_chain_nodes(*))'
 
@@ -46,7 +47,8 @@ export async function loadGameReview(
   supabase: Awaited<ReturnType<typeof createClient>>, gameId: string, userId: string,
   verified?: PromiseLike<unknown>,
 ): Promise<GameReviewProps | null> {
-  const [gameResult, movesResult, analysisResult] = await Promise.all([
+  const visible = reviewVisibilityEnabled()
+  const [gameResult, movesResult, analysisResult, scores] = await Promise.all([
     supabase
       .from('games')
       .select('*')
@@ -65,6 +67,8 @@ export async function loadGameReview(
       .select(ANALYSIS_WITH_CHAINS)
       .eq('game_id', gameId)
       .maybeSingle(),
+
+    visible ? readScores(supabase as unknown as ScoreDb, gameId) : null,
   ])
 
   const { data: game, error: gameError } = gameResult
@@ -76,16 +80,10 @@ export async function loadGameReview(
   const moves = (movesResult.data ?? []) as Move[]
   const { analysis, causalChains } = splitAnalysis(analysisResult.data as AnalysisWithChains | null)
 
-  const visibility = reviewVisibilityEnabled()
-    ? { visibility: await loadVisibilityClaims(supabase as unknown as VisibilityDb, {
-        gameId, userId, userColor: (game as Game).user_color, moves,
-      }) }
-    : {}
-
   await verified
 
   return {
-    ...visibility,
+    ...(scores ? { nearYou: missesNearYou(moves, (game as Game).user_color, scores) } : {}),
     game: game as Game, moves, analysis, causalChains,
     showMoveWhy: reviewMoveWhyEnabled(),
     showEvalGraph: reviewEvalGraphEnabled(),

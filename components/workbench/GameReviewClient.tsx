@@ -20,8 +20,7 @@ import { turningMoveWhy } from '@/lib/review/turning-move-why'
 import { bringBoardIntoView } from '@/lib/review/board-into-view'
 import { groupChains, groupSentence, middleLabel } from '@/lib/review/chain-groups'
 import { withJudgement } from '@/lib/review/judgement'
-import VisibilityList from '@/components/workbench/review/VisibilityList'
-import type { VisibilityClaim } from '@/lib/review/visibility'
+import type { Found } from '@/lib/maia/near-you'
 import { chainAtRoot, reviewChainVerdict } from '@/lib/review/chain-roots'
 import { evalWords, evalReceipt, evalToWhitePercent } from '@/lib/review/eval-words'
 import { useLitSquares, LitProse, type LitSquares } from '@/components/board/lit-squares'
@@ -318,7 +317,7 @@ export interface GameReviewProps {
   drew?: string | null
   showBetter?: boolean
   takeOver?: PlayMode | null
-  visibility?: VisibilityClaim[]
+  nearYou?: Record<number, Found>
   showRecorder?: boolean
   replyExercise?: ReplyExerciseProps | null
   betterMoveUrl?: string | null
@@ -343,7 +342,6 @@ function ClassicReview({
   trainingReturn = null,
   initialChainRootPly = null,
   takeOver = null,
-  visibility = [],
 }: GameReviewProps) {
   const timeZone = useDisplayTimeZone()
   const evaluated = useMemo(() => hasEngineEvals(storedMoves), [storedMoves])
@@ -1068,9 +1066,6 @@ function ClassicReview({
             </ul>
           </section>
         )}
-
-        <VisibilityList claims={visibility}
-          onShow={ply => { if (moves.some(m => m.ply_number === ply)) showPositionBefore(ply, 'chain_blunder') }} />
 
         <section className="review-scoresheet" aria-labelledby="review-moves-title">
           <h2 id="review-moves-title">Moves</h2>

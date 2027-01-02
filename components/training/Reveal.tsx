@@ -23,6 +23,7 @@ import { GOAL_LABEL, reasonWords, type CheckStatus, type GoalCheck } from '@/lib
 import { keyBelongsToControl } from '@/lib/training/shortcut'
 import { scrollBehavior } from '@/lib/motion'
 import FeedbackButton from '@/components/feedback/FeedbackButton'
+import NearYou from '@/components/maia/NearYou'
 import ShareButton from './ShareButton'
 import type { ShareMode } from '@/lib/share/api-types'
 
@@ -196,6 +197,8 @@ export default function Reveal({ fen, orientation, kind, commit, showGameMove = 
         </div>
 
         {stage && reasonBlock}
+
+        {stage && commit.near_you && <NearYou near={commit.near_you} />}
 
         {!consequence && r && r.games_analysed > 0 && (
           <p className="training-recurrence">

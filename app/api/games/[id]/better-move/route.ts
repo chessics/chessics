@@ -1,8 +1,11 @@
-import { reviewRecorderEnabled } from '@/lib/flags'
+import { reviewRecorderEnabled, reviewVisibilityEnabled } from '@/lib/flags'
+import { readScores, type ScoreDb } from '@/lib/maia/read-scores'
 import { checkLimits, RATE_LIMITS, userKey } from '@/lib/ratelimit'
 import { BETTER_MOVE_BUDGET_MS, findBetterMove, ownSlip, type BetterMove } from '@/lib/review/better-move'
 import { storedBestMove } from '@/lib/review/load-game-review'
+import { sharesNearYou } from '@/lib/review/near-you'
 import { createClient } from '@/lib/supabase/server'
+import { createServiceClient } from '@/lib/supabase/service'
 import type { Move } from '@/lib/supabase/types'
 import { createGradingEngine, gradingEngineUrl } from '@/lib/training/grading-engine'
 import { SESSION_UUID } from '@/lib/training/next-step'
@@ -15,6 +18,10 @@ export async function GET(req: Request, props: { params: Promise<{ id: string }>
   const ply = new URL(req.url).searchParams.get('ply') ?? ''
   const answer = await betterMove(id, /^\d{1,4}$/.test(ply) ? Number(ply) : 0)
   return Response.json(answer, { headers: { 'Cache-Control': 'private, no-store' } })
+}
+
+async function readShares(gameId: string, ply: number) {
+  try { return await readScores(createServiceClient() as unknown as ScoreDb, gameId, ply) } catch { return null }
 }
 
 async function betterMove(gameId: string, ply: number): Promise<BetterMove> {
@@ -34,6 +41,12 @@ async function betterMove(gameId: string, ply: number): Promise<BetterMove> {
   if (game.error || !game.data || moves.error || !moves.data) return failed
   const slip = ownSlip(moves.data as Move[], ply, game.data.user_color)
   if (!slip) return failed
-  return findBetterMove(slip, await storedBestMove(user.id, gameId, slip),
+  const [stored, scores] = await Promise.all([
+    storedBestMove(user.id, gameId, slip),
+    reviewVisibilityEnabled() ? readShares(gameId, ply) : null,
+  ])
+  const better = await findBetterMove(slip, stored,
     () => createGradingEngine(gradingEngineUrl(), fetch, Date.now, BETTER_MOVE_BUDGET_MS))
+  const near = 'uci' in better && sharesNearYou(slip, scores?.get(ply), better.uci)
+  return near ? { ...better, near } : better
 }

@@ -3,22 +3,18 @@ import { materialTrack, plyX, timeTrack, trackArea, trackPath } from '@/lib/revi
 import { materialByPly } from '@/lib/review/material'
 import { reviewClock } from '@/lib/review/clock-view'
 import { isOwn, moveLabel } from '@/lib/review/moments'
-import type { VisibilityClaim } from '@/lib/review/visibility'
 import type { Color, GameAnalysis, Move } from '@/lib/supabase/types'
 import CapturedTrays from '../review/CapturedTrays'
-import VisibilityList from '../review/VisibilityList'
 
 const H = 100
 
-export default function Stats({ moves, pgn, color, analysis, ply, facts, visibility, onShow }: {
+export default function Stats({ moves, pgn, color, analysis, ply, facts }: {
   moves: readonly Move[]
   pgn: string | null
   color: Color | null
   analysis: GameAnalysis | null
   ply: number
   facts: Array<[name: string, value: string]>
-  visibility: VisibilityClaim[]
-  onShow: (ply: number) => void
 }) {
   const n = moves.length
   const time = useMemo(() => timeTrack({ pgn, moves, userColor: color }), [pgn, moves, color])
@@ -67,12 +63,6 @@ export default function Stats({ moves, pgn, color, analysis, ply, facts, visibil
             </svg>{head}
           </div>
           {ply > 0 && <CapturedTrays moves={moves} ply={ply} userColor={color} />}
-        </section>
-      )}
-      {visibility.length > 0 && (
-        <section>
-          <h2>Missed moves at this rating</h2>
-          <VisibilityList claims={visibility} inTray onShow={onShow} />
         </section>
       )}
       <section>

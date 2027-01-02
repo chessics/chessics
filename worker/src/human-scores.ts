@@ -12,6 +12,10 @@ export const MAIA_TIMEOUT_MS = 30_000
 export const BEST_MOVE_TIMEOUT_MS = 20_000
 export const UPSERT_CHUNK = 500
 
+export const GOOD_MOVE_CP = 50
+export const STILL_WINNING_CP = 500
+export const GOOD_MOVE_LINES = 5
+
 export const WEIGHTS_SHA: Readonly<Record<string, string>> = {
   'maia2-rapid': '65aae8465eed5e65df66a24ea7370715579f9e5435098d06fe18bdb1e267e997',
   'maia2-blitz': '5090d5d0d49dc29787c08d13febbed5b2da81a18c2ddcd8a90070cd3b43c44b2',
@@ -52,6 +56,8 @@ export const HUMAN_SCORE_COLUMNS = [
   'depth',
 ] as const
 
+export const GOOD_MOVE_COLUMNS = ['p_good', 'good_moves'] as const
+
 export type HumanScoreRow = {
   move_id: string
   model: string
@@ -67,6 +73,8 @@ export type HumanScoreRow = {
   p_best: number | null
   engine_label: string | null
   depth: number | null
+  p_good: number | null
+  good_moves: number | null
 }
 
 export function scoreTableState(error: { code?: string | null } | null): 'present' | 'absent' | 'unknown' {
@@ -298,6 +306,42 @@ export async function bestMoveFromShim(fen: string): Promise<BestMove | null> {
   }
 }
 
+export function goodMovesFromLines(data: unknown, whiteToMove: boolean): string[] | null {
+  const lines = (data as { lines?: unknown } | null)?.lines
+  if (!Array.isArray(lines) || lines.length === 0) return null
+  const sign = whiteToMove ? 1 : -1
+  const read: Array<{ uci: string; cp: number; mates: boolean }> = []
+  for (const line of lines) {
+    const l = line as { move?: unknown; centipawns?: unknown; depth?: unknown; type?: unknown }
+    const cp = typeof l?.centipawns === 'string' || typeof l?.centipawns === 'number' ? Number(l.centipawns) : Number.NaN
+    if (typeof l?.move !== 'string' || !UCI.test(l.move) || !Number.isFinite(cp)) return null
+    if (typeof l.depth !== 'number' || l.depth < DEFAULT_DEPTH) return null
+    read.push({ uci: l.move, cp: cp * sign, mates: l.type === 'mate' && cp * sign > 0 })
+  }
+  const best = read.reduce((a, b) => (b.cp > a.cp ? b : a))
+  const good = read.filter(l => best.cp - l.cp <= GOOD_MOVE_CP || (best.mates && l.cp >= STILL_WINNING_CP))
+  return good.length >= GOOD_MOVE_LINES ? null : good.map(l => l.uci)
+}
+
+export async function goodMovesFromShim(fen: string): Promise<string[] | null> {
+  if (!topLinesSupported()) return null
+  const url = loopbackOrigin(process.env.STOCKFISH_URL)
+  if (!url) return null
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fen, depth: DEFAULT_DEPTH, multiPv: GOOD_MOVE_LINES }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(BEST_MOVE_TIMEOUT_MS),
+    })
+    if (!res.ok) return null
+    return goodMovesFromLines(await res.json(), fen.split(' ')[1] !== 'b')
+  } catch {
+    return null
+  }
+}
+
 export type RowSkip = 'maia_item_error' | 'played_not_in_policy' | 'unknown_weights' | 'bad_rating'
 
 export function buildRow(
@@ -305,7 +349,8 @@ export function buildRow(
   result: MaiaItemResult,
   identity: Pick<MaiaBatchAnswer, 'model' | 'weights_sha'>,
   ratings: { self: number; platform: Platform },
-  best: BestMove | null
+  best: BestMove | null,
+  good: readonly string[] | null = null
 ): { row: HumanScoreRow } | { skip: RowSkip } {
   if ('error' in result) return { skip: 'maia_item_error' }
   const { model, weights_sha } = identity
@@ -319,6 +364,9 @@ export function buildRow(
   for (const m of result.moves) if (m.p > top.p) top = m
   const bestP = best ? result.moves.find(m => m.uci === best.uci) : undefined
   const withBest = item.gated && best !== null && bestP !== undefined
+  const goodPs = withBest && good?.includes(best!.uci) ? good.map(uci => result.moves.find(m => m.uci === uci)?.p) : null
+  const goodKnown = goodPs !== null && goodPs.every((p): p is number => p !== undefined)
+  const pGood = goodKnown ? Math.min(1, Math.max(bestP!.p, goodPs.reduce((a, b) => a + b, 0))) : null
   return {
     row: {
       move_id: item.moveId,
@@ -335,6 +383,8 @@ export function buildRow(
       p_best: withBest ? bestP!.p : null,
       engine_label: withBest ? best!.engineLabel : null,
       depth: withBest ? best!.depth : null,
+      p_good: pGood,
+      good_moves: goodKnown ? goodPs.length : null,
     },
   }
 }
@@ -342,6 +392,7 @@ export function buildRow(
 export interface ScoreDeps {
   maia: (positions: MaiaPosition[]) => Promise<MaiaBatchAnswer | null>
   bestMove: (fen: string) => Promise<BestMove | null>
+  goodMoves: (fen: string) => Promise<string[] | null>
 }
 
 export interface ScoreSummary {
@@ -369,12 +420,19 @@ export async function scoreItems(eligible: Eligible, deps: ScoreDeps): Promise<S
   if (!ratings || eligible.items.length === 0) return summary
 
   const best = new Map<string, BestMove | null>()
+  const good = new Map<string, string[] | null>()
   for (const item of eligible.items) {
     if (!item.gated) continue
     try {
       best.set(item.moveId, await deps.bestMove(item.fen))
     } catch {
       best.set(item.moveId, null)
+    }
+    if (!best.get(item.moveId)) continue
+    try {
+      good.set(item.moveId, await deps.goodMoves(item.fen))
+    } catch {
+      good.set(item.moveId, null)
     }
   }
 
@@ -392,7 +450,7 @@ export async function scoreItems(eligible: Eligible, deps: ScoreDeps): Promise<S
     }
     summary.model = answer.model
     chunk.forEach((p, i) => {
-      const built = buildRow(p.item, answer!.results[i], answer!, ratings, best.get(p.item.moveId) ?? null)
+      const built = buildRow(p.item, answer!.results[i], answer!, ratings, best.get(p.item.moveId) ?? null, good.get(p.item.moveId) ?? null)
       if ('skip' in built) bump(built.skip)
       else {
         summary.rows.push(built.row)
@@ -468,5 +526,6 @@ export async function scoreAfterSave(
   return scoreGameMoves(supabase, gameId, {
     maia: positions => fetchMaiaBatch(url, positions, token),
     bestMove: bestMoveFromShim,
+    goodMoves: goodMovesFromShim,
   }, log)
 }

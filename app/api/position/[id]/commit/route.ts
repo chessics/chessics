@@ -12,7 +12,9 @@ import { NO_STORE_HEADERS } from '@/lib/training/position-payload'
 import { isUnderFloor } from '@/lib/training/timing'
 import { gradeCommit, gradingColumns, gradingFromRow, legalUci, type Grading, type StoredGrading } from '@/lib/training/grading'
 import { createGradingEngine, gradingEngineUrl } from '@/lib/training/grading-engine'
-import { linkedAccountsEnabled, reasonGateEnabled, sharePositionsEnabled, trainingMoveReplayEnabled } from '@/lib/flags'
+import { found } from '@/lib/maia/near-you'
+import { readScores, type ScoreDb } from '@/lib/maia/read-scores'
+import { linkedAccountsEnabled, reasonGateEnabled, reviewVisibilityEnabled, sharePositionsEnabled, trainingMoveReplayEnabled } from '@/lib/flags'
 import { isShareable } from '@/lib/share/payload'
 import { checkLimits, RATE_LIMITS, tooManyRequests, userKey } from '@/lib/ratelimit'
 import { track } from '@/lib/analytics/track'
@@ -283,9 +285,11 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
     track('training_commit', { userId: user.id })
   }
 
-  const [history, recurrence] = await Promise.all([
+  const visible = reviewVisibilityEnabled()
+  const [history, recurrence, scores] = await Promise.all([
     loadPositionHistory(supabase, user.id, params.id),
     recurrenceRead,
+    visible ? readScores(supabase as unknown as ScoreDb, position.game_id, position.root_ply) : null,
   ])
 
   return NextResponse.json(
@@ -311,6 +315,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
       play_from: playFromPosition(position.game_id, position.root_ply),
 
       ...(sharePositionsEnabled('live') ? { shareable: isShareable(position) } : {}),
+
+      ...(visible ? { near_you: found(scores?.get(position.root_ply), gameMoveUci) } : {}),
 
       ...(reasonGate ? { reason } : {}),
 

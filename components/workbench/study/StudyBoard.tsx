@@ -12,7 +12,7 @@ function place(square: string, orientation: Color) {
   return orientation === 'white' ? { col: file, row: 7 - rank } : { col: 7 - file, row: rank }
 }
 
-export default function StudyBoard({ fen, orientation, lastMove, shapes, badge, thread = false, theirs = false, stamped, played = false, cp, words }: {
+export default function StudyBoard({ fen, orientation, lastMove, shapes, badge, thread = false, theirs = false, stamped, played = false, held = false, cp, words }: {
   fen: string
   orientation: Color
   lastMove: [string, string] | null
@@ -22,13 +22,14 @@ export default function StudyBoard({ fen, orientation, lastMove, shapes, badge, 
   theirs?: boolean
   stamped: boolean
   played?: boolean
+  held?: boolean
   cp: number | null
   words: string | null
 }) {
   const at = badge && lastMove ? place(lastMove[1], orientation) : null
   const white = evalToWhitePercent(cp) / 100
   return (
-    <div className="study-board" data-tone={theirs ? undefined : badge ?? undefined} data-play={played || undefined}>
+    <div className="study-board" data-tone={held ? 'held' : theirs ? undefined : badge ?? undefined} data-play={played || undefined}>
       <div className="study-eval" role="img" aria-label={words ?? 'No evaluation'} title={words ?? undefined} hidden={words === null}>
         <span style={{ transform: `scaleY(${white})`, transformOrigin: orientation === 'white' ? 'bottom' : 'top' }} />
       </div>

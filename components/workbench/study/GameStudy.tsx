@@ -53,17 +53,18 @@ interface Stage {
   stamped: boolean
   played?: boolean
   via?: number
+  landed?: boolean
   step?: number
   drew?: boolean
 }
 const still = (ply: number): Stage => ({ ply, focus: ply, mode: 'after', stamped: false })
 
-function moveOn(fen: string, move: string): { from: string; to: string; san: string } | null {
+function moveOn(fen: string, move: string): { from: string; to: string; san: string; fen: string } | null {
   try {
     const board = new Chess(fen)
     const made = /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)
       ? board.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] }) : board.move(move)
-    return made ? { from: made.from, to: made.to, san: made.san } : null
+    return made ? { from: made.from, to: made.to, san: made.san, fen: board.fen() } : null
   } catch {
     return null
   }
@@ -251,12 +252,19 @@ export default function GameStudy({
     hush()
     const at = focus
     const step = (k: number) => setStage({ ply: at - 1, focus: at, mode: 'line', stamped: false, step: k })
-    step(1)
-    for (let k = 2; k <= then!.moves.length; k++) timers.current.push(window.setTimeout(() => step(k), STEP_MS * (k - 1)))
+    const first = stage.landed && then!.moves.length > 1 ? 2 : 1
+    step(first)
+    for (let k = first + 1; k <= then!.moves.length; k++) timers.current.push(window.setTimeout(() => step(k), STEP_MS * (k - first)))
   }
   const maia = Object.keys(nearYou ?? {}).length > 0
   const shares = answer && answer !== 'asking' && 'uci' in answer ? answer.near : undefined
-  const showBetter = (at: number) => { hush(); setStage({ ply: at - 1, focus: at, mode: 'better', stamped: false }) }
+  const showBetter = (at: number) => {
+    hush()
+    const board = (landed: boolean) => setStage({ ply: at - 1, focus: at, mode: 'better', stamped: false, landed })
+    if (prefersReducedMotion()) { board(true); return }
+    board(false)
+    timers.current.push(window.setTimeout(() => board(true), HOLD_MS))
+  }
   const latest = useRef(stage)
   latest.current = stage
   const pressBetter = async (arriving = false) => {
@@ -285,7 +293,9 @@ export default function GameStudy({
   } : null
   const lit = useLitSquares()
   const lineAt = mode === 'line' && then ? then.moves[(stage.step ?? 1) - 1] : null
-  const fen = lineAt?.fen_after ?? fenHere
+  const instead = mode === 'better' && stage.landed ? better : null
+  const insteadMove = useMemo((): [string, string] | null => instead && [instead.from, instead.to], [instead])
+  const fen = lineAt?.fen_after ?? instead?.fen ?? fenHere
   const lineMove = useMemo((): [string, string] | null => {
     const made = lineAt && moveOn(lineAt.fen_before, lineAt.san)
     return made ? [made.from, made.to] : null
@@ -341,6 +351,7 @@ export default function GameStudy({
 
   const summary = view === 'Summary'
   const stepping = view === 'Moments' && moments.length > 0
+  const walk = summary && !guest && total > 0
   return (
     <div className="study-frame">
       <div ref={study} className="study" data-review="recorder" data-view={view} data-maia={maia || shares ? '' : undefined}>
@@ -358,7 +369,7 @@ export default function GameStudy({
         </nav>
 
         <div className="study-stage" ref={squares}>
-          <StudyBoard fen={fen} orientation={orientation} lastMove={lineMove ?? lastMove} shapes={shapes} badge={badge} thread={!!marks.get(focus)?.thread} theirs={!!marks.get(focus)?.theirs} stamped={stamped} played={!!stage.played} cp={cp} words={words} />
+          <StudyBoard fen={fen} orientation={orientation} lastMove={lineMove ?? insteadMove ?? lastMove} held={!!instead} shapes={shapes} badge={badge} thread={!!marks.get(focus)?.thread} theirs={!!marks.get(focus)?.theirs} stamped={stamped} played={!!stage.played} cp={cp} words={words} />
         </div>
 
         <GameLine moves={moves} color={color} ply={ply} focus={focus} marks={lineMarks} segment={segment} tracing={mode === 'thread'} words={words} onScrub={scrub} onSettle={settle} onMark={openMove} />
@@ -422,12 +433,16 @@ export default function GameStudy({
                 <button type="button" className="study-step" aria-label="Previous moment" aria-disabled={prev === null || undefined}
                   onClick={() => { if (prev !== null) present(prev) }}><ChevronLeft size={20} aria-hidden /></button>
               )}
+              {walk && moments.length > 0 && (
+                <button type="button" className="study-second" onClick={() => openList(null)}>{moments.length > 1 ? 'Key moments' : 'Key moment'}</button>
+              )}
               <button ref={primary} key="primary" type="button" className="study-primary" onClick={() => {
-                if (summary) { if (moments.length) openList(null); else { go(1); turnTo('Moves') } }
+                if (walk) { turnTo('Moves'); present(1) }
+                else if (summary) { if (moments.length) openList(null); else { go(1); turnTo('Moves') } }
                 else if (next !== null) present(next)
                 else { turnTo('Summary'); if (!guest) go(0) }
               }}>
-                {summary ? (moments.length > 1 ? 'Show me the key moments' : moments.length ? 'Show me the key moment' : 'Replay the game') : next !== null ? 'Next' : guest ? 'See the summary' : 'Back to the summary'}
+                {walk ? 'Go through the game' : summary ? (moments.length > 1 ? 'Show me the key moments' : moments.length ? 'Show me the key moment' : 'Replay the game') : next !== null ? 'Next' : guest ? 'See the summary' : 'Back to the summary'}
                 {(summary || next !== null) && <ArrowRight size={18} aria-hidden />}
               </button>
             </>

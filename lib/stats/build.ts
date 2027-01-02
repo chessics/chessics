@@ -77,7 +77,7 @@ export function buildStats(rows: StatsRows, now: number, zone: string): StatsRep
     const who = account ?? guest
     if (t !== null && who) seen.push({ account, who, t, ...local(t) })
   }
-  for (const r of [...rows.reports, ...rows.answers, ...rows.games]) see(r.user_id, null, r.at)
+  for (const r of [...rows.reports, ...rows.answers]) see(r.user_id, null, r.at)
   for (const e of events) see(e.user_id, e.guest_key, e.created_at)
 
   const days = Array.from(byDay.values())

@@ -6,6 +6,7 @@ import type { Verdict } from '@/lib/diagnosis/verdict'
 import type { Finding } from '@/lib/diagnosis/finding'
 import type { BlunderReport as BlunderReportData } from '@/lib/report/blunder-report'
 import type { StripGame } from '@/lib/report/game-strip'
+import ReportDate from '@/components/report/ReportDate'
 import PlainSheet from '@/components/report/sheet/PlainSheet'
 import ReportSheet from '@/components/report/sheet/ReportSheet'
 import { countNoun } from '@/lib/count-noun'
@@ -38,19 +39,11 @@ export interface ReportViewProps {
   calibrationLevel: number
 }
 
-function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
-}
-
 export default function ReportView({ id, gameCount, generatedAt, verdict, tail, games, affected, blunders, findings, opened, initialTag, from, rating, accuracy, delta, username, platform, calibrationLevel }: ReportViewProps) {
   const meta = (
     <div className="sheet-meta">
       <Link href="/reports" className="sheet-link">Back to reports</Link>
-      <p>{countNoun(gameCount, 'game')}, {formatDate(generatedAt)}</p>
+      <p>{countNoun(gameCount, 'game')}, <ReportDate iso={generatedAt} /></p>
     </div>
   )
   const facts = (

@@ -45,6 +45,7 @@ export function Footer() {
         <Link href="/where-chess-games-are-lost">Where games are lost</Link>
         <Link href="/guides/what-is-a-miss-in-chess">What is a miss?</Link>
         <Link href="/guides/chess-com-insights">Chess.com Insights</Link>
+        <Link href="/download-chess-games">Download your games</Link>
         <Link href="/about">How it works</Link>
         <Link href="/privacy">Privacy</Link>
         <FeedbackButton>Feedback</FeedbackButton>

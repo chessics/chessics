@@ -13,21 +13,23 @@ export class ReadError extends Error {
 }
 export type Mark = number
 
-interface Options {
+export interface Asking {
   fetcher?: typeof fetch
   signal?: AbortSignal
+  pause?: number
+}
+interface Options extends Asking {
   have?: number
   from?: Mark
   before?: number
   helping?: number
-  pause?: number
   onGames: (games: Game[], next: Mark) => void
 }
 export interface Done {
   more: boolean
 }
 
-async function ask(url: string, { fetcher = fetch, signal }: Pick<Options, 'fetcher' | 'signal'>, accept?: string): Promise<Response> {
+export async function ask(url: string, { fetcher = fetch, signal }: Asking, accept?: string): Promise<Response> {
   let res: Response
   try {
     res = await fetcher(url, { signal, referrerPolicy: 'no-referrer', ...(accept ? { headers: { Accept: accept } } : {}) })
@@ -89,7 +91,7 @@ async function chessCom(name: string, o: Options): Promise<Done> {
   return { more: months.length > last }
 }
 
-async function closed(base: string, o: Options, or: Problem = 'not_found'): Promise<Problem> {
+export async function closed(base: string, o: Asking, or: Problem = 'not_found'): Promise<Problem> {
   try {
     const p = (await (await ask(base, o)).json()) as { status?: string; disabled?: boolean }
     return p.disabled || p.status?.startsWith('closed') ? 'closed' : 'none'
@@ -99,7 +101,7 @@ async function closed(base: string, o: Options, or: Problem = 'not_found'): Prom
   }
 }
 
-async function twice<T>(get: () => Promise<T>, { signal, pause = 1000 }: Options): Promise<T> {
+export async function twice<T>(get: () => Promise<T>, { signal, pause = 1000 }: Asking): Promise<T> {
   try { return await get() } catch (e) {
     if (!(e instanceof ReadError) || e.problem !== 'unreachable') throw e
     await new Promise((on) => setTimeout(on, pause))
@@ -108,9 +110,9 @@ async function twice<T>(get: () => Promise<T>, { signal, pause = 1000 }: Options
   }
 }
 
-const listed = (e: unknown): never => { throw e instanceof ReadError && e.problem === 'not_found' ? new ReadError('unreachable') : e }
+export const listed = (e: unknown): never => { throw e instanceof ReadError && e.problem === 'not_found' ? new ReadError('unreachable') : e }
 
-async function json(res: Response): Promise<unknown> {
+export async function json(res: Response): Promise<unknown> {
   try { return await res.json() } catch (e) {
     if ((e as Error).name === 'AbortError') throw e
     throw new ReadError('unreachable')
@@ -137,7 +139,7 @@ export function fromLichess(g: LichessGame, name: string): Game | null {
   }
 }
 
-async function* lines(res: Response): AsyncGenerator<string[]> {
+export async function* lines(res: Response): AsyncGenerator<string[]> {
   if (!res.body) { yield (await res.text()).split('\n'); return }
   const reader = res.body.getReader(), text = new TextDecoder()
   let rest = ''
@@ -176,7 +178,7 @@ async function lichess(name: string, o: Options): Promise<Done> {
   return { more: sent >= room }
 }
 
-const NAME = /^[A-Za-z0-9_-]{2,30}$/
+export const NAME = /^[A-Za-z0-9_-]{2,30}$/
 export async function readGames(site: Site, name: string, options: Options): Promise<Done> {
   if (!NAME.test(name)) throw new ReadError('bad_name')
   return site === 'lichess' ? lichess(name, options) : chessCom(name, options)

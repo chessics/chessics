@@ -3,7 +3,7 @@ import { WIDE } from './layout'
 
 const W = 1600, H = 1600
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
+export function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
   if (ctx.measureText(text).width <= width) return [text]
   const words = text.split(' '), long = (k: number) => Math.max(ctx.measureText(words.slice(0, k).join(' ')).width, ctx.measureText(words.slice(k).join(' ')).width)
   const k = words.slice(1).map((_, i) => i + 1).reduce((a, b) => (long(b) < long(a) ? b : a))
@@ -34,14 +34,18 @@ export async function savePicture(dial: Dial, { title, lines: under }: { title: 
   ctx.font = '500 40px "EB Garamond", Georgia, serif'
   ctx.fillStyle = '#efe6d4'
   ctx.fillText('chessics.com', x, H - 50)
+  await keep(canvas, 'chess-hours.png')
+}
+
+export async function keep(canvas: HTMLCanvasElement, name: string): Promise<void> {
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
   if (!blob) return
   if (canShare()) {
-    try { return await navigator.share({ files: [new File([blob], 'chess-hours.png', { type: 'image/png' })] }) } catch (e) { if ((e as Error).name === 'AbortError') return }
+    try { return await navigator.share({ files: [new File([blob], name, { type: 'image/png' })] }) } catch (e) { if ((e as Error).name === 'AbortError') return }
   }
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
-  link.download = 'chess-hours.png'
+  link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
 }

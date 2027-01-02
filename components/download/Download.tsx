@@ -5,7 +5,7 @@ import { GuestName } from '@/components/landing/guest-name'
 import landing from '@/components/landing/landing.module.css'
 import { PgnFile, size } from '@/lib/download/file'
 import { KINDS, type Kind, type Mark, type Progress, type Saved } from '@/lib/download/read'
-import { arrange, asTheyCame, bed, expected, maker, misfits, share, type Bed } from '@/lib/download/wall'
+import { ahead, arrange, asTheyCame, bed, expected, maker, misfits, share, type Bed } from '@/lib/download/wall'
 import knight from '@/lib/download/knight.json'
 import { busiest, counted, ending, kindName, left, missing, mostInADay, otherSite, report, trouble } from '@/lib/download/words'
 import { CHESS_USERNAME_FIELD, chessUsernameText } from '@/lib/forms/chess-username-field'
@@ -19,7 +19,7 @@ import s from './download.module.css'
 const LARGE = 264
 const WORTH = 12
 const AT_ONCE: Turn = { wave: 0, from: 'lamp' }
-const SILVER = 1450
+const SOON = 300
 const SITES: [Site, string][] = [['chess.com', 'Chess.com'], ['lichess', 'Lichess']]
 const say = (n: number) => n.toLocaleString('en-US')
 const games = (n: number) => `${say(n)} ${n === 1 ? 'game' : 'games'}`
@@ -150,16 +150,16 @@ export default function Download({ example, children, close }: { example: { game
     if (i === null || !shownGames.current[i]) { w.lift(null); setGlass(null); return }
     const r = room(), top = r.top
     if (window.innerWidth <= 600 || window.innerHeight <= 500) {
-      const high = Math.max(top + 11, 62), low = Math.min(el.clientHeight, window.innerHeight - el.getBoundingClientRect().top), side = Math.min(176, low - high - 15, Math.round(r.width * .47)), at = { left: r.left + 15, top: y > (top + low) / 2 ? high : low - side - 15 }
+      const high = Math.max(top + 11, 62), low = Math.min(el.clientHeight, window.innerHeight - el.getBoundingClientRect().top), line = result ? 0 : 32, side = Math.min(176, low - high - 15 - line, Math.round(r.width * .47)), at = { left: r.left + 15, top: y > (top + low) / 2 ? high : low - side - 15 - line }
       w.lift(i, at.left, at.top, side)
-      setGlass({ i, ...at, size: side, pinned, beside: Math.min(190, r.width - side - 33) })
+      setGlass({ i, ...at, size: side, pinned, beside: result ? Math.min(190, r.width - side - 33) : null })
       return
     }
     const side = pinned ? LARGE : 200, under = pinned ? 124 : 84, over = y - LARGE - 142 > top
     const at = { left: Math.max(r.left + (r.left > 40 ? 64 : 8), Math.min(el.clientWidth - side - 8, x - side / 2)), top: over ? y - side - under - 18 : Math.max(top, Math.min(el.clientHeight - side - under - 8, y + 22)) }
     w.lift(i, at.left, at.top, side)
     setGlass({ i, ...at, size: side, pinned, beside: null })
-  }, [room])
+  }, [room, result])
   const point = (e: React.PointerEvent) => {
     if (!busy && e.pointerType === 'mouse') { const c = canvas.current!.getBoundingClientRect(); wall.current?.lean(e.clientX - c.left, e.clientY - c.top) }
     if (e.pointerType === 'mouse' && canvas.current) { const c = canvas.current.getBoundingClientRect(); stage.current!.parentElement!.style.cursor = !busy && wall.current?.at(e.clientX - c.left, e.clientY - c.top) != null && e.clientX - c.left > room().left ? 'pointer' : '' }
@@ -196,11 +196,11 @@ export default function Download({ example, children, close }: { example: { game
     }
     const bring = (had: number, progress: Progress) => {
       if (!w) return
-      const count = pile.games.length, some = pile.games.slice(had), part = share(count, progress), lags = !!floor && floor.level() < Math.min(part, .96) - .1, total = lags ? count / part : expected(count, progress, pile.site), since = performance.now() - laidAt
+      const count = pile.games.length, some = pile.games.slice(had), part = ahead(share(count, progress)), lags = !!floor && floor.level() < Math.min(part, .96) - .1, total = lags ? count / part : Math.min(count / part, expected(count, progress, pile.site)), since = performance.now() - laidAt
       if (floor && count <= floor.places && !((lags || misfits(floor.places, count, total)) && since > 1500)) w.add(some, Int16Array.from(floor.place(some.map((g) => g.result)).flatMap((c) => c!)))
       else {
         w.add(some)
-        if (!floor && since < SILVER && !still) return
+        if (!floor && since < SOON && !still) return
         floor = lay(Math.min(total, Math.floor(count / Math.max(.001, w.risen()))), { wave: 0, from: 'words', rises: true })
       }
       w.rise(Math.min(part, floor.level(), .96) / 1.1)
@@ -208,8 +208,8 @@ export default function Download({ example, children, close }: { example: { game
     if (w) {
       w.lift(null); w.fit(room()); w.start(pile.games)
       shownGames.current = pile.games
-      lay(from ? from * 1.3 : example.games, { wave: .7, from: 'words' })
-      w.light({ lit: 1, power: .6, place: 0, dim: 0 }, 1100)
+      lay(from ? from * 1.3 : example.games, { wave: .45, from: 'floor' })
+      w.light({ lit: 1, power: .6, place: 0, dim: 0 }, 800)
     }
     const finish = (stopped: Result['stopped']) => {
       const has = new Set(pile.games.map((g) => g.kind))
@@ -316,9 +316,8 @@ export default function Download({ example, children, close }: { example: { game
           <input type="range" min={0} max={Math.max(0, (result ? chosen.length : example.games) - 1)} value={glass ? Math.max(0, result ? chosen.indexOf(glass.i) : glass.i) : 0} disabled={busy || drawn !== 'live'} aria-label="Look at a game" aria-valuetext={held ? ending(held.result, held.white) : 'None'}
             onChange={(e) => { const i = result ? chosen[Number(e.target.value)] : Number(e.target.value), at = i === undefined ? null : wall.current?.spot(i); if (at) lift(i!, at.x, at.y, true) }} />
           {glass && held && (
-            <div className={s.glass} data-pinned={glass.pinned || undefined} onPointerUp={(e) => { if (e.pointerType === 'mouse' || (e.target as Element).closest('a, button')) e.stopPropagation() }} style={glass.beside ? { transform: `translate(${glass.left + glass.size + 2}px, ${glass.top - 3}px)`, width: glass.beside, height: glass.size + 6 } : { transform: `translate(${glass.left - 3}px, ${glass.top + glass.size + 2}px)`, width: glass.size + 6 }}>
-              {glass.pinned && <button type="button" className={s.shut} aria-label="Close" onClick={() => lift(null)}><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="1.6" /></svg></button>}
-              <p><b>{ending(held.result, held.white)}</b>{heldGame && <> against {heldGame.them} <span>{new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(heldGame.at)}</span></>}</p>
+            <div className={s.glass} data-pinned={glass.pinned || undefined} data-beside={glass.beside ? '' : undefined} onPointerUp={(e) => { if (e.pointerType === 'mouse' || (e.target as Element).closest('a, button')) e.stopPropagation() }} style={glass.beside ? { transform: `translate(${glass.left + glass.size + 2}px, ${glass.top - 3}px)`, maxWidth: glass.beside, height: glass.size + 6 } : { transform: `translate(${glass.left - 3}px, ${glass.top + glass.size + 2}px)`, width: glass.size + 6 }}>
+              <p><b>{ending(held.result, held.white)}</b>{heldGame && <> against <bdi>{heldGame.them}</bdi> <span>{new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(heldGame.at)}</span></>}</p>
               {glass.pinned && heldGame && result && (
                 <p>
                   {heldGame.url && <a href={heldGame.url} target="_blank" rel="noopener noreferrer">Open it</a>}

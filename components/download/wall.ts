@@ -5,7 +5,7 @@ export interface Room { left: number; top: number; width: number; height: number
 export interface Plan { ids: readonly number[]; cells: Int16Array; box: Box; frame: Frame }
 export interface Turn {
   wave: number
-  from: 'middle' | 'lamp' | 'words'
+  from: 'middle' | 'lamp' | 'words' | 'floor'
   stone?: boolean
   back?: number
   rises?: boolean
@@ -45,7 +45,7 @@ const FRAGMENT = `#version 300 es
 precision highp float; precision highp int; precision highp usampler2D; precision highp isampler2D; precision highp sampler2DArray;
 uniform usampler2D boards0, boards1; uniform sampler2D facts0, facts1, knight; uniform isampler2D cells0, cells1; uniform sampler2DArray pieces;
 uniform vec2 size; uniform vec4 view[2], frame[2], whole[2]; uniform ivec2 origin[2]; uniform bool stones[2];
-uniform float risen[2]; uniform float now, turning, wave, mixing, lit, power, place, dim, few, mosaic, brink, soft; uniform vec4 sweep; uniform vec3 lamp; uniform int lifted, flying; uniform mat3 fly[${MOST}]; uniform vec4 flew[${MOST}]; uniform float veil[${MOST}];
+uniform float risen[2], mosaic[2]; uniform float now, turning, wave, mixing, lit, power, place, dim, few, brink, soft; uniform vec4 sweep; uniform vec3 lamp; uniform int lifted, flying; uniform mat3 fly[${MOST}]; uniform vec4 flew[${MOST}]; uniform float veil[${MOST}];
 out vec4 color;
 const vec3 LIGHT = vec3(223., 186., 133.) / 255., DARK = vec3(122., 79., 40.) / 255., IVORY = vec3(.937, .902, .831);
 float any1(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -107,7 +107,8 @@ Lamp stone1(int L, ivec2 c) { if (asked != ivec3(c, L)) { asked = ivec3(c, L); t
 vec4 wall(int L, vec2 px, Lamp light) {
   float zoom = view[L].z; vec2 p = (px - size * .5) / zoom + view[L].xy, in1 = (p - whole[L].xy) / whole[L].zw; ivec2 c = ivec2(floor(p)), t = c + origin[L];
   bool inside = all(greaterThanEqual(in1, vec2(0.))) && all(lessThan(in1, vec2(1.)));
-  if (!inside && lit > 0.) return around(L, light, p, zoom);
+  // While a wall turns to stone, what is beside it waits for that too, or a small account's would cut across the one that goes.
+  if (!inside && lit > 0.) return wave > 0. && turning < 90. && (stones[0] || risen[0] < 8.) ? vec4(0.) : around(L, light, p, zoom);
   // Turning over: the old board narrows to an edge, and the new one opens from it.
   float narrow = 1.;
   if (wave > 0. && turning < 90.) {
@@ -137,7 +138,7 @@ vec4 wall(int L, vec2 px, Lamp light) {
   float line = 1.;
   if (any(lessThan(f, vec2(0.))) || any(greaterThan(f, vec2(1.)))) { line = lit * step(1., narrow) * (1. - smoothstep(30., 110., zoom)) * .5; if (line <= 0. || age < 1.) return stone; }
   // Small boards take the light as the stones of a mosaic do, each one all over, and no two lie quite alike.
-  float one = .8 * smoothstep(15., 7., zoom) * mosaic;
+  float one = .8 * smoothstep(15., 7., zoom) * mosaic[L];
   if (lit > 0. && one > 0.) { Lamp own = stone1(L, c); light = Lamp(mix(light.wood, own.wood, one), mix(light.shine, own.shine, one), mix(light.is, own.is, one), light.pool); }
   light.wood *= 1. + .16 * (fract(sin(float(i) * 12.9898) * 43758.5453) - .5);
   vec3 wood = bare ? vec3(.5, .4, .28) : board(L, i, line < 1. ? clamp(f, 0., 1.) : f, line < 1. ? 1. : zoom * (1. - 2. * gap), fact.zw); wood *= .45 + .55 * narrow;
@@ -175,7 +176,10 @@ void main() {
     c += look(1, px) * (1. - c.a);
     // Two walls with boards of two sizes do not meet: what is between them is stone too.
     vec2 in1 = ((px - size * .5) / view[0].z + view[0].xy - whole[0].xy) / whole[0].zw;
-    if (lit > 0. && c.a < 1. && all(greaterThanEqual(in1, vec2(0.))) && all(lessThan(in1, vec2(1.)))) c += rock(on(0, px)) * (1. - c.a);
+    if (lit > 0. && c.a < 1.) {
+      if (all(greaterThanEqual(in1, vec2(0.))) && all(lessThan(in1, vec2(1.)))) c += rock(on(0, px)) * (1. - c.a);
+      else if (stones[0] || risen[0] < 8.) c += around(0, on(0, px), (px - size * .5) / view[0].z + view[0].xy, view[0].z) * (1. - c.a);
+    }
   }
   // Beside the words the boards end in bare wall, a little at a time.
   if (px.x < brink) {
@@ -369,7 +373,7 @@ export async function createWall(canvas: HTMLCanvasElement, { still, onLost }: {
     last = now
     const fine = slow && !resting ? Math.min(full, .6 * full + .1) : full
     if (fine !== ratio && !posing) { ratio = fine; across = canvas.width = Math.round(canvas.clientWidth * ratio); up = canvas.height = Math.round(canvas.clientHeight * ratio) }
-    let moving = false
+    let moving = false, dark = 1
     if (trip && room) {
       const to = whole(top, room), from = trip.from, t = Math.min(1, (ms - trip.began) / trip.ms), k = weigh(t), v = top.view
       v.zoom = Math.exp(mix(Math.log(from.zoom), Math.log(to.zoom), k))
@@ -380,6 +384,7 @@ export async function createWall(canvas: HTMLCanvasElement, { still, onLost }: {
     if (glow) {
       const t = glow.ms ? Math.min(1, (ms - glow.began) / glow.ms) : 1, k = weigh(t)
       for (const key of ['lit', 'power', 'place', 'dim'] as const) light[key] = mix(glow.from[key], glow.to[key], k)
+      dark = k
       if (t === 1) glow = null; else moving = true
     }
     const swing = 1 - Math.exp(-step / .28)
@@ -393,7 +398,7 @@ export async function createWall(canvas: HTMLCanvasElement, { still, onLost }: {
     if (next && !under) { const [plan, how] = next; next = null; api.lay(plan, how); if (frame) cancelAnimationFrame(frame); return draw() }
     if (top.rises) {
       if (front.at < front.to) {
-        front.pace += (Math.min(PACE, (front.to - front.at) / .45) - front.pace) * (1 - Math.exp(-step / .2))
+        front.pace += (Math.min(PACE, (front.to - front.at) / (front.to < 1 ? .22 : .45)) - front.pace) * (1 - Math.exp(-step / .2))
         front.at = still || front.to - front.at < .002 ? front.to : Math.min(front.to, front.at + front.pace * step)
         moving = true
       } else front.pace = 0
@@ -403,7 +408,7 @@ export async function createWall(canvas: HTMLCanvasElement, { still, onLost }: {
         frame0 = { x: mix(from.x, aim.x, k), y: mix(from.y, aim.y, k), width: mix(from.width, aim.width, k), height: mix(from.height, aim.height, k) }
         if (t < 1) moving = true
       }
-      const come = front.at * front.at * (3 - 2 * front.at); light.place = come; light.power = .6 + .4 * come
+      const come = front.at * front.at * (3 - 2 * front.at); light.place = mix(light.place, come, dark); light.power = mix(light.power, .6 + .4 * come, dark)
     }
 
     upload(d)
@@ -415,6 +420,7 @@ export async function createWall(canvas: HTMLCanvasElement, { still, onLost }: {
       gl!.uniform4f(u(`frame[${L}]`), f.x, f.y, f.width, f.height)
       gl!.uniform4f(u(`whole[${L}]`), b.left, b.top, b.right - b.left, b.bottom - b.top)
       gl!.uniform1i(u(`stones[${L}]`), l.stone ? 1 : 0); gl!.uniform1f(u(`risen[${L}]`), l.rises ? front.at * EDGE : 9)
+      gl!.uniform1f(u(`mosaic[${L}]`), l.rises ? Math.max(0, front.at - .8) * 5 : 1)
       gl!.uniform2i(u(`origin[${L}]`), -l.box.left, -l.box.top)
       bind(L, l.data.boards); bind(2 + L, l.data.about); bind(4 + L, l.table)
     }
@@ -422,7 +428,6 @@ export async function createWall(canvas: HTMLCanvasElement, { still, onLost }: {
     gl!.uniform1f(u('now'), now); gl!.uniform1f(u('turning'), under ? turning : 99); gl!.uniform1f(u('wave'), turn.fade ? 0 : Math.max(.001, turn.wave)); gl!.uniform4f(u('sweep'), ...(turn.sweep as [number, number, number, number]))
     gl!.uniform1f(u('mixing'), under && turn.fade ? Math.min(1, turning / turn.fade) : 1)
     gl!.uniform1f(u('lit'), light.lit); gl!.uniform1f(u('power'), light.power); gl!.uniform1f(u('place'), light.place); gl!.uniform1f(u('dim'), light.dim); gl!.uniform1f(u('few'), top.few)
-    gl!.uniform1f(u('mosaic'), top.rises ? Math.max(0, front.at - .8) * 5 : 1)
     gl!.uniform1f(u('brink'), room && !posing && beside(room) ? (room.left + SOFT) * ratio : -1); gl!.uniform1f(u('soft'), SOFT * ratio); gl!.uniform3f(u('lamp'), lampX, lampY, .5)
 
     const air: { i: number; pose: Pose; rim: number; veil: number }[] = []
@@ -445,7 +450,7 @@ export async function createWall(canvas: HTMLCanvasElement, { still, onLost }: {
       const k = h === back ? weigh(t) : quick(t)
       h.now = between(h.from, to, k)
       if (t < 1) { moving = true; h.now.rx += (h === back ? .3 : -.4) * Math.sin(Math.PI * k) }
-      air.push({ i: h.i, pose: h.now, rim: 3 * Math.min(1, h.now.size / 160), veil: 1 })
+      air.push({ i: h.i, pose: h.now, rim: 3 * Math.min(1, h.now.size / 120), veil: 1 })
     }
     const shown = air.slice(-MOST)
     gl!.uniform1i(u('flying'), shown.length); gl!.uniform1i(u('lifted'), held ? held.i : back ? back.i : -1)
@@ -478,18 +483,18 @@ export async function createWall(canvas: HTMLCanvasElement, { still, onLost }: {
       if (!data) return
       const rises = !!how.rises || !!top?.rises && top.data === data && front.at < 1, wave = rises && top?.data === data ? 0 : how.wave
       next = null
-      if (rises && done && under && clock() - turn.began < (turn.fade || turn.wave + TURN + APART)) { next = [plan, how]; return wake() }
-      const now = clock(), d = data, before = top
+      if (rises && done && under && !top?.stone && clock() - turn.began < (turn.fade || turn.wave + TURN + APART)) { next = [plan, how]; return wake() }
+      const now = clock(), d = data, before = top, turns = rises && !!under && turn.wave > 0 && now - turn.began < turn.wave + TURN + APART
       const l = build(d, plan, stone, stone && done ? few(plan.ids.length) : 0, rises)
       for (let i = 0; i < d.total; i++) d.facts[i * 4 + 1] = -9
       d.from = 0; held = back = null
       top = l
       shelf(l)
       if (rises && !before?.rises) settles = null, frame0 = before?.stone ? seenIn(before.frame, lies(before), stage(room)) : null
-      drop(under); under = before
+      if (turns) drop(before); else { drop(under); under = before }
       if (rises && done && frame0) settles = { from: { ...frame0 }, began: performance.now() }
       const wide = !!room && beside(room)
-      turn = { began: now, wave, fade: wave ? 0 : rises ? MELT : FADE, together: !!ms, sweep: from === 'middle' ? [0, 0, 0, 1] : from === 'lamp' ? [.5, .5, 0, 0] : wide ? [1, 0, 0, 0] : [0, -1, 1, 0] }
+      if (!turns) turn = { began: now, wave, fade: wave ? 0 : rises ? MELT : FADE, together: !!ms, sweep: from === 'middle' ? [0, 0, 0, 1] : from === 'lamp' ? [.5, .5, 0, 0] : wide && from !== 'floor' ? [1, 0, 0, 0] : [0, -1, 1, 0] }
       trip = null
       if (ms && before) { l.view = { ...before.view }; trip = { from: { ...before.view }, began: performance.now(), ms } } else if (room) l.view = whole(l, room)
       wake()

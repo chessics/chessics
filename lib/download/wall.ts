@@ -102,6 +102,7 @@ export function expected(count: number, { done, of }: { done: number; of: number
   return Math.max(count, Math.round((count + 20 * some) / (Math.max(1, done) + some) * of))
 }
 export const share = (count: number, { done, of }: { done: number; of: number | null }) => (of ? Math.min(1, done / of) : count / (count + 1500))
+export const ahead = (part: number) => .1 + .9 * part
 export const misfits = (places: number, count: number, total: number) => count > places || total > places * 1.25 || total < places * .72
 
 export interface Bed {

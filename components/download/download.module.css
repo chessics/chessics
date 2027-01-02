@@ -24,8 +24,6 @@
 .glass[data-pinned] { pointer-events: auto; }
 .glass p { margin: 0; overflow: hidden; text-overflow: ellipsis; }
 .glass p span { display: block; }
-.glass[data-pinned] > p:first-of-type { padding-right: 30px; }
-.glass .shut { position: absolute; right: 0; top: 0; width: 44px; height: 44px; justify-content: center; }
 .glass p + p { display: flex; gap: 18px; }
 .glass b { font-weight: 600; }
 .glass :is(a, button) { display: inline-flex; white-space: nowrap; align-items: center; min-height: 40px; padding: 0; border: 0; background: none; font: 500 15px/1 var(--sans); color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer; }
@@ -172,6 +170,10 @@
   .words .caption { margin-top: 22px; }
   .words .count { font-size: clamp(84px, 27vw, 180px); }
   .glass { font-size: 14px; }
+  .glass[data-beside] { display: flex; flex-direction: column; justify-content: space-between; width: max-content; padding-bottom: 2px; font-size: 15px; }
+  .glass[data-beside] b { display: block; }
+  .glass[data-beside] bdi { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+  .glass[data-beside] p + p { flex-direction: column; align-items: flex-start; gap: 0; }
   .picture:has(> .glass) .keep { visibility: hidden; }
   .picture .keep { bottom: 14px; min-height: 44px; padding: 0 16px; }
   .result[data-saved] .whose span { display: none; }
@@ -185,6 +187,8 @@
   .picture { --under: 44px; height: 250px; }
   .picture::after { content: ''; position: absolute; z-index: 1; inset: auto 0 0; height: 84px; background: linear-gradient(transparent, rgba(13, 11, 9, .8) 50%, var(--ink)); pointer-events: none; }
   .words.words.words { padding-top: 0; }
+  .glass[data-beside] { font-size: 14px; }
+  .glass[data-beside] p + p { flex-direction: row; gap: 14px; }
   .first[data-view='example'] .words.words { margin-top: -42px; }
   .words h1:not(.hidden) { font-size: 32px; }
   .file[data-saved] { margin-top: 2px; } .words .file[data-saved] :is(p, button) { font-size: 15px; }
